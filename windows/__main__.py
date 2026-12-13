@@ -23,6 +23,7 @@ from puente.procesos import cerrar_descendientes, entrenamiento_activo, terminar
 
 from windows import ayuda
 from windows import actualizador
+from windows import guardian
 from windows import limpieza
 from windows import disposicion
 from windows.disposicion import Barra
@@ -450,6 +451,7 @@ class StudioWindow(QMainWindow):
     def exit_studio(self, keep_bridge=None):
         """Cierra el programa entero. El puente queda solo, sin ventana, salvo con el segundo plano apagado."""
         self.exiting = True
+        guardian.cierre_limpio(user_data())   # salida pedida: si algo falla al cerrar, el guardián no lo relanza
         self.keep_bridge = self.background_enabled() if keep_bridge is None else keep_bridge
         if not self.motor_done:
             # Salir de la bandeja, cerrar la ventana o actualizar: primero el mismo apagado que el botón de
@@ -1485,6 +1487,8 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
     apply_theme(app)
     window = build_window()
     window.instance_server = listen_for_copies(window)
+    guardian.recortar_log(user_data())
+    guardian.iniciar(user_data())   # si el programa se cae solo, lo vuelve a abrir
     context = window.context
     release_bridge_only(context.studio.key)
     wait_port_free(5)
@@ -1514,6 +1518,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
             if show_credentials:
                 print(context.studio.key, flush=True)
             result = app.exec()
+            guardian.cierre_limpio(user_data())
             for prefs in (getattr(window, "preferences", None), disposicion.PREFERENCES):
                 if prefs is not None:
                     prefs.sync()   # la salida es dura (os._exit): las preferencias se guardan antes

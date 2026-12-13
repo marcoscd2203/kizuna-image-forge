@@ -83,6 +83,7 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
 [Files]
 Source: "{#Art}\banner.png"; Flags: dontcopy
 Source: "firewall.ps1"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "rivatuner.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\windows\{#AppVersion}\KizunaImageForge\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#Extras}\Instructivo.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Extras}\Creditos.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -103,6 +104,8 @@ Name: "{userdesktop}\Kizuna Image Forge"; Filename: "{app}\KizunaImageForge.exe"
 [Run]
 ; Al terminar: regla del Firewall para el programa instalado, así Windows no pregunta «Permitir o Rechazar» cada vez.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{tmp}\firewall.ps1"" -Programa ""{app}\KizunaImageForge.exe"""; StatusMsg: "Agregando la regla del Firewall de Windows…"; Flags: runhidden waituntilterminated; Check: not EsPortable
+; Estabilidad: perfil de RivaTuner sin hooking para el programa y el motor (su DLL estaba en el cierre del 12-12-2026).
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\rivatuner.ps1"""; StatusMsg: "Ajustando RivaTuner para Kizuna Image Forge…"; Flags: runhidden waituntilterminated
 ; Actualizador automático: tarea programada que instala sola cada versión nueva publicada en GitHub.
 Filename: "{app}\KizunaImageForge.exe"; Parameters: "--registrar-actualizador"; StatusMsg: "Activando las actualizaciones automáticas…"; Flags: runhidden waituntilterminated; Check: not EsPortable
 ; Actualización automática (/ABRIR=ventana|bandeja|puente): vuelve a abrir el programa como estaba.
@@ -112,6 +115,7 @@ Filename: "{app}\Instructivo.html"; Description: "Leer el instructivo"; Flags: s
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Get-NetFirewallApplicationFilter | Where-Object Program -eq '{app}\KizunaImageForge.exe' | Get-NetFirewallRule | Remove-NetFirewallRule; Get-NetFirewallRule -Group 'Kizuna Image Forge' | Remove-NetFirewallRule; Get-NetFirewallRule -Group 'Anime Studio Nuevo' -ErrorAction SilentlyContinue | Remove-NetFirewallRule"""; Flags: runhidden waituntilterminated; RunOnceId: "QuitarFirewall"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\rivatuner.ps1"" -Quitar"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarRivaTuner"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizador"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioViejo"

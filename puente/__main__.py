@@ -8,6 +8,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import queue
 import socket
 import sys
 import time
@@ -1095,11 +1096,38 @@ def discovery(port, http_port, stop):
 
 
 class ExclusiveServer(ThreadingHTTPServer):
-    """Falla si otra copia ya usa el puerto (en Windows SO_REUSEADDR permitiría compartirlo)."""
+    """Falla si otra copia ya usa el puerto (en Windows SO_REUSEADDR permitiría compartirlo).
+
+    Atiende con hilos fijos que no terminan nunca: ThreadingHTTPServer abría y cerraba un hilo por conexión
+    (el celular consulta /api/estado sin parar) y el programa se cerraba con access violation en ntdll
+    (RtlFreeHeap dentro de LdrShutdownThread) al terminar uno de esos hilos (volcado del 12-12 06:20)."""
     allow_reuse_address = False
     daemon_threads = True
 
+    def process_request(self, request, client_address):
+        with self._pool_lock:
+            if self._pool_idle:
+                self._pool_idle -= 1
+            else:
+                Thread(target=self._pool_worker, daemon=True, name="puente-http").start()
+        self._pool_queue.put((request, client_address))
+
+    def _pool_worker(self):
+        while True:
+            request, client_address = self._pool_queue.get()
+            try:
+                self.finish_request(request, client_address)
+            except Exception:
+                self.handle_error(request, client_address)
+            finally:
+                self.shutdown_request(request)
+            with self._pool_lock:
+                self._pool_idle += 1
+
     def server_bind(self):
+        self._pool_queue = queue.SimpleQueue()
+        self._pool_lock = Lock()
+        self._pool_idle = 0
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
