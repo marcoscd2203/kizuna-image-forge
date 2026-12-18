@@ -1,16 +1,20 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **18/12/2026, 14:30**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **18/12/2026, 15:08**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026): 1.6.181 instalada, sin subir a GitHub: puente móvil al iniciar Windows
+## 0. ÚLTIMO (18/12/2026): 1.6.182 + APK 2.58 instaladas, sin subir a GitHub
 
-- Al iniciar Windows arranca solo el puente (tarea «Kizuna Image Forge (puente)»), para abrir el programa desde el
-  celular. Casilla en el instalador y en Ajustes, activada por defecto (`inicio/puente`).
-- El inicio del programa va aparte y viene desmarcado. Licencias de los modelos ya confirmadas en los créditos.
-- Probada en esta PC de punta a punta. Falta publicar la release (notas en `instalador/notas/1.6.181.md`), con el OK del
-  usuario, y ver el arranque tras un reinicio real.
+- «Servicios en segundo plano» (`segundo_plano/activo`, activada de fábrica; casilla en el setup y en Ajustes) decide el
+  puente: activada, queda siempre activo, también al iniciar Windows (tarea «Kizuna Image Forge (puente)»);
+  desactivada, se cierra con el programa y nada arranca con Windows.
+- Con la opción activada, el puente solo se apaga con el botón de encendido (PC o celular) y «Apagar también el puente
+  móvil» marcado.
+- El inicio del programa con Windows va aparte y viene desmarcado.
+- Revisados todos los Ajustes y el asistente de configuración; lo corregido está en PENDIENTES.md.
+- Probada en esta PC de punta a punta. Falta publicar la release (notas en `instalador/notas/1.6.182.md`), con el OK del
+  usuario; instalar la APK 2.58 en el celular; y ver el arranque tras un reinicio real.
 
 ## 0. Anterior (18/12/2026): 1.6.180 instalada y en GitHub
 
