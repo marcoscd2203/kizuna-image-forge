@@ -1272,11 +1272,23 @@ def launch_self(*args):
         command, folder = [str(quiet if quiet.is_file() else python), "-m", "windows", *args], str(ROOT)
     flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
              if os.name == "nt" else 0)
-    try:
-        subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags)
-    except OSError:
-        pass
+    def launch(extra=0):
+        try:
+            subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags | extra)
+            return True
+        except OSError:
+            return False
+
+    # Abierto por una tarea programada, este proceso está en el grupo (job) de la tarea y Windows mata todo el grupo
+    # cuando la tarea termina: el programa abierto desde el celular moriría al cerrarse el puente que lo abrió. La copia
+    # sale del grupo (CREATE_BREAKAWAY_FROM_JOB) y, si el grupo no lo permite, la crea WMI.
+    if os.name != "nt" or launch(0x01000000):
+        return os.name == "nt" or launch()
+    if getattr(sys, "frozen", False) and actualizador._launch_with_wmi(
+            subprocess.list2cmdline(command), Path(sys.executable).parent, hidden=False):
+        return True
+    return launch()
 
 
 def stop_training():
@@ -1304,12 +1316,8 @@ class BridgeOnly:
         self.funnel = funnel
         self.lock = threading.Lock()   # QSettings no es seguro entre hilos del puente
         self.stop = threading.Event()
-        try:
-            from windows.red import local_addresses
-            self._addresses = [dict(ip=ip, nombre=name, tipo=kind) for ip, name, kind in local_addresses()
-                               if kind != "virtual"]
-        except Exception:
-            self._addresses = []
+        self._addresses, self._addresses_at = [], None
+        self.addresses()
 
     def paths(self):
         with self.lock:
@@ -1358,6 +1366,15 @@ class BridgeOnly:
         launch_self("--bandeja", *(["--motor"] if start_motor else []))
 
     def addresses(self):
+        # Arrancado con Windows, el Wi‑Fi puede no estar conectado todavía: se vuelven a leer cada minuto.
+        if self._addresses_at is None or time.monotonic() - self._addresses_at > 60:
+            self._addresses_at = time.monotonic()
+            try:
+                from windows.red import local_addresses
+                self._addresses = [dict(ip=ip, nombre=name, tipo=kind) for ip, name, kind in local_addresses()
+                                   if kind != "virtual"]
+            except Exception:
+                pass
         return self._addresses
 
     def remote_url(self):
@@ -1367,10 +1384,17 @@ class BridgeOnly:
         self.stop.set()
 
 
-def bridge_only(funnel="", port=BRIDGE_PORT):
-    """Modo --solo-puente: el celular sigue conectado aunque el programa de PC esté cerrado."""
+def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False):
+    """Modo --solo-puente: el celular sigue conectado aunque el programa de PC esté cerrado. at_logon: lo arrancó
+    Windows; si también arranca el programa, le deja el puerto y solo entra si el programa no lo tomó."""
     record_errors()
     QCoreApplication(sys.argv[:1])   # para los complementos de imagen de Qt (miniaturas)
+    if at_logon:
+        from windows.ajustes import start_with_windows
+        if start_with_windows():
+            time.sleep(60)
+            if not port_free(port):
+                return 0
     if not wait_port_free(15, port):
         return 0                     # ya hay un puente (o el programa) atendiendo
     data_dir = user_data()
@@ -1494,8 +1518,8 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
     window.instance_server = listen_for_copies(window)
     guardian.recortar_log(user_data())
     guardian.iniciar(user_data())   # si el programa se cae solo, lo vuelve a abrir
-    # Inicio con Windows: la tarea «Kizuna Image Forge» desapareció (18-12-2026) y tras cada reinicio el puente
-    # móvil quedaba apagado. Salvo que se haya desmarcado en Ajustes, se vuelve a crear si falta.
+    # Inicio con Windows: el puente móvil (salvo que se desmarque) y el programa (solo si se marca). La tarea del
+    # 18-12-2026 había desaparecido sin saberse por qué: si falta alguna, se vuelve a crear.
     if getattr(sys, "frozen", False) and not rutas.portable():
         try:
             from windows.ajustes import ensure_start_with_windows
@@ -1560,22 +1584,31 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--bandeja", action="store_true")
     parser.add_argument("--solo-puente", action="store_true")
+    parser.add_argument("--inicio", action="store_true")
     parser.add_argument("--funnel", default="")
     parser.add_argument("--motor", action="store_true")
     parser.add_argument("--actualizar", action="store_true")
     parser.add_argument("--registrar-actualizador", action="store_true")
+    parser.add_argument("--puente-inicio", choices=("si", "no"))   # lo elegido en el instalador
     args = parser.parse_args()
     if args.registrar_actualizador:
         if rutas.portable():   # portable: nada de tareas programadas; se actualiza con el programa abierto
             raise SystemExit(0)
         ok = actualizador.register_task()
+        record_errors()
         try:  # pasa el inicio con Windows de la tarea con el nombre viejo a la nueva, y la vuelve a crear si falta
             from windows.ajustes import ensure_start_with_windows, start_with_windows
             start_with_windows()
             user_data().mkdir(parents=True, exist_ok=True)
-            ensure_start_with_windows(QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat))
+            preferences = QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat)
+            if args.puente_inicio:
+                preferences.setValue("inicio/puente", args.puente_inicio == "si")
+                preferences.sync()
+            if not ensure_start_with_windows(preferences):
+                raise OSError("no se pudo crear la tarea de inicio del puente móvil")
         except Exception:
-            pass
+            ok = False   # el programa lo reintenta cada vez que se abre
+            sys.excepthook(*sys.exc_info())
         raise SystemExit(0 if ok else 1)
     if args.actualizar:
         record_errors()
@@ -1611,7 +1644,7 @@ if __name__ == "__main__":
 
         raise SystemExit(actualizador.headless(program_running, lambda: not port_free(), bridge_busy))
     if args.solo_puente:
-        raise SystemExit(bridge_only(args.funnel))
+        raise SystemExit(bridge_only(args.funnel, at_logon=args.inicio))
     code = main(start_in_tray=args.bandeja, start_motor=args.motor)
     # Salida dura: ningún hilo, descarga o servidor que haya quedado suelto retiene memoria del programa.
     # El puente móvil, si se pidió dejarlo, ya corre aparte como un proceso chico (--solo-puente).

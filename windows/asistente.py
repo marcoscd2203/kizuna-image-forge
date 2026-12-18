@@ -1120,12 +1120,25 @@ class Wizard(QDialog):
             self.done_rows[step] = (check, go)
         self.done_gallery = Check("")
         card.add(self.done_gallery)
+        self.done_bridge = Check("")
+        card.add(self.done_bridge)
         layout.addWidget(card)
         layout.addWidget(label("Más opciones (limpieza, actualizaciones, inicio con Windows) en Ajustes.", "faint", True))
         layout.addStretch()
         return widget
 
     def enter_done(self):
+        from windows import rutas
+        from windows.ajustes import ensure_bridge_start
+        if not getattr(sys, "frozen", False) or rutas.portable():
+            self.done_bridge.set("off", "El puente móvil arranca con Windows solo en la versión instalada.")
+        elif not self.context.preferences.value("inicio/puente", True, type=bool):
+            self.done_bridge.set("off", "El puente móvil no arranca con Windows. Se activa en Ajustes.")
+        elif ensure_bridge_start(self.context.preferences):
+            self.done_bridge.set("ok", "El puente móvil arranca con Windows: podés abrir el programa desde el celular.")
+        else:
+            self.done_bridge.set("warn", "No se pudo crear el inicio del puente móvil con Windows. Se reintenta cada vez "
+                                         "que se abre el programa.")
         states = self.states()
         for step, (check, go) in self.done_rows.items():
             state, text = states[step]

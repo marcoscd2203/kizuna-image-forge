@@ -7,7 +7,7 @@
 ; {app}\datos y el asistente baja el motor a {app}\motor. Desinstalar no borra datos ni motor. No trae motor, modelos, imágenes ni configuración:
 ; el asistente descarga y configura todo. compilar.py arma build\setup en cada compilación.
 ; Dos tipos de instalación (página «Tipo de instalación», o /PORTABLE=1 en silencio):
-;   Normal: desinstalador en Programas, menú Inicio, regla del Firewall y tarea del actualizador.
+;   Normal: desinstalador en Programas, menú Inicio, regla del Firewall, inicio del puente móvil con Windows y tarea del actualizador.
 ;   Portable: solo la carpeta (con portable.txt adentro): sin desinstalador, sin registro, sin tareas ni menú Inicio.
 ;   El programa abre el Firewall él mismo y se actualiza con el programa abierto.
 ; En los dos se elige la carpeta del programa y la del motor y los modelos (/MOTOR="..." en silencio), que puede ir
@@ -79,6 +79,8 @@ es.InfoBeforeClickLabel=Cuando termines de leer, hacé clic en Siguiente.
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
+; Marcada por defecto. Las actualizaciones en silencio no la tocan: vale lo elegido en Ajustes.
+Name: "puenteinicio"; Description: "Iniciar el puente móvil con Windows (para abrir el programa desde el celular)"; Check: not EsPortable
 
 [Files]
 Source: "{#Art}\banner.png"; Flags: dontcopy
@@ -107,7 +109,7 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 ; Estabilidad: perfil de RivaTuner sin hooking para el programa y el motor (su DLL estaba en el cierre del 12-12-2026).
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\rivatuner.ps1"""; StatusMsg: "Ajustando RivaTuner para Kizuna Image Forge…"; Flags: runhidden waituntilterminated
 ; Actualizador automático: tarea programada que instala sola cada versión nueva publicada en GitHub.
-Filename: "{app}\KizunaImageForge.exe"; Parameters: "--registrar-actualizador"; StatusMsg: "Activando las actualizaciones automáticas…"; Flags: runhidden waituntilterminated; Check: not EsPortable
+Filename: "{app}\KizunaImageForge.exe"; Parameters: "--registrar-actualizador{code:ArgPuente}"; StatusMsg: "Activando las actualizaciones automáticas y el inicio del puente móvil…"; Flags: runhidden waituntilterminated; Check: not EsPortable
 ; Actualización automática (/ABRIR=ventana|bandeja|puente): vuelve a abrir el programa como estaba.
 Filename: "{app}\KizunaImageForge.exe"; Parameters: "{code:ArgsAbrir}"; Flags: nowait; Check: AbrirTrasActualizar
 Filename: "{app}\KizunaImageForge.exe"; Description: "Abrir Kizuna Image Forge"; Flags: nowait postinstall skipifsilent
@@ -117,6 +119,7 @@ Filename: "{app}\Instructivo.html"; Description: "Leer el instructivo"; Flags: s
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Get-NetFirewallApplicationFilter | Where-Object Program -eq '{app}\KizunaImageForge.exe' | Get-NetFirewallRule | Remove-NetFirewallRule; Get-NetFirewallRule -Group 'Kizuna Image Forge' | Remove-NetFirewallRule; Get-NetFirewallRule -Group 'Anime Studio Nuevo' -ErrorAction SilentlyContinue | Remove-NetFirewallRule"""; Flags: runhidden waituntilterminated; RunOnceId: "QuitarFirewall"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\rivatuner.ps1"" -Quitar"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarRivaTuner"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (puente)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioPuente"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizador"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioViejo"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizadorViejo"
@@ -195,6 +198,16 @@ var
 begin
   Modo := Lowercase(ExpandConstant('{param:ABRIR|}'));
   Result := (Modo = 'ventana') or (Modo = 'bandeja') or (Modo = 'puente');
+end;
+
+function ArgPuente(Param: String): String;
+begin
+  if WizardSilent then
+    Result := ''
+  else if WizardIsTaskSelected('puenteinicio') then
+    Result := ' --puente-inicio si'
+  else
+    Result := ' --puente-inicio no';
 end;
 
 function ArgsAbrir(Param: String): String;

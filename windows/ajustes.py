@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QMessageBox, QT
 
 from puente.perfiles import PROFILES
 
-from windows import ayuda, creditos, limpieza, red
+from windows import ayuda, creditos, limpieza, red, rutas
 from windows.deteccion import output_folder
 from windows.galeria import save_folder
 from windows.ui import (ANIMATION, ANIMATION_STYLES, Card, Dot, GeneratingOverlay, ImageView, Page, button, field, label,
@@ -246,9 +246,10 @@ class Connection(QObject):
 
 TASK_NAME = "Kizuna Image Forge"
 OLD_TASK_NAME = "Anime Studio Nuevo"  # nombre hasta 1.6.40
+BRIDGE_TASK_NAME = "Kizuna Image Forge (puente)"   # solo el puente móvil, sin el programa
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Abre Kizuna Image Forge en la bandeja al iniciar sesión.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>{description}</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId><Delay>PT10S</Delay></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType>
     <RunLevel>HighestAvailable</RunLevel></Principal></Principals>
@@ -259,7 +260,7 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Priority>7</Priority>
   </Settings>
-  <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>--bandeja</Arguments></Exec></Actions>
+  <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>{arguments}</Arguments></Exec></Actions>
 </Task>
 """
 
@@ -267,6 +268,19 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 def _schtasks(*args):
     return subprocess.run(["schtasks", *args], capture_output=True, text=True, errors="replace",
                           creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def _create_logon_task(name, arguments, description):
+    """Tarea al iniciar sesión, con los privilegios más altos (sin pedir permiso cada vez)."""
+    user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}".lstrip("\\")
+    xml = Path(os.environ.get("TEMP", ".")) / "anime_studio_inicio.xml"
+    escape = lambda text: text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    xml.write_text(TASK_XML.format(user=escape(user), exe=escape(str(Path(sys.executable))), arguments=arguments,
+                                   description=escape(description)), encoding="utf-16")
+    try:
+        return _schtasks("/Create", "/TN", name, "/XML", str(xml), "/F").returncode == 0
+    finally:
+        xml.unlink(missing_ok=True)
 
 
 def start_with_windows(enabled=None):
@@ -289,24 +303,30 @@ def start_with_windows(enabled=None):
         result = _schtasks("/Query", "/TN", TASK_NAME, "/XML")
         return result.returncode == 0 and exe.lower() in result.stdout.lower()
     if enabled:
-        user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}".lstrip("\\")
-        xml = Path(os.environ.get("TEMP", ".")) / "anime_studio_inicio.xml"
-        escape = lambda text: text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        xml.write_text(TASK_XML.format(user=escape(user), exe=escape(exe)), encoding="utf-16")
-        try:
-            ok = _schtasks("/Create", "/TN", TASK_NAME, "/XML", str(xml), "/F").returncode == 0
-        finally:
-            xml.unlink(missing_ok=True)
-        return ok
+        return _create_logon_task(TASK_NAME, "--bandeja", "Abre Kizuna Image Forge en la bandeja al iniciar sesión.")
     _schtasks("/Delete", "/TN", TASK_NAME, "/F")
     return False
 
 
+def ensure_bridge_start(preferences):
+    """Inicio del puente móvil con Windows, sin el programa (opción del instalador y de Ajustes, activada por defecto):
+    crea la tarea si falta o es de otra carpeta, y la borra si se desmarcó. Devuelve si quedó como se pidió."""
+    query = _schtasks("/Query", "/TN", BRIDGE_TASK_NAME, "/XML")
+    if not preferences.value("inicio/puente", True, type=bool):
+        return query.returncode != 0 or _schtasks("/Delete", "/TN", BRIDGE_TASK_NAME, "/F").returncode == 0
+    if query.returncode == 0 and str(Path(sys.executable)).lower() in query.stdout.lower():
+        return True
+    return _create_logon_task(BRIDGE_TASK_NAME, "--solo-puente --inicio",
+                              "Arranca solo el puente móvil al iniciar sesión: el celular puede abrir el programa.")
+
+
 def ensure_start_with_windows(preferences):
-    """Vuelve a crear la tarea de inicio si falta, salvo que el usuario haya desmarcado «Iniciar con Windows»."""
-    if preferences.value("inicio/con_windows", True, type=bool) and not start_with_windows():
-        return start_with_windows(True)
-    return True
+    """Vuelve a crear las tareas de inicio si faltan: la del puente móvil, salvo que se haya desmarcado; la del
+    programa en la bandeja, solo si se marcó."""
+    bridge = ensure_bridge_start(preferences)
+    if preferences.value("inicio/con_windows", False, type=bool) and not start_with_windows():
+        return start_with_windows(True) and bridge
+    return bridge
 
 
 class SettingsPage(Page):
@@ -614,7 +634,7 @@ class SettingsPage(Page):
         card = Card("Inicio y bandeja", "Al cerrar la ventana, Kizuna Image Forge sigue en el área de notificaciones para que "
                                          "el celular pueda conectarse. Salir desde el icono, cerrar la ventana o apagar cierra el programa y el motor; el puente queda solo, sin ventana, atendiendo al celular, salvo que marques «Apagar también el puente móvil».",
                     icon="tray")
-        self.windows_start = QCheckBox("Iniciar con Windows, oculto en la bandeja")
+        self.windows_start = QCheckBox("Iniciar el programa con Windows, oculto en la bandeja")
         frozen = getattr(sys, "frozen", False)
         self.windows_start.setEnabled(frozen)
         self.windows_start.setChecked(frozen and start_with_windows())
@@ -624,6 +644,17 @@ class SettingsPage(Page):
             self.engine.preferences.setValue("inicio/con_windows", on)   # desmarcado: no se vuelve a crear sola
             start_with_windows(on)
         self.windows_start.toggled.connect(windows_start_changed)
+        self.bridge_start = QCheckBox("Iniciar el puente móvil con Windows")
+        self.bridge_start.setToolTip("Sin abrir el programa: queda un proceso chico, sin ventana ni icono, y el celular "
+                                     "puede abrir el programa cuando haga falta." if frozen else
+                                     "Disponible en la versión instalada.")
+        self.bridge_start.setChecked(self.engine.preferences.value("inicio/puente", True, type=bool))
+        self.bridge_start.setEnabled(frozen and not rutas.portable())
+
+        def bridge_start_changed(on):
+            self.engine.preferences.setValue("inicio/puente", on)
+            ensure_bridge_start(self.engine.preferences)
+        self.bridge_start.toggled.connect(bridge_start_changed)
         self.auto_motor = QCheckBox("Iniciar ComfyUI al abrir Kizuna Image Forge")
         self.auto_motor.setChecked(self.engine.auto_start())
         self.auto_motor.toggled.connect(lambda checked: self.engine.preferences.setValue("motor/auto", checked))
@@ -639,12 +670,12 @@ class SettingsPage(Page):
         # Interruptor general: apagado, nada queda corriendo al cerrar la ventana (ni bandeja, ni puente, ni motor)
         # y no arranca con Windows.
         self.background = QCheckBox("Servicios en segundo plano")
-        self.background.setToolTip("Apagado: al cerrar la ventana se cierran el puente móvil y ComfyUI, "
-                                   "y Kizuna Image Forge no arranca con Windows.")
+        self.background.setToolTip("Apagado: al cerrar la ventana se cierra el programa con ComfyUI, "
+                                   "y no arranca con Windows.")
         self.background.setChecked(self.engine.preferences.value("segundo_plano/activo", True, type=bool))
         self.background.setStyleSheet("font-weight:600")
-        background_note = label("Apagado: al cerrar la ventana se cierran el puente móvil y ComfyUI, y no arranca "
-                                "con Windows. El celular solo se conecta mientras la ventana está abierta.", "muted")
+        background_note = label("Apagado: al cerrar la ventana se cierra el programa con ComfyUI, y no arranca con "
+                                "Windows. El puente móvil va aparte, con su propia casilla.", "muted")
         background_note.setWordWrap(True)
 
         def set_background(checked):
@@ -661,6 +692,7 @@ class SettingsPage(Page):
         card.add(self.background)
         card.add(background_note)
         card.add(self.windows_start)
+        card.add(self.bridge_start)
         card.add(self.start_hidden)
         card.add(self.auto_motor)
         card.add(row(tray, None))

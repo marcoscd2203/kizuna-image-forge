@@ -445,12 +445,16 @@ def instalar_local(esperar=600):
             pipe.write(b"instalar-local")
         print(f"Setup {VERSION} entregado al programa abierto: lo instala sin UAC cuando la GPU esté libre.")
     except OSError:
-        abierto = subprocess.run(["schtasks", "/Run", "/TN", r"\Kizuna Image Forge"], capture_output=True, text=True,
-                                 errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        # Sin «Iniciar con Windows» no existe la tarea del programa: instala la del actualizador, sin abrirlo.
+        for tarea in (r"\Kizuna Image Forge", r"\Kizuna Image Forge (actualizador)"):
+            abierto = subprocess.run(["schtasks", "/Run", "/TN", tarea], capture_output=True, text=True,
+                                     errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if abierto.returncode == 0:
+                break
         if abierto.returncode != 0:
             raise SystemExit("El programa está cerrado y no se pudo abrir con su tarea programada: "
                              + (abierto.stderr or abierto.stdout).strip())
-        print(f"El programa estaba cerrado: se abrió con su tarea programada e instala la {VERSION} al arrancar.")
+        print(f"El programa estaba cerrado: su tarea programada instala la {VERSION}.")
     if not esperar:
         return
     inicio = time.time()

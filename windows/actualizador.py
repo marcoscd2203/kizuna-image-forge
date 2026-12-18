@@ -351,8 +351,10 @@ def _launch_outside_job(command, folder):
         return False
 
 
-def _launch_with_wmi(command, folder):
-    script = ("$s = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ShowWindow=[uint16]0} -ClientOnly;"
+def _launch_with_wmi(command, folder, hidden=True):
+    # hidden=False para el propio programa: con ShowWindow=0 Windows también escondería su primera ventana
+    show = "@{ShowWindow=[uint16]0}" if hidden else "@{}"
+    script = (f"$s = New-CimInstance -ClassName Win32_ProcessStartup -Property {show} -ClientOnly;"
               " $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$env:KIF_SETUP;"
               " CurrentDirectory=$env:KIF_CARPETA; ProcessStartupInformation=$s}; exit $r.ReturnValue")
     try:
