@@ -152,6 +152,9 @@ schtasks /run /tn "\Kizuna Image Forge"
 
 Un `Start-Process` desde las herramientas de Claude muere al terminar el comando y deja al celular sin puente.
 
+Desde el 18/12 el usuario dejó desmarcado «Iniciar con Windows»: esa tarea no existe, el comando de arriba falla y no hay
+que recrearla. El programa lo abre el usuario.
+
 Versiones: PC en `windows/version.py`; APK en `android/AndroidManifest.xml` (`versionCode` y `versionName`). Notas de la
 release en `instalador/notas/<versión>.md`. Un worktree nuevo necesita el enlace `motor` a `F:\Kizuna Image Forge\motor`.
 
