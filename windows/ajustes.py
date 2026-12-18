@@ -302,6 +302,13 @@ def start_with_windows(enabled=None):
     return False
 
 
+def ensure_start_with_windows(preferences):
+    """Vuelve a crear la tarea de inicio si falta, salvo que el usuario haya desmarcado «Iniciar con Windows»."""
+    if preferences.value("inicio/con_windows", True, type=bool) and not start_with_windows():
+        return start_with_windows(True)
+    return True
+
+
 class SettingsPage(Page):
     open_wizard = Signal()
     hide_to_tray = Signal()
@@ -605,7 +612,7 @@ class SettingsPage(Page):
 
     def build_startup(self):
         card = Card("Inicio y bandeja", "Al cerrar la ventana, Kizuna Image Forge sigue en el área de notificaciones para que "
-                                         "el celular pueda conectarse. Salir desde el icono (o apagar desde el celular) cierra el programa y el motor; el puente queda solo, sin ventana, atendiendo al celular.",
+                                         "el celular pueda conectarse. Salir desde el icono, cerrar la ventana o apagar cierra el programa y el motor; el puente queda solo, sin ventana, atendiendo al celular, salvo que marques «Apagar también el puente móvil».",
                     icon="tray")
         self.windows_start = QCheckBox("Iniciar con Windows, oculto en la bandeja")
         frozen = getattr(sys, "frozen", False)
@@ -613,7 +620,10 @@ class SettingsPage(Page):
         self.windows_start.setChecked(frozen and start_with_windows())
         if not frozen:
             self.windows_start.setToolTip("Disponible en la versión instalada.")
-        self.windows_start.toggled.connect(start_with_windows)
+        def windows_start_changed(on):
+            self.engine.preferences.setValue("inicio/con_windows", on)   # desmarcado: no se vuelve a crear sola
+            start_with_windows(on)
+        self.windows_start.toggled.connect(windows_start_changed)
         self.auto_motor = QCheckBox("Iniciar ComfyUI al abrir Kizuna Image Forge")
         self.auto_motor.setChecked(self.engine.auto_start())
         self.auto_motor.toggled.connect(lambda checked: self.engine.preferences.setValue("motor/auto", checked))

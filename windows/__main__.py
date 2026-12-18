@@ -448,11 +448,16 @@ class StudioWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
 
+    def bridge_stays(self):
+        """¿Al cerrar queda el puente móvil? Siempre, salvo con «Apagar también el puente móvil» marcado (pedido del
+        18-12-2026: cerrar la ventana o Salir de la bandeja apagaba el puente con el segundo plano desactivado)."""
+        return not self.context.preferences.value("apagar/puente_tambien", False, type=bool)
+
     def exit_studio(self, keep_bridge=None):
-        """Cierra el programa entero. El puente queda solo, sin ventana, salvo con el segundo plano apagado."""
+        """Cierra el programa entero. El puente queda solo, sin ventana, salvo con el check de apagarlo marcado."""
         self.exiting = True
         guardian.cierre_limpio(user_data())   # salida pedida: si algo falla al cerrar, el guardián no lo relanza
-        self.keep_bridge = self.background_enabled() if keep_bridge is None else keep_bridge
+        self.keep_bridge = self.bridge_stays() if keep_bridge is None else keep_bridge
         if not self.motor_done:
             # Salir de la bandeja, cerrar la ventana o actualizar: primero el mismo apagado que el botón de
             # encendido (ComfyUI, entrenamientos, procesos hijos), con la ventana y el icono todavía a la vista.
@@ -1489,6 +1494,14 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
     window.instance_server = listen_for_copies(window)
     guardian.recortar_log(user_data())
     guardian.iniciar(user_data())   # si el programa se cae solo, lo vuelve a abrir
+    # Inicio con Windows: la tarea «Kizuna Image Forge» desapareció (18-12-2026) y tras cada reinicio el puente
+    # móvil quedaba apagado. Salvo que se haya desmarcado en Ajustes, se vuelve a crear si falta.
+    if getattr(sys, "frozen", False) and not rutas.portable():
+        try:
+            from windows.ajustes import ensure_start_with_windows
+            ensure_start_with_windows(QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat))
+        except Exception:
+            pass
     context = window.context
     release_bridge_only(context.studio.key)
     wait_port_free(5)
@@ -1556,9 +1569,11 @@ if __name__ == "__main__":
         if rutas.portable():   # portable: nada de tareas programadas; se actualiza con el programa abierto
             raise SystemExit(0)
         ok = actualizador.register_task()
-        try:  # pasa el inicio con Windows de la tarea con el nombre viejo a la nueva
-            from windows.ajustes import start_with_windows
+        try:  # pasa el inicio con Windows de la tarea con el nombre viejo a la nueva, y la vuelve a crear si falta
+            from windows.ajustes import ensure_start_with_windows, start_with_windows
             start_with_windows()
+            user_data().mkdir(parents=True, exist_ok=True)
+            ensure_start_with_windows(QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat))
         except Exception:
             pass
         raise SystemExit(0 if ok else 1)
