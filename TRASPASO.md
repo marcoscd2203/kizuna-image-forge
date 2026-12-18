@@ -1,10 +1,17 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **18/12/2026, 19:15**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **18/12/2026, 19:35**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026, noche): 1.6.183 + APK 2.59, instaladas, sin subir a GitHub
+## 0. ÚLTIMO (18/12/2026, 19:33): 1.6.184 + APK 2.60 instaladas, sin subir a GitHub
+
+- Gemini asiste a todo el entrenador: búsquedas por ronda, etiquetas mirando el diseño oficial y comparación de la
+  muestra con ese diseño para corregir la ficha (`puente/gemini.py`, `puente/gemini_vision.py`).
+- Clave en Ajustes (PC y celular). Recibe el nombre, las imágenes de referencia y la muestra; nunca lo generado.
+- Falta la clave del usuario para probarlo de verdad.
+
+## 0. Anterior (18/12/2026, noche): 1.6.183 + APK 2.59, instaladas, sin subir a GitHub
 
 - Unida la rama `claude/tender-albattani-h29qay` (sesión en la nube, su «1.6.181») con la 1.6.182 de esta PC.
 - «Hatsune Miku Snow 2027» encuentra `yuki_miku_(2027)` en vez de toda Miku. Ventana «¿Cuál es el personaje?» con las
