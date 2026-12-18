@@ -31,6 +31,14 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
   - [ ] Instalar la APK 2.58 en el celular y probar el check al apagar (el usuario).
   - [ ] Publicar la release en GitHub (`python compilar.py publicar`): espera el OK del usuario.
   - [ ] Ver que el puente arranque tras reiniciar la PC (el usuario).
+- **1.6.183 + APK 2.59 (18-12-2026, noche)**: unión de la rama de la nube `claude/tender-albattani-h29qay` (su «1.6.181», detalle abajo) con la 1.6.182 local. Respaldo: rama `respaldo/antes-nube-1.6.182`.
+  - APK: «¿Cuál es el personaje?» en Entrenar al crear por nombre o por video con nombre (`elegirNombre` en `PantallaEntrenar.java`, `POST /api/entrenar/nombres`).
+  - Gemini es el asistente para encontrar imágenes fieles (aclarado por el usuario): además de nombres, `fuentes_extra.gemini_images` baja las imágenes de las páginas que encuentra; entran como «web», con el filtro del etiquetador y CCIP. Solo páginas https públicas. A Google va solo el nombre.
+  - Corregido: las fotos de ejemplo de Danbooru no cargaban (`character_image` solo aceptaba AniList).
+  - Probado en segundo plano: búsqueda real en Danbooru, filtros, ventana de PC en `offscreen` y lectura de páginas simuladas.
+  - [ ] El usuario: pegar la clave de Gemini en la ventana de la PC; después, probar una búsqueda real.
+  - [ ] El usuario: instalar la APK 2.59 y ver la elección de nombre en el celular.
+  - [ ] Reentrenar Hatsune Miku Snow 2027 con `yuki_miku_(2027)`.
 - 18-12-2026: creado `TRASPASO.md` (resumen para seguir desde otra sesión o cuenta). La llave de firma `build\android-dev.jks` había desaparecido de `F:\Kizuna Image Forge\build`; repuesta desde el worktree, idéntica y con el certificado de la APK publicada.
   - [ ] Guardar una copia de la llave fuera del disco F: (el usuario).
   - [ ] Rehacer el respaldo de personajes: `D:\Documentos\BackupGD\Kizuna Image Forge` ya no existe. Falta que el usuario diga dónde.
@@ -47,6 +55,18 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
 - Kotori sin entrenar (hoja en `datasets\Itsuka Kotori\hojas`).
 
 **Hecho (11 y 12-12)**
+- **1.6.181 (sin compilar, 18-12-2026, sesión en la nube, rama `claude/tender-albattani-h29qay`)**: «el entrenador solo encuentra imágenes que no son de esa versión de Miku, quiero la Miku Snow 2027»; «que busque otras formas en que la llaman en internet y me muestre las opciones»; «sumá Gemini»; «que busque también por sinónimos». Causa: Danbooru tiene `yuki_miku_(2027)` (50 imágenes; implica `yuki_miku` → `hatsune_miku`), pero «Hatsune Miku Snow 2027» no coincidía con ninguna etiqueta y caía por AniList en `hatsune_miku` con todos sus diseños; además `design_match` descartaba las imágenes de la versión porque traen también `hatsune_miku` y la mascota `rabbit_yukine`.
+  - `puente/refinador.py`: `version_character` (con año escrito, la etiqueta de ese año; snow/nieve → yuki; fuera postulantes y candidatos del concurso), `same_character` (implicaciones de Danbooru y la mascota de la versión), `chosen_tag` («Nombre [etiqueta]» elegido por el usuario). Con año y sin esa versión en Danbooru: nunca el personaje general (`character_source`, `booru_tag`).
+  - Filtros que exigían un solo personaje (`imagenes_web.design_match`, `diseno_anime.referencias`, `hoja_personaje.hojas_web`) aceptan las etiquetas de `same_character`. Probado contra Danbooru: 19 imágenes de la 2027 pasan (antes 0) y la ficha sale con heart_ahoge, maid_headdress, pink_bowtie, mini_wings, white_gloves.
+  - `puente/nombres.py` + `windows/nombres.py` (ventana «¿Cuál es el personaje?»): al tocar crear (por nombre o video con nombre) muestra las etiquetas posibles con imagen de ejemplo, cantidad de imágenes y otros nombres (alias y wiki: «SNOWMIKU2027», «雪ミク2027»); la recomendada elegida; «Como lo escribí» sigue como antes. Va a la cola como «Nombre [etiqueta]»; la ficha y la carpeta llevan el nombre escrito. `nombre_personaje` conserva el año.
+  - `puente/gemini.py`: opcional, clave en `datos\gemini.json` (fuera de git), casilla y botón en la ventana. Gemini con búsqueda en Google sugiere nombres, etiquetas y páginas oficiales; cada etiqueta se comprueba en Danbooru (las inventadas no aparecen). Modelo `gemini-2.5-flash`, o el flash más nuevo de la cuenta si ya no existe. Probado: clave falsa → «Google rechazó la clave (400)»; sin clave real no se probó una respuesta.
+  - Sinónimos (`nombres.sinonimos`): la web y Pinterest buscan también con los otros nombres de la etiqueta y los de Gemini (`fuentes_extra.image_urls`, «Web (Bing, otros nombres)»).
+  - El celular no mostraba la ventana; la tiene desde la APK 2.59.
+  - [x] `windows/version.py` en 1.6.181 (en la rama). [ ] Compilar e instalar en la PC; probar la ventana a la vista (Qt no se pudo abrir en la nube).
+  - [ ] Reentrenar Hatsune Miku Snow 2027 eligiendo `yuki_miku_(2027)` y sumando las dos imágenes oficiales del usuario como referencias.
+  - [ ] Con la clave de Gemini del usuario, probar una búsqueda real.
+  - [ ] El usuario pidió «sacar la otra IA»: falta que diga cuál (el programa no tenía otra IA de búsqueda).
+
 - 1.6.180 (18-12-2026, «meté un motor de IA liviano al entrenador para mejorar la fidelidad», con todo lo que ya sabe; «que el video y las fichas oficiales trabajen juntos, con imágenes oficiales de internet y Pinterest»; «lo más fiel en trajes alternativos, medidas y anatomía»; «entrená a la IA local con eso»). El usuario eligió la segmentación:
   - `entrenador/segmentar.py`: anime-seg de SkyTNT (`skytnt/anime-seg`, `isnetis.onnx`, Apache-2.0, 176 MB, se baja una vez a `datos\herramientas\modelos\anime_seg`). Corre en CPU, ~1,9 s por imagen. Da la máscara, las figuras (componentes ≥ 2 %, otra persona si mide ≥ 30 % de la mayor) y los recortes.
   - `entrenar_lora.una_figura` (después de `jerarquia`): imagen con otra persona → cada figura se recorta y CCIP elige la del personaje contra el anime/video **y** lo oficial; el recorte («<nombre>-figura.png» en `trabajo/figuras`) conserva el prefijo (sigue pesando igual) y su descripción pierde `2girls`/`1boy`/etc. y gana `solo`. Sin parecido suficiente, o sin poder decidir, sale (salvo referencias). Figura < 3 % sale. Probado: Ichinose + Horikita lado a lado → recortó a Ichinose.

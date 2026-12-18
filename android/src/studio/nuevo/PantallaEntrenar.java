@@ -1150,6 +1150,90 @@ final class PantallaEntrenar {
         });
     }
 
+    /** Antes de crear: cómo llaman en internet a lo escrito (Danbooru y, con su clave en la PC, Gemini), para elegir
+     *  la versión exacta. {@code listo} recibe «Nombre [etiqueta]», o lo escrito con «Como lo escribí». */
+    private void elegirNombre(String escrito, Consumer<String> listo) {
+        String nombre = escrito == null ? "" : escrito.trim().replaceAll("\\s+", " ");
+        if (nombre.length() < 2) return;
+        TextView aviso = Estilo.nota(c, "Buscando cómo llaman a «" + nombre + "» en internet…");
+        LinearLayout grilla = Estilo.columna(c);
+        String[] elegida = {""};
+        TextView usar = Estilo.boton(c, "Usar esta");
+        usar.setVisibility(View.GONE);
+        usar.setOnClickListener(v -> {
+            if (elegida[0].isEmpty()) return;
+            e.capas.cerrarHoja();
+            listo.accept(elegida[0]);
+        });
+        TextView talCual = Estilo.secundario(c, "Como lo escribí");
+        talCual.setContentDescription("Seguir con " + nombre + ", sin elegir una versión");
+        talCual.setOnClickListener(v -> { e.capas.cerrarHoja(); listo.accept(nombre); });
+        Capas.Flujo botones = new Capas.Flujo(c, dp(8));
+        botones.addView(usar);
+        botones.addView(talCual);
+        e.capas.hoja(Estilo.texto(c, "¿Cuál es el personaje?", 18, Estilo.TEXTO, Estilo.NEGRITA), e.capas.espacio(6),
+                aviso, e.capas.espacio(10), grilla, e.capas.espacio(12), botones);
+        e.api.postLargo("/api/entrenar/nombres", EstudioNativo.obj("consulta", nombre), 120_000, (r, b, x) -> {
+            if (!aviso.isAttachedToWindow()) return;   // ya siguió o cerró
+            JSONArray opciones = x == null ? r.optJSONArray("opciones") : null;
+            int n = opciones == null ? 0 : opciones.length();
+            String gemini = x != null ? "" : r.optString("error_gemini");
+            if (n == 0) {
+                aviso.setText((x != null ? "No se pudo buscar: " + x.getMessage() + "."
+                        : "No encontré etiquetas de Danbooru para eso.")
+                        + " Podés seguir «Como lo escribí»: busca también en la web y Pinterest."
+                        + (gemini.isEmpty() ? "" : "\nGemini: " + gemini));
+                return;
+            }
+            aviso.setText("Elegí la versión exacta; la recomendada ya está marcada. La ficha se llama como la escribiste."
+                    + (gemini.isEmpty() ? "" : "\nGemini: " + gemini));
+            View[] marcada = {null};
+            LinearLayout fila = null;
+            for (int i = 0; i < n; i++) {
+                if (i % 3 == 0) {
+                    fila = Estilo.fila(c);
+                    grilla.addView(fila, Estilo.arriba(c, i == 0 ? 0 : 8));
+                }
+                JSONObject o = opciones.optJSONObject(i);
+                View celda = celdaNombre(o);
+                celda.setOnClickListener(v -> {
+                    if (marcada[0] != null) marcada[0].setBackground(null);
+                    marcada[0] = v;
+                    v.setBackground(Estilo.redondo(Estilo.alfa(Estilo.VIOLETA, 0.35f), dp(14)));
+                    elegida[0] = o.optString("consulta");
+                });
+                fila.addView(celda, celdaParams(i % 3));
+                if (i == 0) celda.performClick();
+            }
+            for (int i = n % 3; i > 0 && i < 3; i++) fila.addView(new View(c), celdaParams(i));
+            usar.setVisibility(View.VISIBLE);
+        });
+    }
+
+    private View celdaNombre(JSONObject o) {
+        LinearLayout celda = Estilo.columna(c);
+        celda.setPadding(dp(4), dp(4), dp(4), dp(6));
+        ImageView foto = new Cuadrada(c);
+        foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        foto.setBackground(Estilo.redondo(Estilo.SUPERFICIE2, dp(12)));
+        foto.setClipToOutline(true);
+        celda.addView(foto, new LinearLayout.LayoutParams(-1, -2));
+        String ejemplo = o.optString("ejemplo");
+        if (!ejemplo.isEmpty()) e.img.en(foto, "/api/entrenar/foto?url=" + EstudioNativo.enc(ejemplo), 240, null);
+        TextView titulo = Estilo.texto(c, (o.optBoolean("recomendada") ? "★ " : "") + o.optString("titulo"), 12,
+                Estilo.TEXTO, Estilo.FUERTE);
+        titulo.setMaxLines(3);
+        titulo.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        celda.addView(titulo, Estilo.arriba(c, 4));
+        TextView detalle = Estilo.texto(c, o.optInt("imagenes") + " imágenes" + (o.optBoolean("concurso") ? " · postulante"
+                : o.optBoolean("gemini") ? " · Gemini" : ""), 10, Estilo.SUAVE, Estilo.NORMAL);
+        detalle.setMaxLines(2);
+        detalle.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        celda.addView(detalle);
+        Estilo.presionable(celda, 0.96f);
+        return celda;
+    }
+
     /** Los personajes de una serie (AniList, por la PC): se tocan los que se quieren y van a la cola como «Nombre (Serie)». */
     private void buscarSerie(String consulta) {
         consulta = consulta == null ? "" : consulta.trim();
@@ -1297,7 +1381,10 @@ final class PantallaEntrenar {
                 return;
             }
             e.capas.pedirTexto("Nombre del personaje (opcional)", "", "Crear", null,
-                    campo -> Sugerencias.enganchar(e, campo, null), nombre -> encolarVideo(enlace, nombre));
+                    campo -> Sugerencias.enganchar(e, campo, null), nombre -> {
+                        if (nombre == null || nombre.trim().isEmpty()) encolarVideo(enlace, "");   // el que se reconozca en el video
+                        else elegirNombre(nombre, consulta -> encolarVideo(enlace, consulta));
+                    });
         });
     }
 
@@ -1668,7 +1755,7 @@ final class PantallaEntrenar {
         Capas.Flujo acciones = new Capas.Flujo(c, dp(8));
         TextView crear = Estilo.botonChico(c, "✨ Crear la LoRA");
         crear.setContentDescription("Buscar, armar el dataset, entrenar y crear la ficha de " + q);
-        crear.setOnClickListener(v -> { encolarAuto(q); busqueda.setText(""); });
+        crear.setOnClickListener(v -> elegirNombre(q, consulta -> { encolarAuto(consulta); busqueda.setText(""); }));
         TextView imagenes = Estilo.secundarioChico(c, "🌐 Solo las imágenes");
         imagenes.setContentDescription("Bajar imágenes de " + q + " a un dataset nuevo, sin entrenar");
         imagenes.setOnClickListener(v -> buscarWeb(q));

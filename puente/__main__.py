@@ -514,7 +514,7 @@ class Handler(BaseHTTPRequestHandler):
                     side = 768 if query.get("t") == "grande" else 256
                     self.send_payload(200, self.server.library.thumbnail(path, side, "jpg"), "image/jpeg", cache=True)
                 elif action == "foto":
-                    # miniatura de un personaje de la lista por serie (solo del CDN de AniList)
+                    # miniatura de un personaje de la lista por serie o de nombres (solo del CDN de AniList o Danbooru)
                     from puente.fuentes_extra import character_image
                     try:
                         self.send_payload(200, character_image(query.get("url", "")), "image/jpeg", cache=True)
@@ -641,6 +641,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise EngineError(f"No encontré la serie «{body.get('consulta', '')}». Probá con el título en "
                                       "japonés romanizado o en inglés.", 404)
                 self.respond(200, found)
+            elif action == "nombres":
+                # cómo llaman en internet a lo escrito, para elegir la versión exacta antes de entrenar
+                from puente.nombres import buscar_opciones
+                consulta = " ".join(str(body.get("consulta", "")).split())[:100]
+                if len(consulta) < 2:
+                    raise EngineError("Escribí el nombre del personaje.", 400)
+                self.respond(200, buscar_opciones(consulta))
             elif action == "quitar":
                 self.respond(200, trainer.quitar_de_cola(body.get("consulta", ""), body.get("borrar") is True))
             elif action == "rasgos":

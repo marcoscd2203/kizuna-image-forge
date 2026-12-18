@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.59",
+   "codigo": 259,
+   "fecha": "18-12-2026",
+   "cambios": [
+    {
+     "titulo": "Elegir la versión exacta del personaje",
+     "detalle": "Al crear una LoRA por nombre o desde un video, la app muestra cómo lo llaman en internet, con foto de ejemplo, para elegir la versión (por ejemplo, Snow Miku 2027). Con «Como lo escribí» sigue igual que antes."
+    },
+    {
+     "titulo": "Nombres con año",
+     "detalle": "Si escribís un año, la PC busca esa versión y no mezcla todos los diseños del personaje."
+    }
+   ]
+  },
+  {
    "version": "2.58",
    "codigo": 258,
    "fecha": "18-12-2026",

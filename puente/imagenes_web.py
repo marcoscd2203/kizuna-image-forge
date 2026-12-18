@@ -17,7 +17,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from puente.danbooru import AGENT
-from puente.refinador import DANBOORU, plain, web_character
+from puente.refinador import DANBOORU, plain, same_character, web_character, year_of
 
 MAX_IMAGES = 80
 DEADLINE = 22          # segundos en total: el celular espera 30 s
@@ -160,7 +160,9 @@ def post_tags(post):
 def design_match(post, character, series, outfit="", costume=""):
     tags = post_tags(post)
     characters = set(post.get("tag_string_character", "").split())
-    allowed = {character}
+    # las etiquetas implicadas (yuki_miku_(2027) → yuki_miku → hatsune_miku) y la mascota de la versión no son otro
+    # personaje: sin esto, todas las imágenes de una versión con año quedaban afuera
+    allowed = same_character(character)
     excluded = (SKIP - SIGNED) | VARIANTS
     if character == PEKORA_TAG:
         allowed.add("don-chan_(usada_pekora)")
@@ -202,6 +204,9 @@ def character_source(query):
     if plain(query) in {"pekora", "usada pekora", "usada pekota", "pekora usada"}:
         return PEKORA_TAG, "hololive", ()
     found = web_character(query)
+    if not found and year_of(plain(query)):
+        # «Hatsune Miku Snow 2027»: si Danbooru no tiene esa versión, nada; nunca hatsune_miku con todos sus diseños
+        return None
     if not found:
         # escrito distinto que en Danbooru (orden japonés, apodo, nombre alternativo, otro idioma, con la serie):
         # los nombres de AniList, y solo si el personaje de Danbooru es de la misma obra

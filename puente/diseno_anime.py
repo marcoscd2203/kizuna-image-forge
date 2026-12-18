@@ -156,9 +156,11 @@ def referencias(personaje, serie=""):
             continue
     if not respondio:
         raise ConnectionError("Danbooru no respondió")
+    from puente.refinador import same_character
+    mismos = same_character(personaje)   # una versión (yuki_miku_(2027)) trae también hatsune_miku: no es otra persona
     vistos, unicos = set(), []
     for post in posts:
-        if post.get("id") not in vistos and len(set(post.get("tag_string_character", "").split())) == 1:
+        if post.get("id") not in vistos and set(post.get("tag_string_character", "").split()) <= mismos:
             vistos.add(post.get("id"))
             unicos.append(post)
     if serie:

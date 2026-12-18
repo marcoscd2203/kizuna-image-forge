@@ -162,6 +162,8 @@ def resolve(query):
     Si trae la obra («Genesis (Tensei Goblin dakedo Shitsumon Aru?)») y AniList la confirma, o si lo escrito es un
     apodo o nombre alternativo exacto, el nombre real, los alias, la obra y la imagen oficial; si no, lo escrito tal
     cual y la serie vacía."""
+    from puente.refinador import chosen_tag
+    query = chosen_tag(query)[0]   # «Nombre [etiqueta]»: el nombre solo
     key = plain(query)
     if key in _resolved:
         return _resolved[key]
@@ -221,10 +223,19 @@ def _tag_words(query):
     return [w for w in plain(query).replace(":", " ").split() if w]
 
 
+VERSION_ASSUMED = 5   # imágenes que se suponen para una etiqueta elegida por el usuario (ya verificada)
+
+
 def booru_tag(query):
     """(etiqueta, imágenes, sitio) del personaje en Safebooru, Konachan o Yande.re, el que más tenga; o None.
 
-    Prueba lo escrito y los nombres de AniList en los dos órdenes (minami_kotori / kotori_minami)."""
+    Prueba lo escrito y los nombres de AniList en los dos órdenes (minami_kotori / kotori_minami). Con la etiqueta
+    elegida («Nombre [etiqueta]») es esa; con un año escrito, solo una etiqueta de ese año: nunca el personaje general."""
+    from puente.refinador import chosen_tag, year_of
+    query, chosen = chosen_tag(query)
+    if chosen:
+        return chosen, VERSION_ASSUMED, "danbooru"
+    year = year_of(plain(query))
     found = resolve(query)
     series = series_words(found)
     names = [found["nombre"], *guesses(query)]
@@ -275,6 +286,8 @@ def booru_tag(query):
                         best = item
             except (OSError, ValueError, TypeError, KeyError):
                 continue
+    if best and year and f"({year})" not in best[0]:
+        return None
     return best if best and best[1] >= 5 else None
 
 
@@ -622,6 +635,57 @@ def official_images(site, names, native, limit=20):
     return out
 
 
+OG_IMAGE = re.compile(r"""<meta\b(?=[^>]*\b(?:property|name)=["'](?:og:image|twitter:image)["'])[^>]*\bcontent=["']([^"']+)["']""",
+                      re.IGNORECASE)
+GEMINI_PAGES = 6
+
+
+def _public_page(url):
+    """Solo páginas https de internet: las direcciones las sugiere Gemini, no pueden apuntar a la red de la casa."""
+    parts = urlsplit(str(url or ""))
+    host = parts.hostname or ""
+    return (parts.scheme == "https" and parts.port in (None, 443) and "." in host and ":" not in host
+            and not re.fullmatch(r"[\d.]+", host) and not host.endswith((".local", ".lan", ".internal", ".home.arpa")))
+
+
+def gemini_images(query, names=(), native="", limit=24):
+    """Imágenes del personaje en las páginas que Gemini encontró en Google (anuncio de la versión, web oficial):
+    la imagen principal de cada página y las que lo nombran. Van como «web»: el etiquetador y CCIP las comparan
+    con el diseño oficial, así una página equivocada no entra. Sin clave de Gemini, []."""
+    from urllib.parse import urljoin
+    from puente import gemini
+    from puente.refinador import chosen_tag
+    if not gemini.activo():
+        return []
+    try:
+        hallado = gemini.buscar(chosen_tag(query)[0])
+    except gemini.GeminiError:
+        return []
+    keys = _name_keys([*names, *(hallado.get("nombres") or [])], native)
+    pages = [u for u in dict.fromkeys([*(hallado.get("paginas") or []), *(hallado.get("fuentes") or [])])
+             if _public_page(u)][:GEMINI_PAGES]
+
+    def leer(page):
+        try:
+            text, base = _page(page, timeout=10)
+        except (OSError, ValueError):
+            return []
+        images = [html.unescape(u) for u in OG_IMAGE.findall(text)] + _card_images(text, keys)
+        for tag in re.findall(r"<img\b[^>]*>", text, re.IGNORECASE):
+            alt = re.search(r"""\balt=["']([^"']*)["']""", tag, re.IGNORECASE)
+            if alt and _mentions(alt.group(1), keys):
+                images += OFFICIAL_IMAGE.findall(tag)
+        images += [u for u in OFFICIAL_IMAGE.findall(text)
+                   if _mentions("/".join(u.split("/")[-2:]).replace("-", "_"), keys)]
+        return [urljoin(base, u) for u in images if not OFFICIAL_SKIP.search(u.split("?")[0].rsplit("/", 1)[-1])]
+    if not pages:
+        return []
+    with ThreadPoolExecutor(len(pages)) as pool:
+        found = list(dict.fromkeys(u for urls in pool.map(leer, pages) for u in urls))
+    return [{"url": u, "fuente": "web", "id": f"web-{hashlib.md5(u.encode()).hexdigest()[:12]}", "etiquetas": []}
+            for u in found if _public_page(u) and urlsplit(u).path.lower().endswith(IMAGE_EXT)][:limit]
+
+
 def image_urls(query, tag="", series="", cantidad=40, ronda=0):
     """Direcciones de imágenes del personaje en todas las fuentes extra, intercaladas (para que ninguna domine).
 
@@ -630,7 +694,8 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
     el nombre japonés), para sumar más cuando el filtro deja pocas (de la web pasa una de cada cuatro)."""
     found = resolve_for(query, tag, series)
     if tag:
-        title = re.sub(r"_\(.*?\)$", "", tag).replace("_", " ")
+        # la serie entre paréntesis sale; el año de una versión queda: «yuki miku 2027», no «yuki miku» de todos los años
+        title = re.sub(r"_\((?!\d{4}\))[^()]*\)$", "", tag).replace("_", " ").replace("(", "").replace(")", "")
     else:
         title = found["nombres"][0] if found["nombres"] else found["nombre"]
     series = series.replace("_", " ") or found["serie"]
@@ -664,6 +729,21 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
                                       per // 2 if not ronda else per, "", first if ronda > 1 else 0)
         tasks["pinterest4"] = lambda: _bing(f"{found['nativo']} {native_title} アニメ pinterest", per // 2,
                                             "pinimg.com", first)
+    # los sinónimos: otros nombres de su etiqueta en Danbooru y los de Gemini («雪ミク2027», «SNOWMIKU2027»), en la
+    # web y en Pinterest; lo escrito y el título ya van arriba
+    try:
+        from puente.nombres import sinonimos
+        otros = [n for n in sinonimos(query, tag) if plain(n) != plain(title) and plain(n) != plain(found["nombre"])]
+    except (OSError, ValueError, TypeError):
+        otros = []
+    for i, otro in enumerate(otros[:3]):
+        extra = "" if not ronda else (" fan art" if ronda == 1 else " illustration")
+        tasks[f"sinonimo{i}"] = lambda otro=otro, extra=extra: _bing(f"{otro} {series}{extra}".strip()[:100],
+                                                                     per // 2, "", first)
+        tasks[f"sinonimo-pin{i}"] = lambda otro=otro: _bing(f"{otro} pinterest"[:100], per // 2, "pinimg.com", first)
+    # las páginas que encontró Gemini (solo la primera ronda, como la web oficial)
+    if ronda == 0:
+        tasks["gemini"] = lambda: gemini_images(query, found["nombres"], found["nativo"])
     # la web oficial de la obra (solo la primera ronda: sus imágenes no cambian entre rondas)
     if ronda == 0 and found["nombres"]:
         titles = found["series"] or [series]
@@ -694,7 +774,9 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
     names = {"safebooru": "Safebooru", "konachan": "Konachan", "yandere": "Yande.re", "web": "Web (Bing)",
              "web2": "Web (Bing)", "web3": "Web (Bing)", "web4": "Web (Bing)", "web5": "Web (Bing)",
              "pinterest": "Pinterest", "pinterest2": "Pinterest", "pinterest3": "Pinterest",
-             "pinterest4": "Pinterest", "oficial": "Web oficial"}
+             "pinterest4": "Pinterest", "oficial": "Web oficial", "gemini": "Páginas halladas por Gemini",
+             **{f"sinonimo{i}": "Web (Bing, otros nombres)" for i in range(3)},
+             **{f"sinonimo-pin{i}": "Pinterest (otros nombres)" for i in range(3)}}
     return ordered, list(dict.fromkeys(names[name] for name in used))
 
 
@@ -761,9 +843,10 @@ def series_characters(query):
 
 
 def character_image(url):
-    """La imagen de un personaje de AniList (para las miniaturas de la lista del celular); solo de su CDN."""
+    """La imagen de un personaje para las miniaturas de las listas; solo del CDN de AniList o del de Danbooru."""
     host = urlsplit(str(url or "")).hostname or ""
-    if urlsplit(str(url or "")).scheme != "https" or not (host == "anilist.co" or host.endswith(".anilist.co")):
+    if urlsplit(str(url or "")).scheme != "https" or not (host == "anilist.co" or host.endswith(".anilist.co")
+                                                          or host == "cdn.donmai.us"):
         raise ValueError("Imagen de origen no permitido.")
     with urlopen(Request(url, headers={"User-Agent": AGENT}), timeout=15) as response:
         data = response.read(3_000_001)

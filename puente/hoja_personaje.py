@@ -636,13 +636,15 @@ def hojas_web(carpeta, etiqueta, maximo=4):
     carpeta = Path(carpeta) / "hojas"
     if not etiqueta or (carpeta / MARCA_BUSCADAS).is_file():
         return []
+    from puente.refinador import same_character
+    mismos = same_character(etiqueta)   # las etiquetas implicadas de una versión no son otro personaje
     posts = {}
     for consulta in CONSULTAS_HOJA:
         try:
             for post in _get("/posts.json", {"tags": f"{etiqueta} {consulta}", "limit": 20}) or []:
                 # solo las del personaje solo: una imagen grupal con la etiqueta de hoja no sirve (recortes ajenos)
                 if post.get("rating") in ("g", "s") and post.get("file_url") and post.get("id") not in posts \
-                        and len(str(post.get("tag_string_character") or "").split()) == 1:
+                        and set(str(post.get("tag_string_character") or "").split()) <= mismos:
                     posts[post["id"]] = post
         except Exception:  # noqa: BLE001 — sin internet o Danbooru caído: se intenta en el próximo entrenamiento
             return []

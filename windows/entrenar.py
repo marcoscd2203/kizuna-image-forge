@@ -303,14 +303,25 @@ class TrainPage(Page):
             self.video_log.verticalScrollBar().setValue(self.video_log.verticalScrollBar().maximum())
         self.video_box.show()
 
+    def elegir_nombre(self, name, encolar):
+        """Antes de crear: cómo llaman en internet a lo escrito (Danbooru y, con Gemini, Google) y se elige la
+        versión exacta. Un nombre ya elegido («Nombre [etiqueta]») pasa directo. True si quedó en la cola."""
+        from puente.refinador import chosen_tag
+        if chosen_tag(name)[1]:
+            encolar(name)
+            return True
+        from windows.nombres import NombresDialog
+        return NombresDialog(self, name, encolar).exec() == NombresDialog.DialogCode.Accepted
+
     def start_auto(self):
         name = " ".join(self.auto_name.text().split())
         if not name:
             self.auto_name.setFocus()
             return
         try:
-            self.trainer.encolar(name, self.auto_count.value(), "pc", self.auto_portrait,
-                                 retrato_nuevo=self.new_portrait())
+            if not self.elegir_nombre(name, lambda consulta: self.trainer.encolar(
+                    consulta, self.auto_count.value(), "pc", self.auto_portrait, retrato_nuevo=self.new_portrait())):
+                return
         except ValueError as error:
             QMessageBox.warning(self, "Crear LoRA", str(error))
             return
@@ -346,7 +357,13 @@ class TrainPage(Page):
             return
         name = " ".join(self.auto_name.text().split())
         try:
-            self.trainer.encolar(name, None, "pc", self.auto_portrait, video=video, retrato_nuevo=self.new_portrait())
+            def encolar(consulta):
+                self.trainer.encolar(consulta, None, "pc", self.auto_portrait, video=video,
+                                     retrato_nuevo=self.new_portrait())
+            if not name:
+                encolar("")   # sin nombre: el personaje que se reconozca en el video
+            elif not self.elegir_nombre(name, encolar):
+                return
         except ValueError as error:
             QMessageBox.warning(self, "Crear desde video", str(error))
             return

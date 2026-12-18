@@ -16,6 +16,7 @@ import json
 import re
 import time
 import unicodedata
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, wait
 from difflib import SequenceMatcher
 from urllib.error import HTTPError, URLError
@@ -770,8 +771,105 @@ def translate(text):
     return result
 
 
+# Versiones de un personaje con año (Snow Miku 2027, Racing Miku 2025, Magical Mirai Miku 2024): en Danbooru cada una
+# es su propia etiqueta, «yuki_miku_(2027)», que implica la general (yuki_miku → hatsune_miku). Con el año escrito hay
+# que entrenar ESA versión: el nombre solo trae todos los diseños mezclados (18-12-2026, Hatsune Miku Snow 2027).
+YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
+VERSION_WORDS = {"snow": "yuki", "nieve": "yuki"}   # Danbooru usa el nombre japonés: Snow Miku es yuki_miku
+VERSION_MIN = 5     # imágenes mínimas de la etiqueta de la versión (las nuevas tienen pocas)
+COMPANION = 0.2     # otro «personaje» en esta parte de las imágenes solas de una versión es su mascota (rabbit_yukine)
+
+
+# Lo que eligió el usuario en la lista de nombres: «Hatsune Miku Snow 2027 [yuki_miku_(2027)]» es ese nombre para la
+# ficha y esa etiqueta de Danbooru, sin volver a adivinar.
+CHOSEN = re.compile(r"^(.*?)\s*\[([a-z0-9_():.'!+-]*[_(][a-z0-9_():.'!+-]*)\]\s*$")
+
+
+def chosen_tag(text):
+    """(nombre, etiqueta elegida) de «Nombre [etiqueta]»; sin etiqueta, (texto, "")."""
+    found = CHOSEN.match(" ".join(str(text or "").split()))
+    return (found.group(1).strip(), found.group(2)) if found else (" ".join(str(text or "").split()), "")
+
+
+def year_of(text):
+    """El año de una versión escrito en el nombre o la etiqueta («… Snow 2027», «yuki_miku_(2027)»), o ""."""
+    found = YEAR.search(str(text or ""))
+    return found.group(1) if found else ""
+
+
+def version_character(name):
+    """«Hatsune Miku Snow 2027» → «yuki_miku_(2027)»: la etiqueta de personaje de Danbooru con ese año cuyas
+    palabras están todas en lo escrito (la que más coincide y, empatadas, la más usada). Las de postulantes y
+    candidatos del concurso («_(applicant)», «_(candidate_no.1)») no entran salvo que se escriban. None si no hay."""
+    year = year_of(plain(name))
+    if not year:
+        return None
+    words = {VERSION_WORDS.get(w, w) for w in re.split(r"[\s_():]+", plain(name)) if w} - {year}
+    rows = _get(f"{DANBOORU}/tags.json", {"search[name_matches]": f"*({year})*", "search[category]": CHARACTER,
+                                          "search[order]": "count", "limit": 100, "only": "name,post_count"})
+    best = None
+    for row in rows if isinstance(rows, list) else []:
+        tag, count = str(row.get("name") or ""), row.get("post_count") or 0
+        own = {w for w in re.split(r"[_():]+", tag) if w} - {year}
+        if count >= VERSION_MIN and own and own <= words and (not best or (len(own), count) > best[0]):
+            best = ((len(own), count), tag)
+    return best[1] if best else None
+
+
+_same = {}
+
+
+def same_character(tag):
+    """Etiquetas de personaje que en una imagen de `tag` no son otra persona: las que implica en Danbooru
+    (yuki_miku_(2027) → yuki_miku → hatsune_miku) y, en una versión con año, la mascota que la acompaña en buena
+    parte de sus imágenes solas (rabbit_yukine). Sin conexión, solo la etiqueta."""
+    if tag in _same:
+        return _same[tag]
+    same, pending = {tag}, [tag]
+    try:
+        while pending and len(same) < 8:
+            rows = _get(f"{DANBOORU}/tag_implications.json", {"search[antecedent_name]": pending.pop(),
+                                                               "search[status]": "active",
+                                                               "only": "consequent_name"})
+            for row in rows if isinstance(rows, list) else []:
+                parent = str(row.get("consequent_name") or "")
+                if parent and parent not in same:
+                    same.add(parent)
+                    pending.append(parent)
+        if year_of(tag):
+            posts = _get(f"{DANBOORU}/posts.json", {"tags": f"{tag} solo", "limit": 100,
+                                                    "only": "tag_string_character"})
+            posts = posts if isinstance(posts, list) else []
+            seen = Counter(t for post in posts for t in set(str(post.get("tag_string_character") or "").split()))
+            same |= {t for t, n in seen.items() if n >= 3 and n >= len(posts) * COMPANION and not year_of(t)}
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError):
+        return {tag}
+    _same[tag] = same
+    return same
+
+
+def _with_series(tag):
+    """(etiqueta, serie, rasgos de pelo y ojos) desde las etiquetas relacionadas de Danbooru."""
+    series, traits = "", []
+    data = _get(f"{DANBOORU}/related_tag.json", {"query": tag, "category": "copyright", "limit": 3})
+    for item in data.get("related_tags", []):
+        if item["tag"]["category"] == COPYRIGHT and item["tag"]["name"] != tag:
+            series = item["tag"]["name"]
+            break
+    data = _get(f"{DANBOORU}/related_tag.json", {"query": tag, "category": "general", "limit": 25})
+    for item in data.get("related_tags", []):
+        general = item["tag"]["name"]
+        freq = item.get("frequency", 0)
+        if freq >= 0.5 and (HAIR_TAG.search(general) or EYE_TAG.search(general)
+                            or general in ("1girl", "1boy")):
+            traits.append(general)
+    return tag, series, traits
+
+
 def web_character(name):
-    """Nombre libre («Rem», «Asuka Langley») → (etiqueta de personaje, serie, rasgos) desde Danbooru, o None."""
+    """Nombre libre («Rem», «Asuka Langley») → (etiqueta de personaje, serie, rasgos) desde Danbooru, o None.
+    Con un año escrito, la etiqueta de esa versión («Hatsune Miku Snow 2027» → yuki_miku_(2027)) o None: nunca el
+    personaje general con todos sus diseños."""
     key = plain(name)
     if not key or not _online():
         return None
@@ -780,6 +878,16 @@ def web_character(name):
     words = key.replace(":", " ").split()   # «Rem (Re:Zero)» → rem_(re:zero)
     found = None
     try:
+        _, tag = chosen_tag(name)
+        if tag:
+            found = _with_series(tag)
+            _characters[key] = found
+            return found
+        if year_of(key):
+            version = version_character(name)
+            found = _with_series(version) if version else None
+            _characters[key] = found
+            return found
         exact = lookup(name_guesses(name) + ["_".join(words)], TIMEOUT)
         candidates = {tag: n for tag, (category, n) in exact.items() if category == CHARACTER}
         # «Suisei» no es suisei_(kancolle) sino hoshimachi_suisei: se compara con todos los personajes cuyo nombre
@@ -792,21 +900,7 @@ def web_character(name):
                 candidates[row["name"]] = max(candidates.get(row["name"], 0), row.get("post_count") or 0)
         candidates = sorted(candidates.items(), key=lambda item: -item[1])
         if candidates and candidates[0][1] >= 50:
-            tag = candidates[0][0]
-            series, traits = "", []
-            data = _get(f"{DANBOORU}/related_tag.json", {"query": tag, "category": "copyright", "limit": 3})
-            for item in data.get("related_tags", []):
-                if item["tag"]["category"] == COPYRIGHT and item["tag"]["name"] != tag:
-                    series = item["tag"]["name"]
-                    break
-            data = _get(f"{DANBOORU}/related_tag.json", {"query": tag, "category": "general", "limit": 25})
-            for item in data.get("related_tags", []):
-                general = item["tag"]["name"]
-                freq = item.get("frequency", 0)
-                if freq >= 0.5 and (HAIR_TAG.search(general) or EYE_TAG.search(general)
-                                    or general in ("1girl", "1boy")):
-                    traits.append(general)
-            found = (tag, series, traits)
+            found = _with_series(candidates[0][0])
         elif " (" in name:
             # la serie escrita distinto que en Danbooru: con el nombre solo
             base, _, wanted = name.partition(" (")
