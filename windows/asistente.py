@@ -20,7 +20,7 @@ from windows.deteccion import install_from, output_folder
 from windows.galeria import save_folder
 from windows.modelos import ModelEditor, model_title
 from windows.version import VERSION
-from windows.ui import Card, Dot, avatar, button, divider, glyph, label, row
+from windows.ui import Card, Dot, avatar, button, divider, glyph, label, row, scroll
 
 STEPS = ["Bienvenida", "Motor", "Modelos", "Personajes", "Red y firewall", "Celular", "Listo"]
 BIENVENIDA, MOTOR, MODELOS, PERSONAJES, RED, CELULAR, LISTO = range(len(STEPS))
@@ -280,7 +280,7 @@ class Wizard(QDialog):
         self.pages = QStackedWidget()
         for build in (self.page_welcome, self.page_motor, self.page_models, self.page_characters,
                       self.page_network, self.page_phone, self.page_done):
-            self.pages.addWidget(build())
+            self.pages.addWidget(scroll(build()))   # lo que no entra se desplaza en vez de cortarse
         main.addWidget(self.pages, 1)
         main.addWidget(divider())
         self.back = button("Atrás", "back", "ghost")
@@ -323,7 +323,7 @@ class Wizard(QDialog):
         self.pages.setCurrentIndex(index)
         for position, item in enumerate(self.step_items):
             if position == index:
-                item.setStyleSheet("background: rgba(139, 92, 246, 0.28); border-radius: 10px;")
+                item.setStyleSheet("PasoRail { background: rgba(139, 92, 246, 0.28); border-radius: 10px; }")
                 item.text.setStyleSheet("color: white; font-weight: 700;")
             else:
                 item.setStyleSheet("")
@@ -452,7 +452,7 @@ class Wizard(QDialog):
             text_box.setSpacing(1)
             text_box.addWidget(label(title, "h2"))
             text_box.addWidget(label(text, "muted", True))
-            card.add(row(glyph(icon, 16, "#a78bfa"), text_box, spacing=16))
+            card.add(row(glyph(icon, 16, "#a78bfa"), text_box, spacing=16, grow=1))
         layout.addWidget(card)
         layout.addWidget(label("Hace falta internet. Lo ideal: placa Nvidia con 8 GB y unos 35 GB libres en el disco.",
                                "faint", True))
@@ -596,6 +596,10 @@ class Wizard(QDialog):
             self.engine.set_paths(python, main)
             self.chosen.setText(f"Seleccionado: {Path(main).parent}")
             self.ensure_gallery(main)
+            if not self.engine.searching:
+                count = self.installs.count()
+                self.search_status.setText(f"{count} instalaciones encontradas. Elegí cuál usar." if count > 1 else
+                                           "1 instalación encontrada.")
             self.mostrar_destino()
             self.refresh_rail()
 
