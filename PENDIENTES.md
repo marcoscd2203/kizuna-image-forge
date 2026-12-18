@@ -38,7 +38,8 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
   - Probado en segundo plano: búsqueda real en Danbooru, filtros, ventana de PC en `offscreen` y lectura de páginas simuladas.
   - [ ] El usuario: pegar la clave de Gemini en la ventana de la PC; después, probar una búsqueda real.
   - [ ] El usuario: instalar la APK 2.59 y ver la elección de nombre en el celular.
-  - [ ] Reentrenar Hatsune Miku Snow 2027 con `yuki_miku_(2027)`.
+  - [ ] Reentrenar Hatsune Miku Snow 2027 con `yuki_miku_(2027)` y las dos imágenes oficiales del usuario como referencias (la más importante, la de fondo blanco; no están en la PC). El último entrenamiento (18-12 16:45, por video, pedido desde el celular, antes de la 1.6.183) dio fidelidad 0,074 y ropa 56 %; su dataset ya no está en `datos\datasets`.
+  - Resumen de la sesión de la nube en `docs-sesiones/2026-12-18-nube-snow-miku-2027.md`; su rama quedó integrada entera (f8b3deb).
 - 18-12-2026: creado `TRASPASO.md` (resumen para seguir desde otra sesión o cuenta). La llave de firma `build\android-dev.jks` había desaparecido de `F:\Kizuna Image Forge\build`; repuesta desde el worktree, idéntica y con el certificado de la APK publicada.
   - [ ] Guardar una copia de la llave fuera del disco F: (el usuario).
   - [ ] Rehacer el respaldo de personajes: `D:\Documentos\BackupGD\Kizuna Image Forge` ya no existe. Falta que el usuario diga dónde.
