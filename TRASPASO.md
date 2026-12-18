@@ -1,16 +1,18 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **18/12/2026, 15:08**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **18/12/2026, 19:15**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026, noche): 1.6.183 + APK 2.59, unión de la nube con la 1.6.182 (en curso)
+## 0. ÚLTIMO (18/12/2026, noche): 1.6.183 + APK 2.59, instaladas, sin subir a GitHub
 
 - Unida la rama `claude/tender-albattani-h29qay` (sesión en la nube, su «1.6.181») con la 1.6.182 de esta PC.
 - «Hatsune Miku Snow 2027» encuentra `yuki_miku_(2027)` en vez de toda Miku. Ventana «¿Cuál es el personaje?» con las
   opciones de Danbooru y, si hay clave, de Gemini (`datos\gemini.json`, se carga en la PC). La web y Pinterest buscan
   también por sinónimos.
 - APK 2.59: la misma elección en Entrenar (por nombre y por video), con `POST /api/entrenar/nombres`.
+- Gemini también aporta imágenes: baja las de las páginas que encuentra (`fuentes_extra.gemini_images`), con el filtro
+  del etiquetador y CCIP. Falta que el usuario cargue su clave y probar una búsqueda real.
 - Corregido al unir: las fotos de ejemplo de Danbooru no cargaban (`character_image` solo aceptaba AniList).
 
 ## 0. Anterior (18/12/2026): 1.6.182 + APK 2.58 instaladas, sin subir a GitHub
