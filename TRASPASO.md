@@ -1,0 +1,224 @@
+# Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
+
+Estado al **18/12/2026, 14:30**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
+y la historia por versión, la más nueva arriba).
+
+## 0. ÚLTIMO (18/12/2026): 1.6.180 instalada y en GitHub
+
+- **PC 1.6.180**, instalada a las 11:49 por el actualizador. **APK 2.57** en `datos\movil`.
+- **GitHub:** `main` y `claude/vigilant-swirles-9f87c3` iguales, con la 1.6.180 y este archivo.
+- **Qué trajo la 1.6.180 (entrenador):**
+  - `entrenador/segmentar.py` (anime-seg, en CPU): si en una imagen hay otra persona, recorta cada figura y CCIP elige
+    la del personaje.
+  - El entrenamiento por video suma lo oficial (Danbooru, otras fuentes, web oficial, trajes, medidas), hasta la mitad
+    de los fotogramas.
+  - Mide el busto de la muestra contra el del diseño y corrige la ficha si no coincide.
+  - La galería CCIP aprende primero lo más fiel, recortado a su figura.
+- **Entrenada hoy:** Hatsune Miku Snow 2027, desde un video y con el código de la 1.6.179. Fidelidad 0,078 (fiel hasta
+  0,12), ropa del diseño 71 %, fuerza 0,45. Con ella hay 137 fichas vivas.
+- **Falta:** un entrenamiento completo con el código de la 1.6.180 y ver que la ficha reciba `cuerpo`.
+
+## 0. Anterior (18/12/2026): 1.6.179 y 1.6.178
+
+- **1.6.179:** el entrenador por video fallaba con el error 403 de YouTube, que es intermitente. Ahora actualiza yt-dlp
+  si tiene más de 7 días y reintenta hasta 4 veces.
+- **1.6.178:** el puente móvil queda encendido al cerrar, salvo con «Apagar también el puente móvil» marcado. La tarea
+  de inicio con Windows se vuelve a crear si falta: había desaparecido y, tras reiniciar, el puente quedaba apagado.
+
+## 0. Anterior (12/12/2026): cierres del programa (1.6.175 a 1.6.177)
+
+- **Causa:** access violation al terminar uno de los hilos que el puente abría por cada pedido, con `RTSSHooks64.dll`
+  (RivaTuner) inyectada en el proceso.
+- **1.6.175:** el puente atiende con hilos fijos.
+- **1.6.176:** `windows/guardian.py` relanza el programa si se cae (registro en `datos\guardian.log`, freno de 3
+  relanzamientos en 15 min).
+- **1.6.177:** el setup excluye el programa y el motor del hooking de RivaTuner (`instalador/rivatuner.ps1`).
+- **Falta:** comprobar el guardián en una caída real y que RivaTuner ya no se inyecte.
+
+## 1. Qué es
+
+Programa para Windows que genera imágenes anime en la propia PC, con app para Android. Usa ComfyUI con Anima,
+Illustrious y NoobAI-XL. Incluye:
+
+- fichas de personaje con retrato, prompt y LoRA;
+- Escena (pose, cámara, vestimenta, fondo), ControlNet y lotes;
+- galería con editor;
+- entrenador de LoRA propio.
+
+| Parte | Tecnología | Carpeta |
+|---|---|---|
+| Programa de PC | Python 3.12 + PySide6, empaquetado con PyInstaller | `windows/` |
+| Puente para el celular y lógica compartida | HTTP en TCP 8870, búsqueda en UDP 8871 | `puente/` |
+| Entrenador, identificador y autocontrol | Corre con el Python del motor | `entrenador/` |
+| Motor | ComfyUI portable, puerto 8188 | `motor/` (fuera de git) |
+| App de Android | Java nativo, sin Gradle ni librerías | `android/` |
+| Instalador | Inno Setup 6, como administrador | `instalador/` |
+
+## 2. Dónde está cada cosa
+
+| Qué | Dónde |
+|---|---|
+| **Código vigente** | `F:\Kizuna Image Forge\.claude\worktrees\wizardly-satoshi-635f22` (worktree, rama `claude/vigilant-swirles-9f87c3`) |
+| Programa instalado | `F:\Kizuna Image Forge` (`KizunaImageForge.exe`), que también es la carpeta principal del repo |
+| GitHub | `https://github.com/marcoscd2203/kizuna-image-forge` (**público**) |
+| Página web | carpeta `docs/` (GitHub Pages): lo que se pone ahí queda publicado |
+| Datos vivos | `F:\Kizuna Image Forge\datos` (fuera de git) |
+| Fichas vivas | `datos\personajes.json` y `datos\retratos` |
+| Fichas semilla del instalador | `fichas/personajes.json` y `fichas/retratos` del repo |
+| Datasets y entrenamientos | `datos\datasets` y `datos\entrenamientos` (`registro.log`, `resultado.json`, `muestra.png`, `retrato.png`) |
+| Modelos del entrenador | `datos\herramientas\modelos` (anime_seg, camie, caras_yolo, ccip, eva02, WD v3) |
+| Modelos y LoRA de ComfyUI | `F:\Kizuna Image Forge\motor\ComfyUI_windows_portable\ComfyUI\models` |
+| Galería | `…\ComfyUI\output\AnimeStudioNuevo` (conserva el nombre viejo) |
+| Setups compilados | `dist\windows` del worktree |
+| SDK y JDK de Android | `F:\Herramientas\android-sdk` y `F:\Herramientas\jdk` |
+| **Llave de firma de la APK** | `build\android-dev.jks` del worktree vigente y copia en `F:\Kizuna Image Forge\build` (fuera de git; ver abajo) |
+| Registro de versiones | `F:\Kizuna Image Forge\.git\kizuna-versiones.json`, común a todos los worktrees |
+| Memoria de Claude | `C:\Users\MARCOS\.claude\projects\F--Kizuna-Image-Forge\memory\` |
+
+Tres trampas:
+
+- **La carpeta principal no sirve para compilar.** Su `main` local quedó en la 1.6.108, con fichas y retratos sin
+  commitear. Su `PENDIENTES.md` también es viejo: vale el del worktree.
+- **La llave de firma no se puede perder.** Con otra llave los celulares no pueden actualizar la app. La copia de
+  `F:\Kizuna Image Forge\build` había desaparecido y se repuso el 18/12; las dos están en el mismo disco. No usar
+  `--llave-nueva`.
+- **El respaldo de personajes del 9/12 no está en su lugar.** `D:\Documentos\BackupGD\Kizuna Image Forge` no existe
+  al 18/12.
+
+## 3. Reglas de trabajo (del usuario, obligatorias)
+
+**Comunicación**
+- Todo en **español con voseo**, también los avances cortos entre herramientas.
+- Al empezar cada sesión: comprobar local, GitHub y nube (Remote Control) y mostrarlo en una tabla corta. El hook
+  `~\.claude\hooks\kizuna_conexion.py` ya informa local y GitHub.
+
+**Pruebas e instalación**
+- Pruebas, compilaciones e instalaciones **en segundo plano, sin ventanas ni sonidos** (Qt en `offscreen`). Lo que solo
+  se puede probar a la vista se anota en `PENDIENTES.md`.
+- Antes de compilar: mirar la versión instalada, la APK publicada y las otras ramas. Nunca bajar de versión.
+- **No instalar con la GPU ocupada** (entrenamiento, cola o generación).
+- Instalar con `--sin-publicar --instalar`: no pide UAC. Nunca con `Start-Process -Verb RunAs`.
+- El programa y el setup van como administrador, con la regla del Firewall.
+- Después de instalar, revisar `Instructivo.html` de la carpeta principal: el setup lo pisa. La fuente es
+  `instalador/instructivo.html`.
+
+**GitHub**
+- Primero instalar y verificar en la PC; después subir, y **solo con el OK del usuario**.
+- `compilar.py setup` sin `--sin-publicar` **sube a `main` y publica la release**.
+- La última release pública es la 1.6.126. Está frenada por decisión del usuario; antes hay que confirmar las licencias
+  de Anima, Camie y DeepGHS para los créditos.
+
+**Fichas y LoRA**
+- Corregir un personaje es editar su ficha viva, con respaldo. Subir versión o reentrenar, solo si es muy necesario.
+- Si la misma falla puede repetirse en otras fichas, va programada en la app (autocontrol, entrenador, lector de hojas).
+- Los ajustes van en `positivo` **y** en `danbooru`: el prompt se arma con `danbooru`. También en la semilla y en el
+  `ficha-usuario.json` del dataset.
+- Contrastar con el arte oficial y el anime antes de rehacer una ficha.
+- Cara y pelo en `positivo`; el traje completo en `ropa`, para que Escena pueda cambiarlo.
+- Nonoka Miyanaga, Miyako Fuji, Yuki (Animates) y Cissia quedan sin personalidad por decisión del usuario.
+- Antes de borrar texto de las notas, ver qué lo lee: «Rutina ·» y «Expresiones ·» los usa la Escena.
+
+**Registro**
+- Actualizar `PENDIENTES.md` y la memoria en cada paso, no al final. Este archivo, cuando cambie el estado general.
+
+## 4. Comandos de uso diario
+
+Desde el worktree vigente:
+
+```powershell
+python compilar.py setup --sin-publicar --instalar
+```
+
+Compila la APK y el programa, y lo instala sin UAC cuando la GPU queda libre. Otros destinos:
+
+```powershell
+python compilar.py instalar
+```
+
+```powershell
+python compilar.py android
+```
+
+`instalar` instala lo ya compilado. `android` compila solo la APK y la deja en `datos\movil`.
+`python compilar.py publicar` sube la release: solo con el OK del usuario.
+
+Abrir el programa si está cerrado:
+
+```powershell
+schtasks /run /tn "\Kizuna Image Forge"
+```
+
+Un `Start-Process` desde las herramientas de Claude muere al terminar el comando y deja al celular sin puente.
+
+Versiones: PC en `windows/version.py`; APK en `android/AndroidManifest.xml` (`versionCode` y `versionName`). Notas de la
+release en `instalador/notas/<versión>.md`. Un worktree nuevo necesita el enlace `motor` a `F:\Kizuna Image Forge\motor`.
+
+**Entrenar a mano** (`entrenador/entrenar_lora.py`, con el `python_embeded` del motor): pasar siempre
+`--marca "F:\Kizuna Image Forge\datos\entrenando.json"` y `--log` con el mismo archivo al que va la salida. Sin eso, la
+PC y el celular no ven el entrenamiento.
+
+**Si algo falla**, mirar en `datos\`:
+
+| Registro | Para qué |
+|---|---|
+| `errores.log`, `errores-graves.log` | Errores del programa. Los encabezados sin texto debajo son arranques, no fallas |
+| `puente.log` | Pedidos del celular |
+| `comfyui.log` | Motor |
+| `guardian.log` | Relanzamientos (no existe si nunca hubo) |
+| `actualizaciones\traspaso.log`, `actualizaciones\setup.log` | Instalaciones |
+| `%LOCALAPPDATA%\CrashDumps` | Volcados de cierres |
+
+## 5. Mapa del código
+
+| Tema | Archivos |
+|---|---|
+| Ventana principal, Crear, Catálogo, Galería | `windows/__main__.py`, `crear.py`, `catalogo.py`, `galeria.py`, `visor.py`, `editor.py` |
+| Entrenador: preparación, cola y fichas | `windows/entrenamiento.py` (núcleo), `windows/entrenar.py` (página) |
+| Entrenamiento de la LoRA | `entrenador/entrenar_lora.py` |
+| Datasets | `entrenador/video_dataset.py`, `imagenes_dataset.py`, `capturas_oficiales.py`, `segmentar.py` |
+| Identificar personajes | `entrenador/identificar_imagen.py`, `galeria_ccip.py`, `windows/identificar_web.py` |
+| Autocontrol, caras y 2K/4K | `entrenador/autocontrol.py`, `puente/autocontrol.py`, `retocar_caras.py`, `reescalar.py` |
+| Servidor del celular | `puente/__main__.py` |
+| Generación en ComfyUI | `puente/comfy.py` (`ficha_al_dia` pasa las correcciones de la ficha a la sesión de Crear) |
+| Fichas | `puente/biblioteca.py`, `hoja_personaje.py`, `medidas.py`, `personalidad.py`, `mejorar_fichas.py`, `diseno_anime.py` |
+| Escena | `puente/escena.py`, `escena_catalogo.py`, `escena_danbooru.py` |
+| Prompts | `puente/refinador.py`, `danbooru.py`, `etiquetas.py`, `frases.py` |
+| Actualizador, instalación y limpieza | `windows/actualizador.py`, `instalacion.py`, `guardian.py`, `limpieza.py` |
+| App de Android | `android/src/studio/nuevo` |
+| Mediciones del identificador | `pruebas/banco_identificador.py`, `pruebas/banco_serie.py` |
+
+## 6. Datos que costó averiguar
+
+- **Lentitud al generar:** venía de los reintentos del autocontrol y del retoque de caras, no del reescalado. Por imagen:
+  base ~10 s, retoque ~11 s por cara, autocontrol ~7 s. «Nitidez» suma ~26 s y está apagada por defecto.
+- **Turbo usa CFG 1:** el negativo no actúa. Si la LoRA dibuja algo igual, hay que bajarle la fuerza.
+- **Las LoRA de fan art agrandan el busto:** se corrige con las medidas oficiales y peso en la ficha (`small_breasts` o
+  `medium_breasts` en el positivo y las tallas mayores en el negativo).
+- **Una hoja de personaje puede no ser oficial:** la de Suou Yuki traía otro uniforme que el anime.
+- **AniList** limita las consultas a 30 por minuto.
+
+## 7. Qué sigue
+
+**Para probar a la vista (el usuario)**
+- Imágenes nuevas de Yuki, Lisa Imai, Yukina, Alina Clover y Taki Shiina con las medidas corregidas.
+- Que las expresiones y las rutinas («Rutina» / «Desprevenida») salgan fieles, y que sin ellas no aparezcan los objetos
+  del personaje.
+- En el celular: deslizar en el visor, que abra en la última imagen, y conectarse con el programa cerrado en la PC.
+
+**Para hacer**
+- Un entrenamiento completo con la 1.6.180. Itsuka Kotori sirve: tiene la hoja en `datos\datasets\Itsuka Kotori\hojas` y
+  sigue sin entrenar.
+- Guardar una copia de la llave de firma fuera del disco F: y rehacer el respaldo de personajes.
+- Poner al día la carpeta principal sin perder las fichas y retratos sin commitear. Ante un conflicto de fichas, manda
+  la biblioteca viva.
+- Release pública, cuando el usuario lo decida.
+
+El resto está en [PENDIENTES.md](PENDIENTES.md). Sus secciones viejas tienen casillas abiertas que pueden estar ya
+resueltas: comprobar antes de trabajar en ellas.
+
+## 8. Memoria de Claude
+
+El índice es `MEMORY.md`, en la carpeta de memoria de la tabla 2; `estado-del-proyecto.md` dice qué rama y versión
+valen. Con otra cuenta en esta misma PC la carpeta sigue ahí. No hay copia en el repo: para otra PC hay que llevarla
+a mano.
