@@ -120,7 +120,8 @@ Tres trampas:
 - Antes de borrar texto de las notas, ver qué lo lee: «Rutina ·» y «Expresiones ·» los usa la Escena.
 
 **Registro**
-- Actualizar `PENDIENTES.md` y la memoria en cada paso, no al final. Este archivo, cuando cambie el estado general.
+- Actualizar **siempre y sobre la marcha** este archivo, `PENDIENTES.md` y la memoria, sin que el usuario lo pida.
+  `PENDIENTES.md` lleva el detalle de cada paso; este archivo, la versión, la rama, las rutas, las reglas y lo que sigue.
 
 ## 4. Comandos de uso diario
 
