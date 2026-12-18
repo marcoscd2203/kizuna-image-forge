@@ -4,7 +4,7 @@ Estado al **18/12/2026, 19:35**. Documento para seguir el trabajo desde otra cue
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026, 19:33): 1.6.184 + APK 2.60 instaladas, sin subir a GitHub
+## 0. ÚLTIMO (18/12/2026, 19:33): 1.6.184 + APK 2.60 instaladas y en `main` de GitHub (release sin publicar)
 
 - Gemini asiste a todo el entrenador: búsquedas por ronda, etiquetas mirando el diseño oficial y comparación de la
   muestra con ese diseño para corregir la ficha (`puente/gemini.py`, `puente/gemini_vision.py`).
