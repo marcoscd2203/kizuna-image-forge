@@ -1023,32 +1023,44 @@ final class EstudioNativo extends FrameLayout {
         }
     }
 
-    /** Mismo apagado que el botón de encendido del programa de PC (salvo el puente, que queda para volver a encender). */
+    /** Mismo apagado que el botón de encendido del programa de PC, con el mismo check para apagar también el puente. */
     static final String AVISO_APAGAR = "Se cierran todos los procesos de la app en la PC y se libera la memoria que ocupan: "
-            + "el programa, ComfyUI, lo que esté generando, los entrenamientos y las instalaciones en curso. "
-            + "El puente móvil queda activo para volver a encender todo desde acá.";
+            + "el programa, ComfyUI, lo que esté generando, los entrenamientos y las instalaciones en curso. ";
+
+    /** Con «Servicios en segundo plano» desactivado en la PC, el puente se cierra con el programa: no hay qué elegir. */
+    void confirmarApagado(String titulo, String aviso) {
+        if (estado != null && !estado.optBoolean("segundo_plano", true)) {
+            capas.confirmar(titulo, AVISO_APAGAR + "El puente móvil también se cierra, porque «Servicios en segundo plano» está "
+                    + "desactivado en la PC: para volver a conectarte hay que abrir el programa allá.", "Apagar", true,
+                    () -> motor("apagar", aviso, 1500, false));
+            return;
+        }
+        capas.confirmarConCasilla(titulo, AVISO_APAGAR + "El puente móvil queda activo para volver a encender todo desde acá.",
+                "Apagar también el puente móvil",
+                "Perdés la conexión hasta que se abra el programa en la PC o se reinicie Windows.", "Apagar",
+                tambien -> motor("apagar", aviso, 1500, tambien));
+    }
 
     private void botonEncendido() {
         if (estado == null) { tostada("Sin conexión con la PC."); return; }
         if (!info.optBoolean("motor_remoto")) { tostada("La PC no permite manejar el motor desde el celular."); return; }
         if (estado.optBoolean("motor"))
-            capas.confirmar("Apagar la PC", AVISO_APAGAR, "Apagar", true,
-                    () -> motor("apagar", "Apagando la app en la PC…", 1500));
-        else if (estado.optBoolean("solo_puente")) motor("iniciar", "Abriendo el programa de PC y el motor…", 3000);
-        else motor("iniciar", "Encendiendo el motor en la PC…", 800);
+            confirmarApagado("Apagar la PC", "Apagando la app en la PC…");
+        else if (estado.optBoolean("solo_puente")) motor("iniciar", "Abriendo el programa de PC y el motor…", 3000, false);
+        else motor("iniciar", "Encendiendo el motor en la PC…", 800, false);
     }
 
     /** Motor desde Ajustes o el menú del logo (mismos textos que la web). */
     void motor(String accion) {
-        motor(accion, "iniciar".equals(accion) ? "Iniciando el motor en la PC…" : "Apagando el motor…", 1500);
+        motor(accion, "iniciar".equals(accion) ? "Iniciando el motor en la PC…" : "Apagando el motor…", 1500, false);
     }
 
-    private void motor(String accion, String aviso, int espera) {
+    private void motor(String accion, String aviso, int espera, boolean puente) {
         if (Build.VERSION.SDK_INT >= 30) encendido.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         transicion = "iniciar".equals(accion) ? "iniciando" : "apagando";
         transicionHasta = System.currentTimeMillis() + ("iniciar".equals(accion) ? 240000 : 90000);
         pintarEncendido(transicion);  // anima hasta que la PC confirme el estado nuevo
-        api.post("/api/movil/motor", obj("accion", accion), (r, b, e) -> {
+        api.post("/api/movil/motor", obj("accion", accion, "puente", puente), (r, b, e) -> {
             if (e != null) { transicion = null; error(e); } else tostada(aviso);
             main.postDelayed(this::consultarEstado, espera);
         });
@@ -1073,7 +1085,7 @@ final class EstudioNativo extends FrameLayout {
                 case 5: mostrarVista("crear"); main.postDelayed(crear::abrirPromptsGuardados, 260); break;
                 case 6: main.postDelayed(() -> new PantallaEntrenar(this).abrir(), 260); break;
                 case 7: recargarTodo(); break;
-                case 8: if (motorOn) main.postDelayed(() -> capas.confirmar("Apagar motor", AVISO_APAGAR, "Apagar", true, () -> motor("apagar")), 260); else motor("iniciar"); break;
+                case 8: if (motorOn) main.postDelayed(() -> confirmarApagado("Apagar motor", "Apagando el motor…"), 260); else motor("iniciar"); break;
                 case 9: abrirPc(); break;
                 case 10: main.postDelayed(() -> Instructivo.abrir(getContext(), ""), 200); break;
                 case 11: main.postDelayed(() -> Novedades.abrir(getContext(), capas), 260); break;

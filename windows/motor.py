@@ -57,7 +57,7 @@ class Engine(QObject):
         return self.preferences.value("motor/auto", True, type=bool)
 
     def remember(self, on):
-        """Iniciar o Apagar a mano también marca o desmarca «Iniciar ComfyUI al abrir»: el próximo inicio
+        """Lo usan las tres casillas (Ajustes, Motor y el asistente), así quedan iguales. Iniciar o Apagar a mano también marca o desmarca «Iniciar ComfyUI al abrir»: el próximo inicio
         respeta lo que quedó (desmarcada, el programa abre con el motor apagado)."""
         if self.auto_start() != on:
             self.preferences.setValue("motor/auto", on)
@@ -163,7 +163,7 @@ class MotorPage(Page):
         self.search_status = label("", "faint")
         self.auto = QCheckBox("Iniciar ComfyUI al abrir Kizuna Image Forge")
         self.auto.setChecked(self.engine.auto_start())
-        self.auto.toggled.connect(lambda checked: self.engine.preferences.setValue("motor/auto", checked))
+        self.auto.toggled.connect(self.engine.remember)
         self.engine.auto_changed.connect(self.auto.setChecked)
         open_log = button("Abrir registro", "open", "ghost")
         open_log.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.engine.log_path))))

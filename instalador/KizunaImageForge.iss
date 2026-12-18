@@ -79,8 +79,9 @@ es.InfoBeforeClickLabel=Cuando termines de leer, hacé clic en Siguiente.
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
-; Marcada por defecto. Las actualizaciones en silencio no la tocan: vale lo elegido en Ajustes.
-Name: "puenteinicio"; Description: "Iniciar el puente móvil con Windows (para abrir el programa desde el celular)"; Check: not EsPortable
+; «Servicios en segundo plano» de Ajustes, marcada por defecto. Si ya está instalado, arranca como esté en Ajustes
+; (CurPageChanged); las actualizaciones en silencio no la tocan.
+Name: "segundoplano"; Description: "Servicios en segundo plano: el puente móvil queda siempre activo, también al iniciar Windows"; Check: not EsPortable
 
 [Files]
 Source: "{#Art}\banner.png"; Flags: dontcopy
@@ -133,6 +134,7 @@ var
   PaginaTipo: TInputOptionWizardPage;
   PaginaMotor: TInputDirWizardPage;
   CarpetaNormal, CarpetaPortable, MotorPropuesto: String;
+  SegundoPlanoLeido: Boolean;
 
 // Portable: lo eligió en la página o vino /PORTABLE=1 (las actualizaciones de una portable lo pasan siempre).
 function EsPortable: Boolean;
@@ -200,14 +202,28 @@ begin
   Result := (Modo = 'ventana') or (Modo = 'bandeja') or (Modo = 'puente');
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Valor: String;
+begin
+  if (CurPageID <> wpSelectTasks) or SegundoPlanoLeido or EsPortable then
+    Exit;
+  SegundoPlanoLeido := True;
+  Valor := Lowercase(GetIniString('segundo_plano', 'activo', '', ExpandConstant('{app}\datos\preferencias.ini')));
+  if Valor = 'false' then
+    WizardSelectTasks('!segundoplano')
+  else if Valor = 'true' then
+    WizardSelectTasks('segundoplano');
+end;
+
 function ArgPuente(Param: String): String;
 begin
   if WizardSilent then
     Result := ''
-  else if WizardIsTaskSelected('puenteinicio') then
-    Result := ' --puente-inicio si'
+  else if WizardIsTaskSelected('segundoplano') then
+    Result := ' --segundo-plano si'
   else
-    Result := ' --puente-inicio no';
+    Result := ' --segundo-plano no';
 end;
 
 function ArgsAbrir(Param: String): String;

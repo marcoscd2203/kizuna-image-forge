@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.58",
+   "codigo": 258,
+   "fecha": "18-12-2026",
+   "cambios": [
+    {
+     "titulo": "Apagar también el puente móvil",
+     "detalle": "Al apagar la PC desde el celular podés elegir si se cierra también el puente. Si no lo marcás, queda activo para volver a encender todo desde acá."
+    }
+   ]
+  },
+  {
    "version": "2.57",
    "codigo": 257,
    "fecha": "12-12-2026",

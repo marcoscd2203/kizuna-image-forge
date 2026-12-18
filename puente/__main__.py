@@ -452,11 +452,13 @@ class Handler(BaseHTTPRequestHandler):
             library.delete_scene(str(self.read_settings().get("id", "")))
             self.respond(200, {"ok": True})
         elif route == "/api/movil/motor":
-            action = self.read_settings().get("accion")
+            body = self.read_settings()
+            action = body.get("accion")
             desktop = server.desktop
             if action not in ("iniciar", "apagar") or not desktop or not getattr(desktop, "motor_request", None):
                 raise EngineError("La PC no permite administrar el motor desde el celular.", 400)
-            desktop.motor_request(action)
+            # «puente»: el celular marcó «Apagar también el puente móvil»
+            desktop.motor_request("apagar_todo" if action == "apagar" and body.get("puente") is True else action)
             self.respond(202, {"ok": True})
         elif route == "/api/movil/pc":
             # Con el programa de PC cerrado, el celular lo vuelve a abrir (queda en la bandeja).
@@ -686,7 +688,10 @@ class Handler(BaseHTTPRequestHandler):
         engine = server.engine
         with engine.lock:
             status = {"puente": True, "motor": False, "cambios": server.changes,
-                      "solo_puente": bool(getattr(server.desktop, "bridge_only", False))}
+                      "solo_puente": bool(getattr(server.desktop, "bridge_only", False)),
+                      # ¿queda el puente al apagar? (un puente suelto siempre sigue, salvo que se apague también)
+                      "segundo_plano": bool(background()) if (background := getattr(
+                          server.desktop, "background", None)) else True}
             apk = apk_info(current_apk(server))
             if apk:
                 status["apk_codigo"] = apk["codigo"]

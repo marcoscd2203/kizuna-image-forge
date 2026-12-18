@@ -308,11 +308,16 @@ def start_with_windows(enabled=None):
     return False
 
 
+def background_active(preferences):
+    """«Servicios en segundo plano»: la única opción que decide si el puente móvil queda siempre activo."""
+    return preferences.value("segundo_plano/activo", True, type=bool)
+
+
 def ensure_bridge_start(preferences):
-    """Inicio del puente móvil con Windows, sin el programa (opción del instalador y de Ajustes, activada por defecto):
-    crea la tarea si falta o es de otra carpeta, y la borra si se desmarcó. Devuelve si quedó como se pidió."""
+    """Inicio del puente móvil con Windows, sin el programa. Va con «Servicios en segundo plano»: activada, crea la
+    tarea si falta o es de otra carpeta; desactivada, la borra. Devuelve si quedó como corresponde."""
     query = _schtasks("/Query", "/TN", BRIDGE_TASK_NAME, "/XML")
-    if not preferences.value("inicio/puente", True, type=bool):
+    if not background_active(preferences):
         return query.returncode != 0 or _schtasks("/Delete", "/TN", BRIDGE_TASK_NAME, "/F").returncode == 0
     if query.returncode == 0 and str(Path(sys.executable)).lower() in query.stdout.lower():
         return True
@@ -321,10 +326,15 @@ def ensure_bridge_start(preferences):
 
 
 def ensure_start_with_windows(preferences):
-    """Vuelve a crear las tareas de inicio si faltan: la del puente móvil, salvo que se haya desmarcado; la del
-    programa en la bandeja, solo si se marcó."""
+    """Deja las tareas de inicio como corresponde: el puente, con «Servicios en segundo plano»; el programa en la
+    bandeja, solo si además se marcó «Iniciar el programa con Windows»."""
     bridge = ensure_bridge_start(preferences)
-    if preferences.value("inicio/con_windows", False, type=bool) and not start_with_windows():
+    wanted, exists = preferences.value("inicio/con_windows", False, type=bool), start_with_windows()
+    if not background_active(preferences):
+        if exists:
+            start_with_windows(False)
+        return bridge
+    if wanted and not exists:
         return start_with_windows(True) and bridge
     return bridge
 
@@ -332,6 +342,7 @@ def ensure_start_with_windows(preferences):
 class SettingsPage(Page):
     open_wizard = Signal()
     hide_to_tray = Signal()
+    background_changed = Signal(bool)       # «Servicios en segundo plano»
     cleanup_event = Signal(str)             # el servicio de limpieza avisa (desde su hilo): analizado, limpiado, auto
     cleanup_suggested = Signal(int)         # bytes recomendados para limpiar (aviso semanal)
     cleanup_cleaned = Signal(str)           # la limpieza automática terminó: qué hizo
@@ -519,7 +530,8 @@ class SettingsPage(Page):
     def build_gallery(self):
         card = Card("Carpeta de imágenes", "ComfyUI guarda lo que generás en la subcarpeta AnimeStudioNuevo de su carpeta output.",
                     icon="galeria")
-        self.folder = QLineEdit(str(self.gallery.folder))
+        self.folder_shown = str(self.gallery.folder)
+        self.folder = QLineEdit(self.folder_shown)
         pick = button("Elegir…")
         pick.clicked.connect(self.pick_folder)
         comfy = button("Usar la de ComfyUI", "motor", "ghost")
@@ -576,6 +588,7 @@ class SettingsPage(Page):
             self.folder_status.setText(str(error))
             return
         self.gallery.set_folder(folder.resolve())
+        self.folder_shown = str(self.gallery.folder)
         self.folder_status.setText("Carpeta guardada")
 
     # Inicio -------------------------------------------------------------------------
@@ -632,32 +645,27 @@ class SettingsPage(Page):
 
     def build_startup(self):
         card = Card("Inicio y bandeja", "Al cerrar la ventana, Kizuna Image Forge sigue en el área de notificaciones para que "
-                                         "el celular pueda conectarse. Salir desde el icono, cerrar la ventana o apagar cierra el programa y el motor; el puente queda solo, sin ventana, atendiendo al celular, salvo que marques «Apagar también el puente móvil».",
+                                         "el celular pueda conectarse. Salir desde el icono o apagar cierra el programa y el motor.",
                     icon="tray")
         self.windows_start = QCheckBox("Iniciar el programa con Windows, oculto en la bandeja")
         frozen = getattr(sys, "frozen", False)
-        self.windows_start.setEnabled(frozen)
-        self.windows_start.setChecked(frozen and start_with_windows())
-        if not frozen:
+        tasks = frozen and not rutas.portable()   # la portable no crea tareas de Windows
+        self.windows_start.setEnabled(tasks)
+        self.windows_start.setChecked(tasks and start_with_windows())
+        if not tasks:
             self.windows_start.setToolTip("Disponible en la versión instalada.")
+        self.start_error = label("", "error", True)
+        self.start_error.hide()
+
         def windows_start_changed(on):
             self.engine.preferences.setValue("inicio/con_windows", on)   # desmarcado: no se vuelve a crear sola
-            start_with_windows(on)
+            created = start_with_windows(on)
+            self.start_error.setText("Windows no dejó crear la tarea de inicio. Se reintenta al abrir el programa.")
+            self.start_error.setVisible(on and not created)
         self.windows_start.toggled.connect(windows_start_changed)
-        self.bridge_start = QCheckBox("Iniciar el puente móvil con Windows")
-        self.bridge_start.setToolTip("Sin abrir el programa: queda un proceso chico, sin ventana ni icono, y el celular "
-                                     "puede abrir el programa cuando haga falta." if frozen else
-                                     "Disponible en la versión instalada.")
-        self.bridge_start.setChecked(self.engine.preferences.value("inicio/puente", True, type=bool))
-        self.bridge_start.setEnabled(frozen and not rutas.portable())
-
-        def bridge_start_changed(on):
-            self.engine.preferences.setValue("inicio/puente", on)
-            ensure_bridge_start(self.engine.preferences)
-        self.bridge_start.toggled.connect(bridge_start_changed)
         self.auto_motor = QCheckBox("Iniciar ComfyUI al abrir Kizuna Image Forge")
         self.auto_motor.setChecked(self.engine.auto_start())
-        self.auto_motor.toggled.connect(lambda checked: self.engine.preferences.setValue("motor/auto", checked))
+        self.auto_motor.toggled.connect(self.engine.remember)
         self.engine.auto_changed.connect(self.auto_motor.setChecked)
         self.start_hidden = QCheckBox("Iniciar siempre oculto en el área de notificaciones")
         self.start_hidden.setToolTip("Al abrir Kizuna Image Forge, queda solo el icono de la bandeja. "
@@ -667,32 +675,42 @@ class SettingsPage(Page):
             lambda checked: self.engine.preferences.setValue("bandeja/iniciar_oculto", checked))
         tray = button("Ocultar en la bandeja", "tray")
         tray.clicked.connect(self.hide_to_tray)
-        # Interruptor general: apagado, nada queda corriendo al cerrar la ventana (ni bandeja, ni puente, ni motor)
-        # y no arranca con Windows.
+        # Interruptor general: decide si el puente móvil queda siempre activo (al cerrar y al iniciar Windows) o se va
+        # con el programa.
         self.background = QCheckBox("Servicios en segundo plano")
-        self.background.setToolTip("Apagado: al cerrar la ventana se cierra el programa con ComfyUI, "
-                                   "y no arranca con Windows.")
         self.background.setChecked(self.engine.preferences.value("segundo_plano/activo", True, type=bool))
         self.background.setStyleSheet("font-weight:600")
-        background_note = label("Apagado: al cerrar la ventana se cierra el programa con ComfyUI, y no arranca con "
-                                "Windows. El puente móvil va aparte, con su propia casilla.", "muted")
+        background_note = label(
+            "Activado: el puente móvil queda siempre activo, al cerrar el programa y al iniciar Windows, para abrirlo "
+            "desde el celular. Solo se apaga con el botón de encendido y «Apagar también el puente móvil» marcado.\n"
+            "Desactivado: el puente se cierra junto con el programa y nada arranca con Windows.", "muted")
         background_note.setWordWrap(True)
 
         def set_background(checked):
             self.engine.preferences.setValue("segundo_plano/activo", checked)
             if not checked:
-                if frozen and self.windows_start.isChecked():
+                if tasks and self.windows_start.isChecked():
                     self.windows_start.setChecked(False)
                 self.start_hidden.setChecked(False)
-            self.windows_start.setEnabled(frozen and checked)
+            self.windows_start.setEnabled(tasks and checked)
             self.start_hidden.setEnabled(checked)
             tray.setEnabled(checked)
 
-        self.background.toggled.connect(set_background)
+        def background_toggled(checked):
+            set_background(checked)
+            self.engine.preferences.sync()
+            if tasks:
+                ok = ensure_bridge_start(self.engine.preferences)
+                self.start_error.setText("Windows no dejó cambiar el inicio del puente móvil. Se reintenta al abrir el "
+                                         "programa.")
+                self.start_error.setVisible(not ok)
+            self.background_changed.emit(checked)
+
+        self.background.toggled.connect(background_toggled)
         card.add(self.background)
         card.add(background_note)
+        card.add(self.start_error)
         card.add(self.windows_start)
-        card.add(self.bridge_start)
         card.add(self.start_hidden)
         card.add(self.auto_motor)
         card.add(row(tray, None))
@@ -935,10 +953,25 @@ class SettingsPage(Page):
         dialog.resize(560, 640)
         dialog.exec()
 
+    def refresh_values(self):
+        """Lo que también se cambia desde el asistente o el celular se vuelve a leer, para no mostrar (ni guardar
+        encima) un valor viejo."""
+        from puente.biblioteca import unsaved_cleanup
+        self.auto_motor.setChecked(self.engine.auto_start())
+        folder = str(self.gallery.folder)
+        if folder != self.folder_shown:   # cambió afuera; si no, se respeta lo que se esté escribiendo
+            self.folder_shown = folder
+            self.folder.setText(folder)
+        if not self.civitai_key.hasFocus():
+            self.civitai_key.setText(self.engine.preferences.value("civitai/clave", "", type=str))
+        self.unsaved_cleanup.blockSignals(True)
+        self.unsaved_cleanup.setCurrentIndex(max(0, self.unsaved_cleanup.findData(unsaved_cleanup(self.data_dir))))
+        self.unsaved_cleanup.blockSignals(False)
+
     def showEvent(self, event):
         super().showEvent(event)
         self.show_addresses()
-        self.auto_motor.setChecked(self.engine.auto_start())
+        self.refresh_values()
         if not self.diagnosed_once:
             self.diagnosed_once = True
             self.connection.diagnose()

@@ -12,6 +12,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QProgressBar, QStackedWidget, QVBoxLayout, QWidget)
 
+from shiboken6 import isValid
+
 from puente.perfiles import PROFILES
 from windows import instalacion, red
 from windows.deteccion import install_from, output_folder
@@ -300,7 +302,7 @@ class Wizard(QDialog):
         self.connection.fixed.connect(self.show_fixed)
         self.connection.funnel_changed.connect(self.show_funnel)
         self.connection.phone_seen.connect(self.phone_connected)
-        self.connection.code_changed.connect(lambda code: self.code.setText(code))
+        self.connection.code_changed.connect(self.show_code)   # método y no lambda: se desconecta solo al cerrar
         self.gpu_lista.connect(self.show_gpu)
         self.paired = None
         self.descarga = descarga()
@@ -398,7 +400,7 @@ class Wizard(QDialog):
         models = self.studio.models
         configured = sum(self.context.model_settings.is_custom(model) for model in models)
         if self.descarga.activa() and self.descarga.tipo == "modelos":
-            result[MODELOS] = ("busy", "Descargando Anima Turbo y Anima Aesthetic…")
+            result[MODELOS] = ("busy", "Descargando los modelos Anima…")
         elif models:
             result[MODELOS] = ("ok" if configured == len(models) else "warn",
                                f"{configured} de {len(models)} modelos con su configuración guardada")
@@ -471,7 +473,7 @@ class Wizard(QDialog):
         test.add(self.motor_error)
         self.auto = QCheckBox("Encender ComfyUI cada vez que abro Kizuna Image Forge")
         self.auto.setChecked(self.engine.auto_start())
-        self.auto.toggled.connect(lambda checked: self.engine.preferences.setValue("motor/auto", checked))
+        self.auto.toggled.connect(self.engine.remember)
         test.add(self.auto)
         layout.addWidget(test)
 
@@ -544,7 +546,8 @@ class Wizard(QDialog):
         aviso = instalacion.AVISO_PERFIL.get(perfil)
         if aviso:
             texto += ". " + aviso.split(":")[0] + "."
-        self.gpu_lista.emit(texto)
+        if isValid(self):
+            self.gpu_lista.emit(texto)
 
     def show_gpu(self, texto):
         self.gpu_texto = texto
@@ -630,7 +633,12 @@ class Wizard(QDialog):
             return
         self.test_button.setEnabled(False)
         self.motor_check.set("busy", "Iniciando ComfyUI…")
-        self.engine.start(lambda ok: self.test_button.setEnabled(not ok), remember=False)
+
+        def started(ok):
+            if isValid(self):   # el asistente pudo cerrarse mientras ComfyUI arrancaba
+                self.test_button.setEnabled(not ok)
+
+        self.engine.start(started, remember=False)
 
     def motor_message(self, text):
         if text and self.pages.currentIndex() == MOTOR:
@@ -783,7 +791,7 @@ class Wizard(QDialog):
     def instalar_modelos(self, models):
         self.models_barra.show()
         self.descarga.iniciar("modelos", self.engine, destino=models, motor=False,
-                              modelos=("anima_turbo", "anima_aesthetic"))
+                              modelos=tuple(self.modelos_elegidos()))
         self.refresh_rail()
 
     def mostrar_descarga_en_curso(self):
@@ -824,23 +832,24 @@ class Wizard(QDialog):
                 self.installs.setCurrentItem(self.add_install(python, main))
                 if self.studio.motor in ("administrado", "externo"):
                     self.engine.stop(remember=False)
-                    QTimer.singleShot(4000, self.test_motor)
+                    QTimer.singleShot(4000, self, self.test_motor)
                 else:
                     self.test_motor()
         else:
             self.models_barra.hide()
-            self.models_hint.setText("Anima Turbo y Anima Aesthetic quedaron instalados." if ok else error)
+            self.models_hint.setText("Los modelos Anima quedaron instalados." if ok else error)
             if ok:
                 self.studio.load_catalog()
         self.refresh_rail()
 
     def revisar_modelos(self):
-        """Si el motor configurado no tiene Anima Turbo / Aesthetic, se descargan solos."""
+        """Si al motor configurado le falta un modelo Anima de los marcados en el paso Motor, se descarga solo."""
         python, main = self.engine.paths()
         if self.auto_modelos or self.descarga.activa() or not main or not Path(main).is_file():
             return
         models = instalacion.carpeta_models(main)
-        if instalacion.faltantes(models, {"anima_turbo", "anima_aesthetic"}):
+        elegidos = self.modelos_elegidos()
+        if elegidos and instalacion.faltantes(models, set(elegidos)):
             self.auto_modelos = True
             self.instalar_modelos(models)
 
@@ -1092,6 +1101,9 @@ class Wizard(QDialog):
         self.blink_on = not self.blink_on
         self.pair_check.set("busy" if self.blink_on else "off")
 
+    def show_code(self, code):
+        self.code.setText(code)
+
     def update_pairing(self, state):
         if not self.paired:
             phones = self.connection.connected()
@@ -1132,10 +1144,12 @@ class Wizard(QDialog):
         from windows.ajustes import ensure_bridge_start
         if not getattr(sys, "frozen", False) or rutas.portable():
             self.done_bridge.set("off", "El puente móvil arranca con Windows solo en la versión instalada.")
-        elif not self.context.preferences.value("inicio/puente", True, type=bool):
-            self.done_bridge.set("off", "El puente móvil no arranca con Windows. Se activa en Ajustes.")
+        elif not self.context.preferences.value("segundo_plano/activo", True, type=bool):
+            self.done_bridge.set("off", "Servicios en segundo plano: desactivados. El puente móvil se cierra con el "
+                                        "programa. Se activan en Ajustes.")
         elif ensure_bridge_start(self.context.preferences):
-            self.done_bridge.set("ok", "El puente móvil arranca con Windows: podés abrir el programa desde el celular.")
+            self.done_bridge.set("ok", "Servicios en segundo plano: el puente móvil queda siempre activo, también al "
+                                       "iniciar Windows.")
         else:
             self.done_bridge.set("warn", "No se pudo crear el inicio del puente móvil con Windows. Se reintenta cada vez "
                                          "que se abre el programa.")

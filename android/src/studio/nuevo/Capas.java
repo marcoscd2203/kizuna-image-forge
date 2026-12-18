@@ -267,6 +267,25 @@ final class Capas extends FrameLayout {
         hoja(t, espacio(10), n, espacio(12), botones);
     }
 
+    /** Como confirmar (acción de peligro), con una casilla desmarcada; {@code detalle} se ve solo al marcarla. */
+    void confirmarConCasilla(String titulo, String texto, String casilla, String detalle, String accion, Consumer<Boolean> si) {
+        TextView t = Estilo.texto(c, titulo, 18, Estilo.TEXTO, Estilo.NEGRITA);
+        TextView n = Estilo.nota(c, texto);
+        n.setTextSize(14);
+        android.widget.CheckBox marca = Estilo.interruptor(c, casilla, false);
+        TextView d = Estilo.nota(c, detalle);
+        d.setTextColor(Estilo.PELIGRO_TEXTO);
+        d.setVisibility(View.GONE);
+        marca.setOnCheckedChangeListener((v, si2) -> d.setVisibility(si2 ? View.VISIBLE : View.GONE));
+        LinearLayout botones = Estilo.fila(c);
+        TextView ok = Estilo.peligro(c, accion), no = Estilo.secundario(c, "Cancelar");
+        botones.addView(ok, new LinearLayout.LayoutParams(-2, -2));
+        botones.addView(no, Estilo.margen(c, -2, -2, 0, 8));
+        ok.setOnClickListener(v -> { boolean m = marca.isChecked(); cerrarHoja(); si.accept(m); });
+        no.setOnClickListener(v -> cerrarHoja());
+        hoja(t, espacio(10), n, espacio(10), marca, d, espacio(12), botones);
+    }
+
     void pedirTexto(String titulo, String valor, String accion, List<String> sugerencias, Consumer<String> listo) {
         pedirTexto(titulo, valor, accion, sugerencias, null, listo);
     }

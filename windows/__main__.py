@@ -140,6 +140,11 @@ class Desktop(QObject):
     def motor_request(self, action):
         self.motor_requested.emit(action)
 
+    def background(self):
+        # Desde el hilo del puente: QSettings propio sobre el mismo archivo.
+        return QSettings(self.preferences.fileName(), self.preferences.format()).value(
+            "segundo_plano/activo", True, type=bool)
+
     def addresses(self):
         return self._addresses
 
@@ -448,13 +453,14 @@ class StudioWindow(QMainWindow):
         self.raise_()
         self.activateWindow()
 
-    def bridge_stays(self):
-        """¿Al cerrar queda el puente móvil? Siempre, salvo con «Apagar también el puente móvil» marcado (pedido del
-        18-12-2026: cerrar la ventana o Salir de la bandeja apagaba el puente con el segundo plano desactivado)."""
-        return not self.context.preferences.value("apagar/puente_tambien", False, type=bool)
+    def bridge_stays(self, also_bridge=False):
+        """¿Queda el puente móvil al cerrar? Manda «Servicios en segundo plano»: activada, queda siempre, salvo que se
+        apague con el botón de encendido (PC o celular) marcando «Apagar también el puente móvil» (also_bridge);
+        desactivada, el puente se cierra con el programa (pedido del 18-12-2026)."""
+        return self.background_enabled() and not also_bridge
 
     def exit_studio(self, keep_bridge=None):
-        """Cierra el programa entero. El puente queda solo, sin ventana, salvo con el check de apagarlo marcado."""
+        """Cierra el programa entero. El puente queda solo, sin ventana, con «Servicios en segundo plano» activada."""
         self.exiting = True
         guardian.cierre_limpio(user_data())   # salida pedida: si algo falla al cerrar, el guardián no lo relanza
         self.keep_bridge = self.bridge_stays() if keep_bridge is None else keep_bridge
@@ -501,6 +507,10 @@ class StudioWindow(QMainWindow):
         box.addWidget(check)
 
         def describe(on):
+            if not self.background_enabled():
+                detail.setText("«Servicios en segundo plano» está desactivada en Ajustes: el puente móvil se cierra "
+                               "junto con el programa.")
+                return
             detail.setText("También se apaga el puente móvil: ya no vas a poder conectarte desde el celular hasta que "
                            "abras la app a mano en la PC." if on else
                            "Queda solo el puente móvil, un proceso chico, para volver a encender todo desde el celular.")
@@ -509,6 +519,7 @@ class StudioWindow(QMainWindow):
         check.toggled.connect(describe)
         check.setChecked(preferences.value("apagar/puente_tambien", False, type=bool))
         describe(check.isChecked())
+        check.setVisible(self.background_enabled())   # desactivada, no hay nada que elegir: el puente se cierra igual
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = button("Cancelar", None, "ghost")
@@ -523,11 +534,12 @@ class StudioWindow(QMainWindow):
         dialog.setFixedWidth(440)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        preferences.setValue("apagar/puente_tambien", check.isChecked())
-        preferences.sync()
+        if self.background_enabled():
+            preferences.setValue("apagar/puente_tambien", check.isChecked())
+            preferences.sync()
         if getattr(self, "bridge_check", None) is not None:
             self.bridge_check.setChecked(check.isChecked())   # el check de la barra queda igual al del diálogo
-        self.shutdown_softly(keep_bridge=not check.isChecked())
+        self.shutdown_softly(keep_bridge=self.bridge_stays(check.isChecked()))
 
     def active_work(self):
         """Lo que se perdería al apagar: entrenamiento en curso y personajes automáticos en preparación o en cola."""
@@ -793,6 +805,8 @@ def build_sidebar(window, stack):
     bridge_check.toggled.connect(remember_bridge)
     window.bridge_check = bridge_check
     layout.addWidget(bridge_check, 0, Qt.AlignmentFlag.AlignRight)
+    if not window.background_enabled():
+        bridge_check.hide()   # sin segundo plano, el puente se cierra siempre con el programa
     logo = QLabel()
     logo.setPixmap(avatar(76))
     layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -1030,11 +1044,12 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     def phone_motor(action):
         if action == "iniciar" and engine.configured() and not closing():
             engine.start()
-        elif action == "apagar":
+        elif action in ("apagar", "apagar_todo"):
             # El botón de encendido de la APK es el mismo que el de la barra: cierra todos los procesos de la app y
-            # libera la memoria, con la misma animación en la PC. Desde el celular el puente siempre queda, para
-            # poder volver a encender todo desde ahí. La demora deja salir la respuesta al teléfono.
-            QTimer.singleShot(400, lambda: window.shutdown_softly(keep_bridge=True))
+            # libera la memoria, con la misma animación en la PC. «apagar_todo»: con «Apagar también el puente móvil»
+            # marcado en el celular. La demora deja salir la respuesta al teléfono.
+            QTimer.singleShot(400, lambda: window.shutdown_softly(
+                keep_bridge=window.bridge_stays(action == "apagar_todo")))
 
     desktop.motor_requested.connect(phone_motor)
     create.open_motor.connect(lambda: stack.setCurrentWidget(motor_page))
@@ -1059,6 +1074,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
 
     engine.message.connect(motor_warning)
     settings.hide_to_tray.connect(window.hide_to_tray)
+    settings.background_changed.connect(window.bridge_check.setVisible)
     updater = Updater(preferences, lambda: studio.busy() or bool(studio.training()),
                       lambda: "ventana" if window.isVisible() and not window.isMinimized() else "bandeja",
                       lambda: window.exit_studio(keep_bridge=False), window)
@@ -1097,6 +1113,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
         if Wizard.abierto:
             return
         Wizard(window, context, step).exec()
+        settings.refresh_values()
 
     def wizard_download_done(ok, error, paths):
         # Con el asistente cerrado, la descarga siguió sola: el motor ya quedó configurado y se enciende.
@@ -1107,7 +1124,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
             notify("El motor quedó instalado", "ComfyUI y los modelos Anima están listos. Se enciende solo.")
             QTimer.singleShot(1500, lambda: context.engine.configured() and context.engine.start())
         elif ok:
-            notify("Modelos instalados", "Anima Turbo y Anima Aesthetic quedaron listos.")
+            notify("Modelos instalados", "Los modelos Anima quedaron listos.")
             QTimer.singleShot(1500, lambda: studio.online and studio.load_catalog())
         else:
             notify("La descarga no terminó", f"{error} Abrí el asistente de configuración para reintentar.")
@@ -1345,7 +1362,7 @@ class BridgeOnly:
         return folder / "loras" if folder else None
 
     def motor_request(self, action):
-        if action == "apagar":
+        if action in ("apagar", "apagar_todo"):
             # Mismo apagado que el botón de la barra: con el programa de PC ya cerrado solo puede quedar ComfyUI
             # (propio o suelto) o un entrenamiento; el puente sigue para volver a encender desde el celular.
             for action_ in (self.motor.stop, self.motor.stop_external, stop_training,
@@ -1354,6 +1371,8 @@ class BridgeOnly:
                     action_()
                 except Exception:
                     pass
+            if action == "apagar_todo":
+                threading.Timer(0.4, self.stop.set).start()   # después de contestarle al teléfono
             return
         # Encender desde el celular vuelve a abrir el programa de PC (en la bandeja), que inicia ComfyUI.
         self.open_desktop(start_motor=True)
@@ -1518,7 +1537,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
     window.instance_server = listen_for_copies(window)
     guardian.recortar_log(user_data())
     guardian.iniciar(user_data())   # si el programa se cae solo, lo vuelve a abrir
-    # Inicio con Windows: el puente móvil (salvo que se desmarque) y el programa (solo si se marca). La tarea del
+    # Inicio con Windows: el puente con «Servicios en segundo plano» y el programa solo si se marca. La tarea del
     # 18-12-2026 había desaparecido sin saberse por qué: si falta alguna, se vuelve a crear.
     if getattr(sys, "frozen", False) and not rutas.portable():
         try:
@@ -1589,7 +1608,7 @@ if __name__ == "__main__":
     parser.add_argument("--motor", action="store_true")
     parser.add_argument("--actualizar", action="store_true")
     parser.add_argument("--registrar-actualizador", action="store_true")
-    parser.add_argument("--puente-inicio", choices=("si", "no"))   # lo elegido en el instalador
+    parser.add_argument("--segundo-plano", choices=("si", "no"))   # lo elegido en el instalador
     args = parser.parse_args()
     if args.registrar_actualizador:
         if rutas.portable():   # portable: nada de tareas programadas; se actualiza con el programa abierto
@@ -1601,8 +1620,8 @@ if __name__ == "__main__":
             start_with_windows()
             user_data().mkdir(parents=True, exist_ok=True)
             preferences = QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat)
-            if args.puente_inicio:
-                preferences.setValue("inicio/puente", args.puente_inicio == "si")
+            if args.segundo_plano:
+                preferences.setValue("segundo_plano/activo", args.segundo_plano == "si")
                 preferences.sync()
             if not ensure_start_with_windows(preferences):
                 raise OSError("no se pudo crear la tarea de inicio del puente móvil")
