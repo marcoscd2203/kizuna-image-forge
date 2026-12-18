@@ -4,7 +4,14 @@ Estado al **18/12/2026, 14:30**. Documento para seguir el trabajo desde otra cue
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026): 1.6.180 instalada y en GitHub
+## 0. EN CURSO (18/12/2026): 1.6.181, puente móvil al iniciar Windows
+
+- Al iniciar Windows arranca solo el puente (tarea «Kizuna Image Forge (puente)»), para abrir el programa desde el
+  celular. Casilla en el instalador y en Ajustes, activada por defecto (`inicio/puente`).
+- El inicio del programa va aparte y viene desmarcado. Licencias de los modelos ya confirmadas en los créditos.
+- Falta: instalarla, probarla y publicar la release (notas en `instalador/notas/1.6.181.md`).
+
+## 0. Anterior (18/12/2026): 1.6.180 instalada y en GitHub
 
 - **PC 1.6.180**, instalada a las 11:49 por el actualizador. **APK 2.57** en `datos\movil`.
 - **GitHub:** `main` y `claude/vigilant-swirles-9f87c3` iguales, con la 1.6.180 y este archivo.
@@ -152,8 +159,9 @@ schtasks /run /tn "\Kizuna Image Forge"
 
 Un `Start-Process` desde las herramientas de Claude muere al terminar el comando y deja al celular sin puente.
 
-Desde el 18/12 el usuario dejó desmarcado «Iniciar con Windows»: esa tarea no existe, el comando de arriba falla y no hay
-que recrearla. El programa lo abre el usuario.
+Desde el 18/12 el usuario dejó desmarcado el inicio del programa con Windows: esa tarea no existe, el comando de arriba
+falla y no hay que recrearla. Desde la 1.6.181 queda el puente (`schtasks /run /tn "\Kizuna Image Forge (puente)"`) y el
+programa se abre desde el celular o a mano.
 
 Versiones: PC en `windows/version.py`; APK en `android/AndroidManifest.xml` (`versionCode` y `versionName`). Notas de la
 release en `instalador/notas/<versión>.md`. Un worktree nuevo necesita el enlace `motor` a `F:\Kizuna Image Forge\motor`.
