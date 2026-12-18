@@ -42,7 +42,7 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
   - `puente/gemini.py`: opcional, clave en `datos\gemini.json` (fuera de git), casilla y botón en la ventana. Gemini con búsqueda en Google sugiere nombres, etiquetas y páginas oficiales; cada etiqueta se comprueba en Danbooru (las inventadas no aparecen). Modelo `gemini-2.5-flash`, o el flash más nuevo de la cuenta si ya no existe. Probado: clave falsa → «Google rechazó la clave (400)»; sin clave real no se probó una respuesta.
   - Sinónimos (`nombres.sinonimos`): la web y Pinterest buscan también con los otros nombres de la etiqueta y los de Gemini (`fuentes_extra.image_urls`, «Web (Bing, otros nombres)»).
   - El celular no muestra la ventana: con año en el nombre igual encuentra la versión sola.
-  - [ ] Subir `windows/version.py` a 1.6.181, compilar e instalar en la PC; probar la ventana a la vista (Qt no se pudo abrir en la nube).
+  - [x] `windows/version.py` en 1.6.181 (en la rama). [ ] Compilar e instalar en la PC; probar la ventana a la vista (Qt no se pudo abrir en la nube).
   - [ ] Reentrenar Hatsune Miku Snow 2027 eligiendo `yuki_miku_(2027)` y sumando las dos imágenes oficiales del usuario como referencias.
   - [ ] Con la clave de Gemini del usuario, probar una búsqueda real.
   - [ ] El usuario pidió «sacar la otra IA»: falta que diga cuál (el programa no tenía otra IA de búsqueda).
