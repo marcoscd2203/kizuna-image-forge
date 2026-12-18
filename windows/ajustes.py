@@ -736,8 +736,10 @@ class SettingsPage(Page):
 
     def build_gemini(self):
         from puente import gemini
-        card = Card("Gemini, asistente del entrenador", "Busca en Google al personaje exacto: otros nombres, búsquedas y "
-                    "páginas con su diseño. Solo se manda el nombre, nunca tus imágenes. La clave queda en esta PC.",
+        card = Card("Gemini, asistente del entrenador", "Busca en Google al personaje exacto, completa sus etiquetas mirando "
+                    "el diseño oficial y compara la muestra de cada LoRA con él para corregir la ficha. A Google van el "
+                    "nombre, las imágenes de referencia del dataset y esa muestra; nunca lo que generás ni tu galería. "
+                    "La clave queda en esta PC.",
                     icon="search")
         self.gemini_key = QLineEdit(gemini.clave(), placeholderText="Pegá tu clave de API de Gemini")
         self.gemini_key.setEchoMode(QLineEdit.EchoMode.Password)
@@ -747,12 +749,16 @@ class SettingsPage(Page):
             QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password))
         get = button("Obtener clave", "open", "ghost")
         get.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://aistudio.google.com/apikey")))
-        self.gemini_on = QCheckBox("Usar Gemini al buscar personajes")
-        self.gemini_on.setChecked(gemini.activo())
-        self.gemini_on.setEnabled(bool(gemini.clave()))
+        self.gemini_on = QCheckBox("Usar Gemini al crear personajes")
         self.gemini_on.clicked.connect(lambda checked: gemini.guardar(gemini.clave(), checked))
         card.add(field("Clave de API", row(self.gemini_key, show, get, grow=0)))
+        self.gemini_images = QCheckBox("Mandarle las imágenes de referencia y la muestra")
+        self.gemini_images.setToolTip("Sin esto, Gemini solo recibe el nombre: busca, pero no etiqueta ni compara.")
+        self.gemini_images.clicked.connect(gemini.guardar_imagenes)
+        self.gemini_on.clicked.connect(lambda _checked: self.show_gemini())
         card.add(self.gemini_on)
+        card.add(self.gemini_images)
+        self.show_gemini()
         return card
 
     def save_gemini(self):
@@ -760,8 +766,15 @@ class SettingsPage(Page):
         key = self.gemini_key.text().strip()
         if key != gemini.clave():
             gemini.guardar(key, bool(key))
-        self.gemini_on.setEnabled(bool(key))
-        self.gemini_on.setChecked(gemini.activo())
+        self.show_gemini()
+
+    def show_gemini(self):
+        from puente import gemini
+        state = gemini.estado()
+        self.gemini_on.setEnabled(state["clave"])
+        self.gemini_on.setChecked(state["activo"])
+        self.gemini_images.setEnabled(state["activo"])
+        self.gemini_images.setChecked(state["imagenes"])
 
     def build_updates(self):
         card = Card("Actualizaciones", "Cuando sale una versión nueva en GitHub, se descarga, se instala sola y el "
@@ -997,8 +1010,7 @@ class SettingsPage(Page):
         if not self.gemini_key.hasFocus():   # también se carga desde el celular o la ventana de nombres
             from puente import gemini
             self.gemini_key.setText(gemini.clave())
-            self.gemini_on.setEnabled(bool(gemini.clave()))
-            self.gemini_on.setChecked(gemini.activo())
+            self.show_gemini()
         self.unsaved_cleanup.blockSignals(True)
         self.unsaved_cleanup.setCurrentIndex(max(0, self.unsaved_cleanup.findData(unsaved_cleanup(self.data_dir))))
         self.unsaved_cleanup.blockSignals(False)

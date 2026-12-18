@@ -378,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
                 gemini.guardar(nueva, bool(nueva))
             elif "activo" in body:
                 gemini.guardar(gemini.clave(), body.get("activo") is True)
+            if "imagenes" in body:
+                gemini.guardar_imagenes(body.get("imagenes") is True)
             self.respond(200, gemini.estado())
         elif route.startswith("/api/entrenar/"):
             self.training(route, True)

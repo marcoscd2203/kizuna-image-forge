@@ -1080,6 +1080,7 @@ class Entrenador:
                              "probá con la serie entre paréntesis, «Nombre (Serie)», o elegilo con «Por serie».")
         self._buscar_medidas(carpeta, nombre, info.get("serie") or "", info.get("personaje") or extra.get("personaje") or "")
         self._escanear(carpeta, nombre)
+        self._etiquetas_gemini(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, info.get("personaje") or extra.get("personaje"), nombre, info.get("serie") or "")
         self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad)
@@ -1325,6 +1326,23 @@ class Entrenador:
         finally:
             self.subproceso = 0
 
+    def _etiquetas_gemini(self, carpeta, nombre):
+        """Gemini mira las imágenes del diseño original y completa sus etiquetas (puente/gemini_vision). De ahí salen
+        la ropa y los rasgos de la ficha. Sin clave, apagado o si falla, quedan las del escaneo local."""
+        from puente import gemini, gemini_vision
+        if not gemini.ve_imagenes():
+            return
+        self._etapa(f"Gemini mira el diseño de «{nombre}» para afinar sus etiquetas…", nombre=nombre)
+        try:
+            hecho = gemini_vision.etiquetar(carpeta, nombre)
+        except (gemini.GeminiError, OSError, ValueError, TypeError, AttributeError) as error:
+            self._etapa(f"Etiquetas sin la ayuda de Gemini: {error}", nombre=nombre)
+            return
+        if hecho["imagenes"]:
+            self._etapa(f"Gemini revisó {hecho['imagenes']} imágenes del diseño: sumó {len(hecho['sumadas'])} etiquetas"
+                        + (f" ({', '.join(hecho['sumadas'][:8])})" if hecho["sumadas"] else "")
+                        + (f" y sacó {', '.join(hecho['sacadas'][:5])}" if hecho["sacadas"] else "") + ".", nombre=nombre)
+
     def _aprender(self, carpeta, etiqueta, nombre, serie):
         """Cada dataset armado le enseña al identificador cómo se ve ese personaje (galería «aprendidos» de
         entrenador/galeria_ccip.py): la próxima imagen suya se reconoce aunque los etiquetadores no lo conozcan.
@@ -1560,6 +1578,7 @@ class Entrenador:
         self._video(f"✓ {len(imagenes(carpeta)) - antes} imágenes oficiales y fieles sumadas a los fotogramas.")
         self._buscar_medidas(carpeta, nombre, serie, etiqueta)
         self._escanear(carpeta, nombre)
+        self._etiquetas_gemini(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, etiqueta, nombre, serie)
         return (base if base.strip() not in ("", "1girl, solo") else info.get("descripcion") or base), negativo
@@ -1941,7 +1960,34 @@ class Entrenador:
                 revisar_ficha(library, ident, info.get("paleta"))
             except Exception:  # noqa: BLE001 — la ficha queda como la armó el entrenador
                 pass
+            # después y en el mismo hilo: los dos guardan la ficha
+            try:
+                from puente import gemini, gemini_vision
+                entry = library.character(ident)
+                if entry and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir"):
+                    revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"])
+                    actual = library.character(ident)   # tarda: si la ficha se editó mientras tanto, manda esa edición
+                    if actual == entry and revisada != entry:
+                        if cambios:
+                            revisada["danbooru"] = prompt_danbooru(revisada, entry)
+                        library.save_character(revisada)
+            except Exception:  # noqa: BLE001 — sin Gemini la ficha queda como estaba
+                pass
         threading.Thread(target=revisar, daemon=True).start()
+
+    @staticmethod
+    def ficha_intacta(entry, info):
+        """La ropa de la ficha es, tal cual, la que le puso un entrenamiento anterior de la misma LoRA."""
+        ropa = {t.strip().lower() for t in str(entry.get("ropa") or "").split(",") if t.strip()}
+        actual = Path(str(info.get("trabajo_dir") or ""))
+        if not ropa or not info.get("trabajo_dir"):
+            return False
+        for archivo in actual.parent.glob("*/trabajo.json"):
+            previo = (leer_json(archivo) or {}) if archivo.parent != actual else {}
+            if previo.get("archivo") == info.get("archivo") and previo.get("procesado") \
+                    and {str(t).strip().lower() for t in previo.get("ropa") or []} == ropa:
+                return True
+        return False
 
     @staticmethod
     def asignar(info, library, load_catalog):
@@ -1994,6 +2040,8 @@ class Entrenador:
             entry["loras"] = (loras + [lora])[-4:]
             # misma regla que la ficha nueva: cara y pelo fijos en el positivo, el traje solo en «ropa» (Escena
             # la reemplaza). Sin esto una ficha vieja deja el traje oficial pegado en cualquier escena.
+            # salvo que nadie la haya tocado: si su ropa es la que escribió un entrenamiento anterior, manda la nueva
+            intacta = reentreno and Entrenador.ficha_intacta(entry, info)
             del_traje = set() if reentreno else {t.strip().lower() for t in info.get("ropa") or []}
             tags = [t.strip() for t in str(entry.get("positivo") or "").split(",") if t.strip()]
             sacadas = [t for t in tags if t.lower() in del_traje]
@@ -2007,6 +2055,9 @@ class Entrenador:
                 tags.insert(0, trigger)
             if not reentreno:
                 tags += [t for t in info.get("rasgos") or [] if t.lower() not in vistos and t.lower() != trigger.lower()]
+            if intacta:
+                vistos = {t.strip("()").split(":")[0].lower() for t in tags}
+                tags += [t for t in info.get("rasgos") or [] if t.strip("()").split(":")[0].lower() not in vistos]
             from puente.escena import DEFAULT_EXPRESSIONS
             if not reentreno and not any(t.lower().replace(" ", "_") in DEFAULT_EXPRESSIONS for t in tags):
                 tags += info.get("expresion") or []  # sin expresión propia, la del arte oficial
@@ -2047,7 +2098,7 @@ class Entrenador:
             # la ropa nueva más completa que la de la ficha (que solo la contiene): la del diseño original detallada
             vieja = {t.strip().lower() for t in str(entry.get("ropa") or "").split(",") if t.strip()}
             nueva = [t for t in info.get("ropa") or [] if t.strip()]
-            if nueva and vieja < {t.lower() for t in nueva}:
+            if nueva and (intacta or vieja < {t.lower() for t in nueva}):
                 entry["ropa"] = ", ".join(nueva)
             if sacadas:
                 entry["ropa"] = unir_etiquetas(entry.get("ropa") or ", ".join(info.get("ropa") or []),

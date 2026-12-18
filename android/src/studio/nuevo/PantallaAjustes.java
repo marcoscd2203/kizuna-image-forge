@@ -195,17 +195,23 @@ final class PantallaAjustes {
 
         // Gemini -------------------------------------------------------------------------------------------
         t = tarjeta(col, "Gemini, asistente del entrenador");
-        t.addView(Estilo.nota(c, "Busca en Google al personaje exacto antes de entrenar: otros nombres, búsquedas y páginas con su diseño. Solo se manda el nombre, nunca tus imágenes. La clave queda en la PC."), Estilo.arriba(c, 4));
+        t.addView(Estilo.nota(c, "Busca en Google al personaje exacto, completa sus etiquetas mirando el diseño oficial y compara la muestra de cada LoRA con él para corregir la ficha. A Google van el nombre, las imágenes de referencia del dataset y esa muestra; nunca lo que generás ni tu galería. La clave queda en la PC."), Estilo.arriba(c, 4));
         TextView geminiEstado = valor();
         t.addView(Estilo.dato(c, "Estado", geminiEstado));
-        CheckBox geminiUsar = Estilo.interruptor(c, "Usar Gemini al buscar personajes", false);
+        CheckBox geminiUsar = Estilo.interruptor(c, "Usar Gemini al crear personajes", false);
+        CheckBox geminiImagenes = Estilo.interruptor(c, "Mandarle las imágenes de referencia y la muestra", false);
         java.util.function.Consumer<JSONObject> pintarGemini = r -> {
             geminiEstado.setText(!r.optBoolean("clave") ? "Sin clave" : r.optBoolean("activo") ? "Activo" : "Apagado");
             geminiUsar.setChecked(r.optBoolean("activo"));
             Estilo.habilitar(geminiUsar, r.optBoolean("clave"));
+            geminiImagenes.setChecked(r.optBoolean("imagenes"));
+            Estilo.habilitar(geminiImagenes, r.optBoolean("activo"));
         };
         Runnable leerGemini = () -> e.api.get("/api/gemini", (r, b, x) -> { if (x == null) pintarGemini.accept(r); });
         geminiUsar.setOnClickListener(v -> e.api.post("/api/gemini", EstudioNativo.obj("activo", geminiUsar.isChecked()), (r, b, x) -> {
+            if (x != null) { e.error(x); leerGemini.run(); } else pintarGemini.accept(r);
+        }));
+        geminiImagenes.setOnClickListener(v -> e.api.post("/api/gemini", EstudioNativo.obj("imagenes", geminiImagenes.isChecked()), (r, b, x) -> {
             if (x != null) { e.error(x); leerGemini.run(); } else pintarGemini.accept(r);
         }));
         EditText geminiClave = Estilo.campo(c, "Pegá tu clave de API", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -234,6 +240,7 @@ final class PantallaAjustes {
         bg.addView(geminiObtener);
         t.addView(bg, Estilo.arriba(c, 10));
         t.addView(geminiUsar, Estilo.arriba(c, 8));
+        t.addView(geminiImagenes, Estilo.arriba(c, 2));
         geminiEstado.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { leerGemini.run(); }
             @Override public void onViewDetachedFromWindow(View v) { }

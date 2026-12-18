@@ -1,8 +1,8 @@
 """Gemini (Google) con búsqueda en Google: los otros nombres de un personaje en internet.
 
 Pedido del 18-12-2026 («agregá la API de Gemini para que busque de forma más profunda y precisa en internet»).
-Opcional: sin clave el programa sigue como siempre. Solo se manda el nombre escrito; las imágenes y los
-entrenamientos no salen de la PC. Lo que responde Gemini no se usa a ciegas: puente/nombres.py comprueba cada
+Opcional: sin clave el programa sigue como siempre. Esta búsqueda solo manda el nombre escrito; las imágenes de
+referencia y la muestra las manda aparte puente/gemini_vision.py, y se puede apagar. Lo que responde Gemini no se usa a ciegas: puente/nombres.py comprueba cada
 nombre en Danbooru y muestra solo las etiquetas que existen, con sus imágenes.
 
 La clave se guarda en «datos/gemini.json», fuera de git (el repositorio es público).
@@ -61,20 +61,35 @@ def activo():
     return bool(clave()) and _ajustes().get("activo", True)
 
 
+def ve_imagenes():
+    """¿Se le mandan las imágenes de referencia y la muestra de cada LoRA? (puente/gemini_vision.py)"""
+    return activo() and _ajustes().get("imagenes", True)
+
+
+def guardar_imagenes(valor):
+    datos = _ajustes()
+    datos["imagenes"] = bool(valor)
+    _escribir(datos)
+
+
+def _escribir(datos):
+    carpeta = _carpeta()
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / ARCHIVO).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def guardar(clave_nueva, activo_=True):
     """Guarda la clave (vacía: la borra) en datos/gemini.json."""
     _hallados.clear()
     _fallos.clear()
     datos = _ajustes()
     datos.update({"clave": str(clave_nueva or "").strip(), "activo": bool(activo_)})
-    carpeta = _carpeta()
-    carpeta.mkdir(parents=True, exist_ok=True)
-    (carpeta / ARCHIVO).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+    _escribir(datos)
 
 
 def estado():
     """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
-    return {"clave": bool(clave()), "activo": activo()}
+    return {"clave": bool(clave()), "activo": activo(), "imagenes": ve_imagenes()}
 
 
 def probar(llave):
@@ -91,10 +106,10 @@ def probar(llave):
         raise GeminiError(f"No se pudo conectar con Google: {error}") from None
 
 
-def _post(ruta, cuerpo, llave):
+def _post(ruta, cuerpo, llave, espera=TIMEOUT):
     pedido = Request(f"{API}/{ruta}", data=json.dumps(cuerpo).encode(), method="POST",
                      headers={"Content-Type": "application/json", "x-goog-api-key": llave})
-    with urlopen(pedido, timeout=TIMEOUT) as respuesta:
+    with urlopen(pedido, timeout=espera) as respuesta:
         return json.loads(respuesta.read(4_000_000))
 
 
@@ -159,8 +174,43 @@ def _buscar(nombre):
     cuerpo = {"contents": [{"role": "user", "parts": [{"text": PEDIDO.format(nombre=nombre)}]}],
               "tools": [{"google_search": {}}],
               "generationConfig": {"temperature": 0.2}}
+    candidato = _pedir(cuerpo, llave)
+    hallado = _json_de(_texto(candidato))
+    fuentes = [c.get("web", {}).get("uri", "") for c in
+               (candidato.get("groundingMetadata") or {}).get("groundingChunks") or []]
+    return {"nombres": _lista(hallado.get("nombres"), 12),
+            "danbooru": [t.replace(" ", "_").lower() for t in _lista(hallado.get("danbooru"), 6)],
+            "obra": str(hallado.get("obra") or "").strip(),
+            "paginas": [u for u in _lista(hallado.get("paginas"), 5) if u.startswith("http")],
+            "busquedas": [b[:100] for b in _lista(hallado.get("busquedas"), 6)],
+            "nota": str(hallado.get("nota") or "").strip()[:300],
+            "fuentes": [u for u in dict.fromkeys(fuentes) if u][:8]}
+
+
+def _texto(candidato):
+    return "".join(p.get("text", "") for p in (candidato.get("content") or {}).get("parts") or [])
+
+
+def ver(pedido, imagenes):
+    """Lo que responde Gemini (un objeto JSON) mirando las imágenes, ya preparadas como partes «inline_data»."""
+    llave = clave()
+    if not llave:
+        raise GeminiError("Falta la clave de Gemini.")
+    partes = []
+    for i, imagen in enumerate(imagenes):
+        partes += [{"text": f"Imagen {i + 1}:"}, imagen]
+    cuerpo = {"contents": [{"role": "user", "parts": [*partes, {"text": pedido}]}],
+              "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}}
+    hallado = _json_de(_texto(_pedir(cuerpo, llave, 150)))
+    if not isinstance(hallado, dict) or not hallado:
+        raise GeminiError("Gemini no devolvió una respuesta que se pueda usar.")
+    return hallado
+
+
+def _pedir(cuerpo, llave, espera=TIMEOUT):
+    """El primer candidato de la respuesta; GeminiError con el motivo en español."""
     try:
-        datos = _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave)
+        datos = _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave, espera)
     except HTTPError as error:
         try:
             motivo = json.loads(error.read() or b"{}").get("error", {}).get("message", "")
@@ -173,15 +223,4 @@ def _buscar(nombre):
         raise GeminiError(f"Gemini respondió {error.code}. {motivo}".strip()) from None
     except (URLError, TimeoutError, OSError) as error:
         raise GeminiError(f"No se pudo conectar con Gemini: {error}") from None
-    candidato = (datos.get("candidates") or [{}])[0]
-    texto = "".join(p.get("text", "") for p in (candidato.get("content") or {}).get("parts") or [])
-    hallado = _json_de(texto)
-    fuentes = [c.get("web", {}).get("uri", "") for c in
-               (candidato.get("groundingMetadata") or {}).get("groundingChunks") or []]
-    return {"nombres": _lista(hallado.get("nombres"), 12),
-            "danbooru": [t.replace(" ", "_").lower() for t in _lista(hallado.get("danbooru"), 6)],
-            "obra": str(hallado.get("obra") or "").strip(),
-            "paginas": [u for u in _lista(hallado.get("paginas"), 5) if u.startswith("http")],
-            "busquedas": [b[:100] for b in _lista(hallado.get("busquedas"), 6)],
-            "nota": str(hallado.get("nota") or "").strip()[:300],
-            "fuentes": [u for u in dict.fromkeys(fuentes) if u][:8]}
+    return (datos.get("candidates") or [{}])[0]

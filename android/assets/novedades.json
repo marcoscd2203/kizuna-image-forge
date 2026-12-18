@@ -7,7 +7,7 @@
    "cambios": [
     {
      "titulo": "Gemini, asistente del entrenador",
-     "detalle": "En Ajustes podés pegar tu clave de Gemini. Antes de entrenar busca en Google al personaje exacto y le pasa al entrenador otros nombres, búsquedas y páginas con su diseño. Solo se manda el nombre."
+     "detalle": "En Ajustes podés pegar tu clave de Gemini. Busca en Google al personaje exacto, completa sus etiquetas mirando el diseño oficial y compara la muestra de cada LoRA con él para corregir la ficha."
     }
    ]
   },

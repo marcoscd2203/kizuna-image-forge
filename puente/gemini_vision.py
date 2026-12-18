@@ -1,0 +1,180 @@
+"""Gemini mira al personaje: etiqueta las imágenes del diseño y compara la muestra de la LoRA con ellas.
+
+Pedido del 18-12-2026 («que busque hacer las imágenes lo más fiel posible y ayude a crear las etiquetas de cada
+personaje»). Manda a Google las imágenes de referencia del diseño (las «referencia-» y «oficial-» del dataset) y la
+muestra que pinta el entrenador; nunca lo que se genera en Crear ni la galería. Se apaga en Ajustes («Mandarle las
+imágenes de referencia»). Nada entra a ciegas: cada etiqueta tiene que existir en Danbooru como etiqueta general y
+ser de uso común, y las que cambian la edad o son de otra clase (calidad, encuadre, texto) no pasan.
+"""
+import base64
+import io
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+from puente import gemini
+
+FIELES = ("referencia-", "oficial-web-", "oficial-anime", "oficial-")
+MAXIMO_IMAGENES = 8
+LADO = 1024
+USO_MINIMO = 100          # publicaciones de Danbooru: con menos, el modelo de imagen no conoce la etiqueta
+REGISTRO = "gemini.json"  # en la carpeta del dataset: lo ya etiquetado no se vuelve a mandar
+NUNCA = re.compile(r"(child|loli|shota|toddler|baby|infant|aged_down|aged_up|young|teen|petite|nude|nipples|pussy|penis|"
+                   r"sex|cum|rating|quality|artist|signature|watermark|text|logo|copyright|_name$|background|"
+                   r"official_art|highres|absurdres|translat|commentary)")
+IDENTIDAD = {"1girl", "1boy", "solo", "adult"}
+
+PEDIDO_ETIQUETAS = """Estas imágenes son del diseño oficial de «{nombre}». Sos un etiquetador experto de Danbooru y las
+etiquetas van a entrenar un modelo para que el personaje salga idéntico. Para cada imagen, mirá con detalle pelo (color,
+degradé, largo, peinado, mechones), ojos (color y pupilas), accesorios, cada prenda con su color, calzado, medias, joyas
+y objetos propios. Las etiquetas que ya tiene cada una:
+{actuales}
+
+Respondé SOLO un objeto JSON: {{"imagenes": [{{"n": 1, "rasgos": [], "ropa": [], "equivocadas": []}}]}}
+- "rasgos": etiquetas de Danbooru del cuerpo, pelo y ojos que SE VEN en esa imagen.
+- "ropa": etiquetas de Danbooru de prendas, accesorios y objetos que SE VEN en esa imagen, con el color cuando exista
+  la etiqueta (white_gloves, blue_footwear).
+- "equivocadas": las que ya tenía y claramente no corresponden a lo que se ve.
+Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos. No pongas edad, calidad, fondo, pose ni
+encuadre. Si dudás de una, no la pongas."""
+
+PEDIDO_MUESTRA = """Las primeras {n} imágenes son el diseño oficial de «{nombre}». La ÚLTIMA la pintó un modelo entrenado
+con ese personaje, con estas etiquetas: {prompt}
+
+Compará solo el diseño (pelo, ojos, prendas, colores, accesorios), no la pose, el fondo ni el estilo. Respondé SOLO un
+objeto JSON: {{"parecido": 0, "faltan_rasgos": [], "faltan_ropa": [], "sobran": [], "nota": ""}}
+- "parecido": de 0 a 10, qué tan fiel es la última al diseño.
+- "faltan_rasgos" y "faltan_ropa": etiquetas de Danbooru del diseño oficial que en la última faltan o salieron mal, de
+  la más notoria a la menos. Máximo 6 cada una.
+- "sobran": etiquetas de Danbooru de lo que la última tiene y el diseño no. Máximo 5.
+- "nota": una línea en español con la diferencia principal, o "".
+Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos."""
+
+
+def clave(tag):
+    """«(blue_eyes:1.2)» o «blue eyes» → blue_eyes."""
+    return re.sub(r":[\d.]+$", "", str(tag or "").strip().strip("()")).strip().lower().replace(" ", "_")
+
+
+def partir(texto):
+    return [t.strip() for t in str(texto or "").split(",") if t.strip()]
+
+
+def _parte(ruta):
+    """La imagen en JPEG de hasta 1024 px, con lo transparente en blanco."""
+    from PIL import Image
+    with Image.open(ruta) as abierta:
+        imagen = abierta.convert("RGBA")
+    imagen.thumbnail((LADO, LADO))
+    fondo = Image.new("RGBA", imagen.size, "white")
+    fondo.alpha_composite(imagen)
+    salida = io.BytesIO()
+    fondo.convert("RGB").save(salida, "JPEG", quality=90)
+    return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(salida.getvalue()).decode()}}
+
+
+def validas(listas):
+    """Las etiquetas de varias listas que se pueden usar: generales de Danbooru y de uso común. Un conjunto."""
+    from puente.danbooru import DanbooruError, lookup
+    pedidas = {clave(t) for lista in listas for t in (lista if isinstance(lista, list) else [])}
+    pedidas = [t for t in sorted(pedidas) if re.fullmatch(r"[a-z0-9_():'!+./-]{3,50}", t)
+               and not NUNCA.search(t) and t not in IDENTIDAD]
+    try:
+        halladas = lookup(pedidas) if pedidas else {}
+    except DanbooruError as error:
+        raise gemini.GeminiError(f"No se pudieron comprobar las etiquetas: {error}") from None
+    return {t for t, (categoria, usos) in halladas.items() if categoria == 0 and usos >= USO_MINIMO}
+
+
+def fieles(carpeta, maximo=MAXIMO_IMAGENES):
+    """Las imágenes del diseño original del dataset, las del usuario primero."""
+    fotos = [p for p in Path(carpeta).iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+    orden = {p: next((i for i, inicio in enumerate(FIELES) if p.name.lower().startswith(inicio)), None) for p in fotos}
+    return sorted((p for p in fotos if orden[p] is not None), key=lambda p: (orden[p], p.name))[:maximo]
+
+
+def etiquetar(carpeta, nombre):
+    """Completa y corrige el .txt de las imágenes del diseño original. Devuelve {'imagenes', 'sumadas', 'sacadas'}.
+    GeminiError si no se pudo; [] de trabajo si ya estaban hechas."""
+    carpeta = Path(carpeta)
+    registro = carpeta / REGISTRO
+    try:
+        hechas = json.loads(registro.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        hechas = {}
+    fotos = [p for p in fieles(carpeta) if p.name not in hechas]
+    resumen = {"imagenes": 0, "sumadas": [], "sacadas": []}
+    if not fotos:
+        return resumen
+    textos = {p: partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig") if p.with_suffix(".txt").is_file() else "")
+              for p in fotos}
+    actuales = "\n".join(f"{i + 1}: {', '.join(textos[p]) or '(ninguna)'}" for i, p in enumerate(fotos))
+    datos = gemini.ver(PEDIDO_ETIQUETAS.format(nombre=nombre, actuales=actuales), [_parte(p) for p in fotos])
+    filas = {f.get("n"): f for f in datos.get("imagenes") or [] if isinstance(f, dict)}
+    sirven = validas([f.get(c) for f in filas.values() for c in ("rasgos", "ropa")])
+    sumadas, sacadas = Counter(), Counter()
+    for i, foto in enumerate(fotos):
+        fila = filas.get(i + 1)
+        if not fila:
+            continue
+        nuevas = [clave(t) for c in ("rasgos", "ropa") for t in (fila.get(c) if isinstance(fila.get(c), list) else [])]
+        nuevas = [t for t in dict.fromkeys(nuevas) if t in sirven]
+        malas = {clave(t) for t in (fila.get("equivocadas") if isinstance(fila.get("equivocadas"), list) else [])}
+        malas -= IDENTIDAD | set(nuevas)
+        # más de un tercio «equivocado» es que leyó otra imagen: no se saca nada
+        if len(malas) * 3 > len(textos[foto]):
+            malas = set()
+        quedan = [t for t in textos[foto] if clave(t) not in malas]
+        tiene = {clave(t) for t in quedan}
+        faltaban = [t for t in nuevas if t not in tiene]
+        sumadas.update(faltaban)
+        sacadas.update(clave(t) for t in textos[foto] if clave(t) in malas)
+        foto.with_suffix(".txt").write_text(", ".join(quedan + faltaban), encoding="utf-8")
+        hechas[foto.name] = {"rasgos": [t for t in map(clave, fila.get("rasgos") or []) if t in sirven],
+                             "ropa": [t for t in map(clave, fila.get("ropa") or []) if t in sirven]}
+        resumen["imagenes"] += 1
+    registro.write_text(json.dumps(hechas, ensure_ascii=False, indent=1), encoding="utf-8")
+    resumen["sumadas"], resumen["sacadas"] = [t for t, _ in sumadas.most_common()], [t for t, _ in sacadas.most_common()]
+    return resumen
+
+
+def revisar_muestra(entry, carpeta, trabajo):
+    """Compara la muestra de la LoRA con el diseño y corrige la ficha: suma lo que falta, si las imágenes del diseño
+    lo tienen en sus etiquetas, y saca lo que sobra. Devuelve (ficha, [cambios]); sin cambios si no se pudo mirar."""
+    muestra = Path(trabajo) / "muestra.png"
+    fotos = fieles(carpeta, 3) if Path(carpeta).is_dir() else []
+    if not muestra.is_file() or not fotos:
+        return entry, []
+    prompt = ", ".join(x for x in (entry.get("positivo"), entry.get("ropa")) if x)
+    datos = gemini.ver(PEDIDO_MUESTRA.format(n=len(fotos), nombre=entry.get("nombre", ""), prompt=prompt),
+                       [_parte(p) for p in [*fotos, muestra]])
+    cuenta = Counter(t for p in fieles(carpeta) if p.with_suffix(".txt").is_file()
+                     for t in {clave(t) for t in partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig"))})
+    del_diseno = {t for t, n in cuenta.items() if n * 2 >= len(fieles(carpeta))}
+    sirven = validas([datos.get(c) for c in ("faltan_rasgos", "faltan_ropa", "sobran")])
+    tiene = {clave(t) for t in partir(prompt)}
+    entry, cambios = dict(entry), []
+
+    def pedidas(campo, maximo):
+        lista = datos.get(campo) if isinstance(datos.get(campo), list) else []
+        return [t for t in dict.fromkeys(map(clave, lista)) if t in sirven][:maximo]
+    for campo, destino in (("faltan_rasgos", "positivo"), ("faltan_ropa", "ropa")):
+        nuevas = [t for t in pedidas(campo, 6) if t in del_diseno and t not in tiene]
+        if nuevas:
+            entry[destino] = ", ".join(partir(entry.get(destino)) + nuevas)
+            tiene |= set(nuevas)
+            cambios.append("sumó " + ", ".join(nuevas))
+    sobran = [t for t in pedidas("sobran", 5) if t not in del_diseno]
+    if sobran:
+        for destino in ("positivo", "ropa"):
+            entry[destino] = ", ".join(t for t in partir(entry.get(destino)) if clave(t) not in sobran)
+        negativas = {clave(t) for t in partir(entry.get("ropa_negativo"))}
+        entry["ropa_negativo"] = ", ".join(partir(entry.get("ropa_negativo")) + [t for t in sobran if t not in negativas])
+        cambios.append("sacó " + ", ".join(sobran))
+    parecido, nota = datos.get("parecido"), str(datos.get("nota") or "").strip()[:200]
+    if isinstance(parecido, (int, float)):
+        linea = f"Gemini · parecido de la muestra {max(0, min(10, parecido)):g}/10." + (f" {nota}" if nota else "")
+        notas = [x for x in str(entry.get("notas") or "").splitlines() if not x.startswith("Gemini · parecido")]
+        entry["notas"] = "\n".join([*notas, linea]).strip()
+    return entry, cambios
