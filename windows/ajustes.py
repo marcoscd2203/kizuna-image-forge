@@ -370,6 +370,7 @@ class SettingsPage(Page):
         layout.addWidget(self.build_animation())
         layout.addWidget(self.build_startup())
         layout.addWidget(self.build_civitai())
+        layout.addWidget(self.build_gemini())
         layout.addWidget(self.build_updates())
         layout.addWidget(self.build_cleanup())
         layout.addWidget(self.build_about())
@@ -733,6 +734,35 @@ class SettingsPage(Page):
         card.add(field("Clave de API", row(self.civitai_key, show, get, grow=0)))
         return card
 
+    def build_gemini(self):
+        from puente import gemini
+        card = Card("Gemini, asistente del entrenador", "Busca en Google al personaje exacto: otros nombres, búsquedas y "
+                    "páginas con su diseño. Solo se manda el nombre, nunca tus imágenes. La clave queda en esta PC.",
+                    icon="search")
+        self.gemini_key = QLineEdit(gemini.clave(), placeholderText="Pegá tu clave de API de Gemini")
+        self.gemini_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.gemini_key.editingFinished.connect(self.save_gemini)
+        show = QCheckBox("Mostrar")
+        show.toggled.connect(lambda checked: self.gemini_key.setEchoMode(
+            QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password))
+        get = button("Obtener clave", "open", "ghost")
+        get.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://aistudio.google.com/apikey")))
+        self.gemini_on = QCheckBox("Usar Gemini al buscar personajes")
+        self.gemini_on.setChecked(gemini.activo())
+        self.gemini_on.setEnabled(bool(gemini.clave()))
+        self.gemini_on.clicked.connect(lambda checked: gemini.guardar(gemini.clave(), checked))
+        card.add(field("Clave de API", row(self.gemini_key, show, get, grow=0)))
+        card.add(self.gemini_on)
+        return card
+
+    def save_gemini(self):
+        from puente import gemini
+        key = self.gemini_key.text().strip()
+        if key != gemini.clave():
+            gemini.guardar(key, bool(key))
+        self.gemini_on.setEnabled(bool(key))
+        self.gemini_on.setChecked(gemini.activo())
+
     def build_updates(self):
         card = Card("Actualizaciones", "Cuando sale una versión nueva en GitHub, se descarga, se instala sola y el "
                                        "programa se vuelve a abrir. Si estás generando, espera a que termine.",
@@ -964,6 +994,11 @@ class SettingsPage(Page):
             self.folder.setText(folder)
         if not self.civitai_key.hasFocus():
             self.civitai_key.setText(self.engine.preferences.value("civitai/clave", "", type=str))
+        if not self.gemini_key.hasFocus():   # también se carga desde el celular o la ventana de nombres
+            from puente import gemini
+            self.gemini_key.setText(gemini.clave())
+            self.gemini_on.setEnabled(bool(gemini.clave()))
+            self.gemini_on.setChecked(gemini.activo())
         self.unsaved_cleanup.blockSignals(True)
         self.unsaved_cleanup.setCurrentIndex(max(0, self.unsaved_cleanup.findData(unsaved_cleanup(self.data_dir))))
         self.unsaved_cleanup.blockSignals(False)

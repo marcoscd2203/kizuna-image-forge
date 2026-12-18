@@ -193,6 +193,53 @@ final class PantallaAjustes {
         motorBotones.setVisibility(View.GONE);
         t.addView(motorBotones, Estilo.arriba(c, 10));
 
+        // Gemini -------------------------------------------------------------------------------------------
+        t = tarjeta(col, "Gemini, asistente del entrenador");
+        t.addView(Estilo.nota(c, "Busca en Google al personaje exacto antes de entrenar: otros nombres, búsquedas y páginas con su diseño. Solo se manda el nombre, nunca tus imágenes. La clave queda en la PC."), Estilo.arriba(c, 4));
+        TextView geminiEstado = valor();
+        t.addView(Estilo.dato(c, "Estado", geminiEstado));
+        CheckBox geminiUsar = Estilo.interruptor(c, "Usar Gemini al buscar personajes", false);
+        java.util.function.Consumer<JSONObject> pintarGemini = r -> {
+            geminiEstado.setText(!r.optBoolean("clave") ? "Sin clave" : r.optBoolean("activo") ? "Activo" : "Apagado");
+            geminiUsar.setChecked(r.optBoolean("activo"));
+            Estilo.habilitar(geminiUsar, r.optBoolean("clave"));
+        };
+        Runnable leerGemini = () -> e.api.get("/api/gemini", (r, b, x) -> { if (x == null) pintarGemini.accept(r); });
+        geminiUsar.setOnClickListener(v -> e.api.post("/api/gemini", EstudioNativo.obj("activo", geminiUsar.isChecked()), (r, b, x) -> {
+            if (x != null) { e.error(x); leerGemini.run(); } else pintarGemini.accept(r);
+        }));
+        EditText geminiClave = Estilo.campo(c, "Pegá tu clave de API", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        t.addView(geminiClave, Estilo.arriba(c, 8));
+        Capas.Flujo bg = new Capas.Flujo(c, dp(8));
+        TextView geminiGuardar = Estilo.botonChico(c, "Guardar clave"), geminiObtener = Estilo.secundarioChico(c, "Obtener clave");
+        geminiGuardar.setOnClickListener(v -> {
+            String clave = geminiClave.getText().toString().trim();
+            if (clave.isEmpty()) { e.tostada("Pegá primero la clave."); return; }
+            Estilo.habilitar(geminiGuardar, false);
+            e.api.post("/api/gemini", EstudioNativo.obj("clave", clave), (r, b, x) -> {
+                Estilo.habilitar(geminiGuardar, true);
+                if (x != null) { e.error(x); return; }
+                geminiClave.setText("");
+                pintarGemini.accept(r);
+                e.tostada("Clave guardada en la PC: Gemini ya asiste al entrenador.");
+            });
+        });
+        geminiObtener.setOnClickListener(v -> {
+            try {
+                c.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://aistudio.google.com/apikey")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (android.content.ActivityNotFoundException sinNavegador) { e.tostada("Abrí aistudio.google.com/apikey en el navegador."); }
+        });
+        bg.addView(geminiGuardar);
+        bg.addView(geminiObtener);
+        t.addView(bg, Estilo.arriba(c, 10));
+        t.addView(geminiUsar, Estilo.arriba(c, 8));
+        geminiEstado.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { leerGemini.run(); }
+            @Override public void onViewDetachedFromWindow(View v) { }
+        });
+        pintarGemini.accept(new JSONObject());
+
         // Imágenes sin guardar -----------------------------------------------------------------------------
         t = tarjeta(col, "Imágenes sin guardar");
         t.addView(Estilo.nota(c, "Lo que generás desde el celular queda en «Sin guardar» hasta que tocás Guardar. Apagado (predeterminado), nunca se borra solo: solo lo borrás vos."));

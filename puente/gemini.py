@@ -10,6 +10,7 @@ La clave se guarda en «datos/gemini.json», fuera de git (el repositorio es pú
 import json
 import os
 import re
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -30,6 +31,8 @@ Responde SOLO con un objeto JSON, sin texto antes ni después, con estas claves:
   (ej.: "yuki_miku_(2027)"). Máximo 6. Solo si las encontraste o son muy probables.
 - "obra": la obra o franquicia (ej.: "vocaloid").
 - "paginas": direcciones de páginas oficiales con el diseño de esta versión (web oficial, anuncio). Máximo 5.
+- "busquedas": frases para un buscador de imágenes que traigan arte oficial, capturas y dibujos fieles de ESTA versión
+  (en inglés y en japonés, con la obra, el traje o el evento). Máximo 6, la mejor primero.
 - "nota": una línea en español sobre qué versión es (año, tema, ilustrador), o "" si no sabés.
 No inventes: si algo no lo encontrás, dejá la lista vacía."""
 
@@ -60,11 +63,32 @@ def activo():
 
 def guardar(clave_nueva, activo_=True):
     """Guarda la clave (vacía: la borra) en datos/gemini.json."""
+    _hallados.clear()
+    _fallos.clear()
     datos = _ajustes()
     datos.update({"clave": str(clave_nueva or "").strip(), "activo": bool(activo_)})
     carpeta = _carpeta()
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / ARCHIVO).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def estado():
+    """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
+    return {"clave": bool(clave()), "activo": activo()}
+
+
+def probar(llave):
+    """Comprueba la clave con Google sin gastar cupo (la lista de modelos). GeminiError con el motivo."""
+    try:
+        with urlopen(Request(f"{API}/models?pageSize=1", headers={"x-goog-api-key": str(llave).strip()}),
+                     timeout=15) as respuesta:
+            respuesta.read(1000)
+    except HTTPError as error:
+        if error.code in (400, 401, 403):
+            raise GeminiError("Google rechazó esa clave. Copiala de nuevo desde Google AI Studio.") from None
+        raise GeminiError(f"Google respondió {error.code}. Probá más tarde.") from None
+    except (OSError, ValueError) as error:
+        raise GeminiError(f"No se pudo conectar con Google: {error}") from None
 
 
 def _post(ruta, cuerpo, llave):
@@ -106,6 +130,8 @@ def _lista(valor, maximo):
 
 
 _hallados = {}
+_fallos = {}          # nombre → (hora, motivo): tras un error no se insiste en cada búsqueda del mismo personaje
+ESPERA_FALLO = 600
 
 
 def buscar(nombre):
@@ -113,12 +139,19 @@ def buscar(nombre):
     mismo: una sola consulta a Google)."""
     clave_memoria = " ".join(str(nombre).lower().split())
     if clave_memoria not in _hallados:
-        _hallados[clave_memoria] = _buscar(nombre)
+        hora, motivo = _fallos.get(clave_memoria, (0, ""))
+        if time.time() - hora < ESPERA_FALLO:
+            raise GeminiError(motivo)
+        try:
+            _hallados[clave_memoria] = _buscar(nombre)
+        except GeminiError as error:
+            _fallos[clave_memoria] = (time.time(), str(error))
+            raise
     return _hallados[clave_memoria]
 
 
 def _buscar(nombre):
-    """{'nombres', 'danbooru', 'obra', 'paginas', 'nota', 'fuentes'} de Gemini con búsqueda en Google.
+    """{'nombres', 'danbooru', 'obra', 'paginas', 'busquedas', 'nota', 'fuentes'} de Gemini con búsqueda en Google.
     GeminiError sin clave, con la clave rechazada o sin conexión."""
     llave = clave()
     if not llave:
@@ -149,5 +182,6 @@ def _buscar(nombre):
             "danbooru": [t.replace(" ", "_").lower() for t in _lista(hallado.get("danbooru"), 6)],
             "obra": str(hallado.get("obra") or "").strip(),
             "paginas": [u for u in _lista(hallado.get("paginas"), 5) if u.startswith("http")],
+            "busquedas": [b[:100] for b in _lista(hallado.get("busquedas"), 6)],
             "nota": str(hallado.get("nota") or "").strip()[:300],
             "fuentes": [u for u in dict.fromkeys(fuentes) if u][:8]}

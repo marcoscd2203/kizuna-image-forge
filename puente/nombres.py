@@ -168,6 +168,25 @@ def _seguro(funcion, *args):
         return []
 
 
+def resolver(consulta):
+    """Lo escrito que Danbooru no encuentra → «Nombre [etiqueta]» con la etiqueta que halló Gemini en internet, ya
+    comprobada en Danbooru; "" si no hay clave, falla o no existe ninguna. Es para la cola, donde nadie elige."""
+    from puente import gemini
+    if not gemini.activo() or chosen_tag(consulta)[1]:
+        return ""
+    try:
+        sugerido = gemini.buscar(consulta)
+    except gemini.GeminiError:
+        return ""
+    year = year_of(plain(consulta))
+    for tag in sugerido.get("danbooru") or []:
+        if CONCURSO.search(tag) or (year and year_of(tag) != year):
+            continue
+        if any(nombre == tag and n >= VERSION_MIN for nombre, n in _seguro(_buscar, tag)):
+            return f"{consulta} [{tag}]"
+    return ""
+
+
 _sinonimos = {}
 
 
@@ -176,13 +195,13 @@ def sinonimos(consulta, tag="", maximo=6):
     «que busque por el nombre y también por sinónimos»): lo escrito, los otros nombres y alias de su etiqueta en
     Danbooru («SNOWMIKU2027», «雪ミク2027») y, con Gemini activo, los que encontró en Google. Sin repetir."""
     escrito = chosen_tag(consulta)[0]
-    clave = (plain(escrito), tag)
+    from puente import gemini
+    clave = (plain(escrito), tag, gemini.activo())
     if clave in _sinonimos:
         return _sinonimos[clave]
     nombres = [escrito]
     if tag:
         nombres += _otros_nombres(tag)
-    from puente import gemini
     if gemini.activo():
         try:
             nombres += gemini.buscar(escrito).get("nombres") or []

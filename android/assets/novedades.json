@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.60",
+   "codigo": 260,
+   "fecha": "18-12-2026",
+   "cambios": [
+    {
+     "titulo": "Gemini, asistente del entrenador",
+     "detalle": "En Ajustes podés pegar tu clave de Gemini. Antes de entrenar busca en Google al personaje exacto y le pasa al entrenador otros nombres, búsquedas y páginas con su diseño. Solo se manda el nombre."
+    }
+   ]
+  },
+  {
    "version": "2.59",
    "codigo": 259,
    "fecha": "18-12-2026",

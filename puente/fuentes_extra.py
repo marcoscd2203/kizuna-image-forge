@@ -648,6 +648,18 @@ def _public_page(url):
             and not re.fullmatch(r"[\d.]+", host) and not host.endswith((".local", ".lan", ".internal", ".home.arpa")))
 
 
+def gemini_searches(query):
+    """Las frases de búsqueda de imágenes que propone Gemini para lo escrito; [] sin clave o si falla."""
+    from puente import gemini
+    from puente.refinador import chosen_tag
+    if not gemini.activo():
+        return []
+    try:
+        return list(gemini.buscar(chosen_tag(query)[0]).get("busquedas") or [])
+    except gemini.GeminiError:
+        return []
+
+
 def gemini_images(query, names=(), native="", limit=24):
     """Imágenes del personaje en las páginas que Gemini encontró en Google (anuncio de la versión, web oficial):
     la imagen principal de cada página y las que lo nombran. Van como «web»: el etiquetador y CCIP las comparan
@@ -741,6 +753,10 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
         tasks[f"sinonimo{i}"] = lambda otro=otro, extra=extra: _bing(f"{otro} {series}{extra}".strip()[:100],
                                                                      per // 2, "", first)
         tasks[f"sinonimo-pin{i}"] = lambda otro=otro: _bing(f"{otro} pinterest"[:100], per // 2, "pinimg.com", first)
+    # las búsquedas que propone Gemini para esta versión exacta: dos por ronda, en la web y en Pinterest
+    for i, frase in enumerate(gemini_searches(query)[ronda * 2:ronda * 2 + 2]):
+        tasks[f"gemini-web{i}"] = lambda frase=frase: _bing(frase, per)
+        tasks[f"gemini-pin{i}"] = lambda frase=frase: _bing(f"{frase} pinterest", per // 2, "pinimg.com")
     # las páginas que encontró Gemini (solo la primera ronda, como la web oficial)
     if ronda == 0:
         tasks["gemini"] = lambda: gemini_images(query, found["nombres"], found["nativo"])
@@ -775,6 +791,7 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
              "web2": "Web (Bing)", "web3": "Web (Bing)", "web4": "Web (Bing)", "web5": "Web (Bing)",
              "pinterest": "Pinterest", "pinterest2": "Pinterest", "pinterest3": "Pinterest",
              "pinterest4": "Pinterest", "oficial": "Web oficial", "gemini": "Páginas halladas por Gemini",
+             **{f"gemini-{sitio}{i}": "Búsquedas de Gemini" for sitio in ("web", "pin") for i in range(2)},
              **{f"sinonimo{i}": "Web (Bing, otros nombres)" for i in range(3)},
              **{f"sinonimo-pin{i}": "Pinterest (otros nombres)" for i in range(3)}}
     return ordered, list(dict.fromkeys(names[name] for name in used))

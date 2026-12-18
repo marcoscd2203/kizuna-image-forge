@@ -1000,6 +1000,17 @@ class Entrenador:
             info = base_description(consulta)
         except WebImagesError:
             info = {}   # Danbooru no lo encuentra: se busca en las otras fuentes
+        self._gemini(consulta)
+        if not info:
+            from puente.nombres import resolver
+            hallada = resolver(consulta)   # Gemini sabe cómo lo llama Danbooru
+            if hallada:
+                consulta = hallada
+                self._etapa(f"Gemini lo encontró: «{consulta}». Buscando su ficha oficial…")
+                try:
+                    info = base_description(consulta)
+                except WebImagesError:
+                    info = {}
         from puente.refinador import chosen_tag, year_of
         escrito, elegida = chosen_tag(consulta)
         if elegida or (info.get("descripcion") and year_of(info.get("personaje"))):
@@ -1491,6 +1502,22 @@ class Entrenador:
         self._video("✓ Entrenamiento iniciado: el avance sigue en esta misma barra.")
         return f"«{nombre}»: {cantidad} fotogramas del video, entrenamiento iniciado."
 
+    def _gemini(self, consulta):
+        """Con clave de Gemini: busca en Google al personaje antes de bajar nada y deja a la vista qué aportó. Los
+        nombres, búsquedas y páginas los usan después las otras fuentes (puente/fuentes_extra)."""
+        from puente import gemini
+        from puente.refinador import chosen_tag
+        if not gemini.activo():
+            return
+        self._etapa(f"Gemini busca en internet a «{chosen_tag(consulta)[0]}»…")
+        try:
+            hallado = gemini.buscar(chosen_tag(consulta)[0])
+        except gemini.GeminiError as error:
+            self._etapa(f"Sin la ayuda de Gemini: {error}")
+            return
+        self._etapa(f"Gemini aportó {len(hallado['nombres'])} nombres, {len(hallado['busquedas'])} búsquedas y "
+                    f"{len(hallado['paginas']) or len(hallado['fuentes'])} páginas.")
+
     def _sumar_oficial(self, carpeta, consulta, nombre, fotogramas, base):
         """El video y lo oficial juntos (pedido del 18-12-2026: «que compare con las fichas oficiales, que trabaje
         con las dos cosas, y con imágenes oficiales de internet, Pinterest o cualquier fuente»). Al dataset del video
@@ -1500,6 +1527,7 @@ class Entrenador:
         video; el entrenador deja del fan art solo lo casi igual (CCIP contra el video y lo oficial) y recorta a
         la figura del personaje las imágenes con otra persona. Devuelve (base, negativo del cuerpo)."""
         from puente.imagenes_web import WebImagesError, base_description, save_outfits, search_images
+        self._gemini(consulta)
         self._video(f"Sumando lo oficial de «{consulta}»: ficha, arte oficial, trajes y medidas…")
         try:
             info = base_description(consulta)

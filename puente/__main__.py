@@ -230,6 +230,9 @@ class Handler(BaseHTTPRequestHandler):
             data = library.mobile()
             self.respond(200, {"prompts": data["prompts"], "escenas": data["escenas"],
                                "favoritos": len(data["favoritos"])})
+        elif route == "/api/gemini":
+            from puente import gemini
+            self.respond(200, gemini.estado())
         elif route.startswith("/api/entrenar/"):
             self.training(route, None)
         else:
@@ -360,6 +363,22 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_settings()
             library.set_favorite(body.get("ruta", ""), bool(body.get("valor", True)))
             self.respond(200, {"ok": True})
+        elif route == "/api/gemini":
+            # clave y uso de Gemini desde el celular; la clave se comprueba con Google y nunca se devuelve
+            from puente import gemini
+            body = self.read_settings()
+            nueva = body.get("clave")
+            if nueva is not None:
+                nueva = str(nueva).strip()[:200]
+                if nueva:
+                    try:
+                        gemini.probar(nueva)
+                    except gemini.GeminiError as error:
+                        raise EngineError(str(error), 400) from error
+                gemini.guardar(nueva, bool(nueva))
+            elif "activo" in body:
+                gemini.guardar(gemini.clave(), body.get("activo") is True)
+            self.respond(200, gemini.estado())
         elif route.startswith("/api/entrenar/"):
             self.training(route, True)
         elif route == "/api/galeria/borrar_todo":
