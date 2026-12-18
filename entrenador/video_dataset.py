@@ -145,6 +145,7 @@ def preparar_librerias(lib):
     lib.mkdir(parents=True, exist_ok=True)
     if str(lib) not in sys.path:
         sys.path.append(str(lib))
+    actualizar_yt_dlp(lib)
     faltan = []
     for paquete, modulo, pieza in zip(PAQUETES, ("yt_dlp", "onnxruntime", "cv2"),
                                       ("YoutubeDL", "InferenceSession", "CascadeClassifier")):
@@ -161,6 +162,41 @@ def preparar_librerias(lib):
                        stdout=sys.stdout, stderr=sys.stdout)
         import importlib
         importlib.invalidate_caches()
+
+
+def version_yt_dlp(lib):
+    """La versión instalada de yt-dlp (fecha «2026.12.6») sin importarlo: así se puede actualizar antes."""
+    versiones = [tuple(int(n) for n in found.groups()) for info in Path(lib).glob("yt_dlp-*.dist-info")
+                 if (found := re.match(r"yt_dlp-(\d{4})\.(\d{1,2})\.(\d{1,2})", info.name))]
+    return max(versiones) if versiones else None
+
+
+def actualizar_yt_dlp(lib, dias=7):
+    """YouTube cambia seguido y un yt-dlp viejo termina en «HTTP Error 403: Forbidden» (18-12-2026: se instalaba
+    una sola vez y nunca se actualizaba). Si tiene más de una semana, se actualiza; sin internet sigue el que hay."""
+    import datetime
+    version = version_yt_dlp(lib)
+    if not version:
+        return
+    try:
+        edad = (datetime.date.today() - datetime.date(*version)).days
+    except ValueError:
+        return
+    if edad < dias:
+        return
+    etapa("Actualizando el descargador de video…")
+    resultado = subprocess.run([sys.executable, "-s", "-m", "pip", "install", "--disable-pip-version-check", "-q",
+                                "--no-deps", "--upgrade", "--target", str(lib), "yt-dlp"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    nueva = version_yt_dlp(lib)
+    if resultado.returncode == 0 and nueva:   # pip --target deja la carpeta de la versión anterior
+        for vieja in Path(lib).glob("yt_dlp-*.dist-info"):
+            if not vieja.name.startswith("yt_dlp-" + ".".join(map(str, nueva)) + "."):
+                shutil.rmtree(vieja, ignore_errors=True)
+    if resultado.returncode == 0 and nueva and nueva != version:
+        detalle("Descargador de video actualizado: " + ".".join(map(str, version)) + " a la " + ".".join(map(str, nueva)) + ".")
+    elif resultado.returncode != 0:
+        detalle("No se pudo actualizar el descargador de video (¿sin internet?): sigue el instalado.")
 
 
 def preparar_modelos(carpeta):
@@ -214,15 +250,33 @@ def bajar_video(url, carpeta):
         "outtmpl": str(carpeta / "video.%(ext)s"), "noplaylist": True, "quiet": True, "no_warnings": True,
         "progress_hooks": [progreso], "retries": 5, "concurrent_fragment_downloads": 4,
     }
-    with yt_dlp.YoutubeDL(opciones) as ydl:
-        info = ydl.extract_info(url, download=False)
-        partes = [f"«{info.get('title')}»" if info.get("title") else "",
-                  f"de {info['uploader']}" if info.get("uploader") else "",
-                  reloj(info["duration"]) if info.get("duration") else ""]
-        detalle("Video: " + " · ".join(p for p in partes if p))
-        etapa("Descargando el video…")
-        info = ydl.process_ie_result(info, download=True)
-        archivo = Path(ydl.prepare_filename(info))
+    # YouTube a veces rechaza la descarga con 403 (enlaces que vencen o se niegan sin motivo): se reintenta con
+    # enlaces nuevos antes de dar el video por perdido. El mismo video bajaba 5 de 5 veces minutos después.
+    intentos = 4
+    for intento in range(1, intentos + 1):
+        try:
+            with yt_dlp.YoutubeDL(opciones) as ydl:
+                info = ydl.extract_info(url, download=False)
+                if intento == 1:
+                    partes = [f"«{info.get('title')}»" if info.get("title") else "",
+                              f"de {info['uploader']}" if info.get("uploader") else "",
+                              reloj(info["duration"]) if info.get("duration") else ""]
+                    detalle("Video: " + " · ".join(p for p in partes if p))
+                etapa("Descargando el video…")
+                info = ydl.process_ie_result(info, download=True)
+                archivo = Path(ydl.prepare_filename(info))
+            break
+        except yt_dlp.utils.DownloadError as error:
+            texto = str(error)
+            pasajero = any(clave in texto for clave in ("403", "Forbidden", "unable to download", "timed out",
+                                                         "Connection", "HTTP Error 5"))
+            if not pasajero or intento == intentos:
+                raise
+            for resto in carpeta.glob("video.*"):
+                resto.unlink(missing_ok=True)
+            detalle(f"YouTube rechazó la descarga ({texto.split(':')[-1].strip()[:60]}): reintento {intento + 1} de "
+                    f"{intentos}…")
+            time.sleep(3 * intento)
     if not archivo.is_file():
         encontrados = sorted(carpeta.glob("video.*"))
         if not encontrados:
