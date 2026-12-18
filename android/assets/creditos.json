@@ -16,6 +16,7 @@
     {"nombre": "WD ViT Tagger v3", "autor": "SmilingWolf", "licencia": "Apache-2.0", "uso": "Etiquetas Danbooru de cada imagen, autocontrol y datasets", "url": "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3"},
     {"nombre": "Camie Tagger v2", "autor": "Camais03", "licencia": "", "uso": "Identificar personaje y serie de una imagen", "url": "https://huggingface.co/Camais03/camie-tagger-v2"},
     {"nombre": "CCIP", "autor": "DeepGHS", "licencia": "", "uso": "Reconocer al mismo personaje en distintas imágenes", "url": "https://huggingface.co/deepghs/ccip_onnx"},
+    {"nombre": "anime-seg (ISNet)", "autor": "SkyTNT", "licencia": "Apache-2.0", "uso": "Separar al personaje del fondo y de otras personas en el entrenador", "url": "https://huggingface.co/skytnt/anime-seg"},
     {"nombre": "Anime Face Detection (YOLO)", "autor": "DeepGHS", "licencia": "", "uso": "Encontrar las caras para el autocontrol y el retoque", "url": "https://huggingface.co/deepghs/anime_face_detection"},
     {"nombre": "lbpcascade_animeface", "autor": "nagadomi", "licencia": "MIT", "uso": "Detector de caras anime para el retoque", "url": "https://github.com/nagadomi/lbpcascade_animeface"}
    ]

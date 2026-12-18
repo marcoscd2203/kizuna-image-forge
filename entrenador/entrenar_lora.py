@@ -491,7 +491,10 @@ def jerarquia(muestras, o):
     DEGRADADAS.clear()
     muestras = otra_temporada(muestras, o)
     anime = [m for m in muestras if del_anime(m)]
-    if anime:
+    # Con un video, lo oficial no se degrada: el video y las fichas oficiales mandan juntos (18-12-2026). Solo las
+    # capturas del anime de la web oficial o los fotogramas del anime pasan por encima del arte de otro medio.
+    solo_video = bool(anime) and all(m.stem.lower().startswith("video-") for m in anime)
+    if anime and not solo_video:
         DEGRADADAS.update(m for m in muestras if referencia(m) and not del_anime(m))
         if DEGRADADAS:
             nota = (f"{len(anime)} referencias del anime: {len(DEGRADADAS)} imágenes oficiales de otro medio (novela, "
@@ -533,6 +536,84 @@ def imagen_rgb(ruta):
     return fondo
 
 
+# Segmentación del personaje (entrenador/segmentar.py, anime-seg): una figura por imagen ------------------------
+PARTE_MINIMA = 0.03     # el personaje ocupa menos del 3 % de la imagen: no enseña nada (salvo las referencias)
+VARIAS_PERSONAS = re.compile(r"^(?:[2-6]girls|[2-6]boys|multiple_girls|multiple_boys|1boy|group|crowd|male_focus|"
+                             r"yuri|yaoi|hetero|holding_hands|hug|couple)$")
+
+
+def una_figura(muestras, o):
+    """Cada imagen con una sola figura, la del personaje. El segmentador separa las figuras del fondo; si hay otra
+    persona, cada figura se recorta y CCIP elige la del personaje contra todas las referencias (las del anime o el
+    video y las oficiales); el recorte reemplaza a la imagen y conserva su nombre, así sigue pesando como
+    referencia, captura o fan art. Si ninguna figura se parece lo bastante, la imagen sale. Las figuras diminutas
+    salen salvo que sean referencias. Sin el modelo, todo sigue como estaba."""
+    candidatas = [m for m in muestras if not m.stem.lower().startswith(("cara-", "busto-", "medio-"))]
+    if not candidatas:
+        return muestras
+    try:
+        import numpy as np
+        import segmentar
+        from PIL import Image
+        segmentador = segmentar.Segmentador(segmentar.carpeta_de(herramientas(o)))
+    except Exception as error:  # noqa: BLE001 — sin el segmentador se entrena como antes
+        print(f"Sin el segmentador de personajes ({error}): las imágenes con varias personas no se recortan.", flush=True)
+        return muestras
+    ccip, vectores_ref = None, None
+    refs = [m for m in muestras if del_anime(m)] + [m for m in muestras if referencia(m) and not del_anime(m)]
+    try:
+        import galeria_ccip
+        ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas(o)))
+        if refs:
+            vectores_ref = np.concatenate([ccip.vectores([imagen_rgb(m) for m in refs[i:i + 16]])
+                                           for i in range(0, len(refs), 16)])
+    except Exception:  # noqa: BLE001
+        ccip = None
+    destino = Path(o.trabajo) / "figuras"
+    destino.mkdir(parents=True, exist_ok=True)
+    reemplazos, fuera, recortadas = {}, set(), 0
+    for numero, imagen in enumerate(candidatas, 1):
+        fase("preparar", numero / len(candidatas), f"Separando al personaje del fondo ({numero} de {len(candidatas)})")
+        try:
+            rgb = np.array(imagen_rgb(imagen))
+            datos = segmentar.analizar(segmentador.mascara(rgb))
+        except Exception:  # noqa: BLE001 — una imagen rara no frena el entrenamiento
+            continue
+        if datos["figuras"] == 0 or datos["parte"] < PARTE_MINIMA:
+            if not referencia(imagen):
+                fuera.add(imagen)
+            continue
+        if datos["figuras"] < 2:
+            continue
+        recortes = [segmentar.recortar(rgb, caja) for caja in datos["cajas"]]
+        recortes = [r for r in recortes if min(r.shape[:2]) >= LADO_MINIMO // 2]
+        if not recortes or ccip is None or vectores_ref is None:
+            if not referencia(imagen):
+                fuera.add(imagen)   # no se puede saber cuál es: mejor sin ella que con otra persona pegada
+            continue
+        vr = ccip.vectores([Image.fromarray(r) for r in recortes])
+        distancias = ((1 - vr @ vectores_ref.T) / 2).min(axis=1)
+        mejor = int(np.argmin(distancias))
+        if distancias[mejor] > max(AJUSTE["parecido"], ccip.umbral if referencia(imagen) else 0):
+            fuera.add(imagen)
+            continue
+        recorte = destino / f"{imagen.stem}-figura.png"
+        Image.fromarray(recortes[mejor]).save(recorte)
+        texto = descripcion(imagen, o.disparador, o.base_texto)
+        partes = [t.strip() for t in texto.split(",") if t.strip() and not VARIAS_PERSONAS.match(clave(t))]
+        if "solo" not in partes:
+            partes.insert(min(1, len(partes)), "solo")
+        recorte.with_suffix(".txt").write_text(", ".join(partes), encoding="utf-8")
+        reemplazos[imagen] = recorte
+        recortadas += 1
+    if recortadas or fuera:
+        nota = (f"Segmentador: {recortadas} imágenes con otra persona recortadas a la figura del personaje (CCIP contra "
+                f"el anime/video y lo oficial) y {len(fuera)} fuera (otra persona sin poder separarla, o figura diminuta).")
+        o.notas.append(nota)
+        print(nota, flush=True)
+    return [reemplazos.get(m, m) for m in muestras if m not in fuera]
+
+
 def fan_art_parecido(muestras, o):
     """Saca el fan art que no es casi igual al diseño original: cada imagen que no es del anime ni oficial se compara
     con CCIP contra las referencias (las del anime si hay) y queda solo si está a menos de PARECIDO_FAN_ART de alguna.
@@ -541,7 +622,9 @@ def fan_art_parecido(muestras, o):
     fan = [m for m in muestras if not fiel(m)]
     if not fan:
         return muestras
-    refs = [m for m in muestras if del_anime(m)] or [m for m in muestras if fiel(m)]
+    # contra todo el diseño fiel junto: el anime o el video y lo oficial que no quedó degradado
+    refs = list(dict.fromkeys([m for m in muestras if del_anime(m)] + [m for m in muestras if referencia(m)])) \
+        or [m for m in muestras if fiel(m)]
     try:
         import galeria_ccip
         import numpy as np
@@ -569,17 +652,29 @@ def fan_art_parecido(muestras, o):
 
 def fidelidad(o, trabajo):
     """Qué tan cerca del diseño original salió la LoRA: la menor distancia CCIP entre la muestra o el retrato y las
-    referencias. None si no hay referencias, imágenes o modelo."""
+    referencias. Con un video y además imágenes oficiales (18-12-2026: «que trabaje con las dos cosas»), tiene que
+    parecerse a las dos: cuenta la peor de las dos distancias. None si no hay referencias, imágenes o modelo."""
     refs = getattr(o, "referencias_fieles", [])
+    oficiales = [m for m in getattr(o, "referencias_oficiales", []) if m not in refs]
     hechas = [trabajo / n for n in ("muestra.png", "retrato.png") if (trabajo / n).is_file()]
     if not refs or not hechas:
         return None
     try:
         import galeria_ccip
+        import numpy as np
         ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas(o)))
-        vr = ccip.vectores([imagen_rgb(m) for m in refs if m.is_file()])
         vm = ccip.vectores([imagen_rgb(m) for m in hechas])
-        return round(float(((1 - vm @ vr.T) / 2).min()), 3)
+        distancias = []
+        for grupo in (refs, oficiales):
+            grupo = [m for m in grupo if m.is_file()]
+            if grupo:
+                vr = np.concatenate([ccip.vectores([imagen_rgb(m) for m in grupo[i:i + 16]])
+                                     for i in range(0, len(grupo), 16)])
+                distancias.append(float(((1 - vm @ vr.T) / 2).min()))
+        if len(distancias) == 2:
+            print(f"Fidelidad CCIP: {distancias[0]:.3f} con el anime / video y {distancias[1]:.3f} con lo oficial.",
+                  flush=True)
+        return round(max(distancias), 3)
     except Exception as error:  # noqa: BLE001 — sin CCIP no hay autocontrol
         print(f"Sin el reconocedor CCIP ({error}): no se mide la fidelidad.", flush=True)
         return None
@@ -676,14 +771,67 @@ def anotar_paleta(o, resultado):
         resultado.pop("paleta", None)
 
 
+# Anatomía: el busto de la muestra contra el del diseño (las medidas oficiales ya pusieron su etiqueta en todas las
+# descripciones, windows/entrenamiento.aplicar_medidas). Pedido del 18-12-2026: «que sea lo más fiel posible en las
+# medidas del personaje, en su anatomía». Lo que se corregía a mano en la ficha (Yuki, Lisa, Yukina, Alina con el
+# busto de más porque el fan art del dataset lo agranda) lo hace el entrenador solo.
+BUSTOS = ("flat_chest", "small_breasts", "medium_breasts", "large_breasts", "huge_breasts", "gigantic_breasts")
+BUSTO_VISTO = 0.35
+
+
+def cuerpo_muestra(o, trabajo):
+    """{"pedido", "visto", "reforzar", "negar"} si el busto de la muestra no es el del diseño; si no, None."""
+    pedido = next((clave(t) for t in o.etiquetas if clave(t) in BUSTOS), "")
+    muestra = trabajo / "muestra.png"
+    if not pedido or not muestra.is_file():
+        return None
+    try:
+        import numpy as np
+        from PIL import Image
+        wd = etiquetador_wd(o)
+        with Image.open(muestra) as archivo:
+            generales, _ = wd(np.asarray(archivo.convert("RGB")))
+        del wd
+        gc.collect()
+    except Exception as error:  # noqa: BLE001
+        print(f"Sin el etiquetador WD ({error}): no se mide la anatomía.", flush=True)
+        return None
+    vistos = {clave(t): p for t, p in generales.items() if clave(t) in BUSTOS and p >= BUSTO_VISTO}
+    if not vistos or pedido in vistos and vistos[pedido] >= max(vistos.values()) - 0.05:
+        return None
+    visto = max(vistos, key=vistos.get)
+    i, j = BUSTOS.index(pedido), BUSTOS.index(visto)
+    negar = [t for t in (BUSTOS[i + 1:] if j > i else BUSTOS[:i]) if t != "flat_chest" or j < i]
+    print(f"Anatomía: el diseño pide {pedido} y la muestra salió {visto}: la ficha refuerza {pedido} y niega "
+          f"{', '.join(negar)}.", flush=True)
+    return {"pedido": pedido, "visto": visto, "reforzar": pedido, "negar": negar}
+
+
+def anotar_cuerpo(o, trabajo, resultado):
+    """La corrección del busto va a la ficha: el rasgo del diseño con peso y lo que salió de más (o de menos) al
+    negativo. Con Anima Turbo el negativo no actúa: por eso el peso en el positivo."""
+    o.cuerpo = cuerpo_muestra(o, trabajo)
+    if not o.cuerpo:
+        resultado.pop("cuerpo", None)
+        return
+    resultado["cuerpo"] = o.cuerpo
+    pedido = o.cuerpo["pedido"]
+    resultado["rasgos"] = [f"({pedido}:1.2)" if clave(t) == pedido and "(" not in t else t for t in resultado["rasgos"]]
+    negativo = [t.strip() for t in str(resultado.get("negativo") or "").split(",") if t.strip()]
+    negativo += [t for t in o.cuerpo["negar"] if t not in {clave(x) for x in negativo}]
+    resultado["negativo"] = ", ".join(negativo)
+
+
 def autocontrol(o, trabajo, resultado):
     """Si la LoRA no quedó fiel al diseño original, la reentrena una vez sola, con más pasos, las referencias con más
     peso y el fan art más estricto, y se queda con la mejor de las dos (la LoRA, la muestra y el retrato)."""
     primera = fidelidad(o, trabajo)
     if primera is None:
+        anotar_cuerpo(o, trabajo, resultado)
         return
     ropa1 = cobertura_ropa(o, trabajo)
     anotar_paleta(o, resultado)
+    anotar_cuerpo(o, trabajo, resultado)
     resultado["fidelidad"] = primera
     if ropa1 is not None:
         resultado["ropa_fiel"] = ropa1
@@ -713,6 +861,7 @@ def autocontrol(o, trabajo, resultado):
         segunda = fidelidad(o, trabajo)
         ropa2 = cobertura_ropa(o, trabajo)
         anotar_paleta(o, resultado)
+        anotar_cuerpo(o, trabajo, resultado)
     except Exception:  # noqa: BLE001 — si el segundo intento falla, queda el primero
         logging.exception("Falló el segundo intento")
         segunda, ropa2 = None, None
@@ -1184,7 +1333,10 @@ def entrenar(o):
     os.chdir(carpeta)
     fase("preparar")
     muestras = jerarquia(sin_texto(depurar(imagenes(o.dataset)), o), o)
+    muestras = una_figura(muestras, o)
+    # Las dos fuentes del diseño juntas: lo del anime o el video y lo oficial (hojas, arte oficial, web oficial).
     o.referencias_fieles = [m for m in muestras if del_anime(m)] or [m for m in muestras if referencia(m)]
+    o.referencias_oficiales = [m for m in muestras if referencia(m) and not m.stem.lower().startswith(("video-", "captura-"))]
     muestras = limitar_fan_art(muestras, o)
     if len(muestras) < MINIMO:
         raise RuntimeError(f"La carpeta tiene {len(muestras)} imágenes útiles; hacen falta al menos {MINIMO}.")

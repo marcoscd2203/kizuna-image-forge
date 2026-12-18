@@ -261,15 +261,40 @@ def main():
     if args.aprender:
         vd.preparar_librerias(Path(args.herramientas) / "lib")
         from PIL import Image
-        archivos = sorted(p for p in Path(args.aprender).iterdir()
-                          if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"))[:POR_ETIQUETA]
+        # Lo más fiel primero (18-12-2026): fotogramas del video y capturas del anime, después lo oficial y al final el
+        # fan art; antes entraban las 16 primeras por orden alfabético («captura-», «danbooru-»…).
+        def prioridad(p):
+            nombre = p.stem.lower()
+            return (0 if nombre.startswith(("video-", "captura-", "oficial-anime", "oficial-web-")) else
+                    1 if nombre.startswith(("oficial-", "referencia-")) else 2, nombre)
+        archivos = sorted((p for p in Path(args.aprender).iterdir()
+                           if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and not p.stem.lower().startswith("hoja")),
+                          key=prioridad)[:POR_ETIQUETA * 2]
+        # Con el segmentador, cada imagen se recorta a su figura mayor: el fondo y otra persona no entran al vector.
+        try:
+            import segmentar
+            segmentador = segmentar.Segmentador(segmentar.carpeta_de(args.herramientas), liviano=True)
+        except Exception:  # noqa: BLE001 — sin el modelo se aprende la imagen entera, como antes
+            segmentador = None
         imagenes = []
         for archivo in archivos:
             try:
                 with Image.open(archivo) as imagen:
-                    imagenes.append(imagen.convert("RGB"))
+                    rgb = imagen.convert("RGB")
             except OSError:
-                pass
+                continue
+            if segmentador is not None:
+                try:
+                    import numpy as np
+                    datos = segmentar.analizar(segmentador.mascara(rgb))
+                    if datos["figuras"] != 1:
+                        continue   # sin figura o con otra persona: no se sabe cuál es, no se aprende
+                    rgb = Image.fromarray(segmentar.recortar(np.asarray(rgb), datos["cajas"][0]))
+                except Exception:  # noqa: BLE001
+                    pass
+            imagenes.append(rgb)
+            if len(imagenes) >= POR_ETIQUETA:
+                break
         cuantas = aprender(carpeta_de(args.herramientas), Ccip(carpeta_de(args.herramientas), liviano=True),
                            args.etiqueta, args.nombre, args.serie, imagenes) if imagenes and args.etiqueta else 0
         print("RESULTADO " + json.dumps({"ok": bool(cuantas), "aprendidas": cuantas}), flush=True)

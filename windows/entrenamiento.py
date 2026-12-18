@@ -1467,11 +1467,65 @@ class Entrenador:
             self.subproceso = 0
             if provisorio.exists():
                 shutil.rmtree(provisorio, ignore_errors=True)
+        base, negativo = resultado.get("base") or "1girl, solo", ""
+        consulta = pedido or str(resultado.get("personaje") or "").strip()
+        if consulta:
+            try:
+                base, negativo = self._sumar_oficial(carpeta, consulta, nombre, len(imagenes(carpeta)), base)
+            except Cancelado:
+                raise
+            except Exception as error:  # noqa: BLE001 — sin lo oficial se entrena solo con el video
+                self._video(f"No se pudo sumar lo oficial ({error}): se entrena solo con el video.")
         cantidad = len(imagenes(carpeta))
         self._video(f"Carpeta del dataset: {carpeta.name} (se puede revisar y corregir en «Dataset»).")
-        self._entrenar_auto(tarea, carpeta, nombre, resultado.get("base") or "1girl, solo", "", cantidad)
+        self._entrenar_auto(tarea, carpeta, nombre, base, negativo, cantidad)
         self._video("✓ Entrenamiento iniciado: el avance sigue en esta misma barra.")
         return f"«{nombre}»: {cantidad} fotogramas del video, entrenamiento iniciado."
+
+    def _sumar_oficial(self, carpeta, consulta, nombre, fotogramas, base):
+        """El video y lo oficial juntos (pedido del 18-12-2026: «que compare con las fichas oficiales, que trabaje
+        con las dos cosas, y con imágenes oficiales de internet, Pinterest o cualquier fuente»). Al dataset del video
+        se suman las imágenes del diseño original (Danbooru: arte oficial y fan art fiel), la web oficial de la obra
+        y las otras fuentes (Pinterest, la web…), los trajes oficiales, las medidas, la personalidad y el escaneo a
+        fondo, igual que en el automático por nombre. A lo sumo la mitad de los fotogramas, para que mande el
+        video; el entrenador deja del fan art solo lo casi igual (CCIP contra el video y lo oficial) y recorta a
+        la figura del personaje las imágenes con otra persona. Devuelve (base, negativo del cuerpo)."""
+        from puente.imagenes_web import WebImagesError, base_description, save_outfits, search_images
+        self._video(f"Sumando lo oficial de «{consulta}»: ficha, arte oficial, trajes y medidas…")
+        try:
+            info = base_description(consulta)
+        except WebImagesError:
+            info = {}
+        etiqueta = info.get("personaje") or (consulta.replace(" ", "_") if "_" in consulta else "")
+        serie = info.get("serie") or ""
+        meta = max(8, fotogramas // 2)
+        antes = len(imagenes(carpeta))
+
+        def agregar(archivo, datos, texto):
+            self._revisar()
+            guardado = self.agregar(carpeta.name, archivo, datos)
+            guardar_descripcion(carpeta / guardado, texto)
+            return guardado
+        if info.get("descripcion"):
+            try:
+                hallado = search_images(consulta, meta, agregar, [p.name for p in imagenes(carpeta)])
+                save_outfits(carpeta, hallado.get("trajes"))
+            except WebImagesError:
+                pass
+        sumadas = len(imagenes(carpeta)) - antes
+        if sumadas < meta:
+            try:
+                self.otras_fuentes(consulta, carpeta, meta - sumadas, etiqueta, serie, avisar=self._etapa,
+                                   automatico=True)
+            except ValueError:
+                pass
+        self._capturas_oficiales(carpeta, nombre, consulta, etiqueta, serie)
+        self._video(f"✓ {len(imagenes(carpeta)) - antes} imágenes oficiales y fieles sumadas a los fotogramas.")
+        self._buscar_medidas(carpeta, nombre, serie, etiqueta)
+        self._escanear(carpeta, nombre)
+        negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
+        self._aprender(carpeta, etiqueta, nombre, serie)
+        return (base if base.strip() not in ("", "1girl, solo") else info.get("descripcion") or base), negativo
 
     def _entrenar_auto(self, tarea, carpeta, nombre, base, negativo, cantidad):
         """Espera la GPU, respalda la LoRA anterior y entrena con la ficha automática del personaje."""
