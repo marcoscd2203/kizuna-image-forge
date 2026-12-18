@@ -19,15 +19,16 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
 - **GitHub**: **main con la 1.6.180**, igual a la PC (subida el 18-12 con OK del usuario). El 13-12 se fusionó el PR #3 (1.6.175-177: hilos fijos, guardián, RivaTuner fuera) con OK del usuario. Antes PR #2 (1.6.174, adeb6b4) y PR #1 (1.6.169-173, 14a878a). Se trabaja en la rama `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`). La carpeta principal (`F:\Kizuna Image Forge`) sigue con un main local viejo (1.6.108) y fichas/retratos sin commitear: no compilar desde ahí. **Release sin publicar** desde la 1.6.137: el usuario dijo «para después» (antes, confirmar las licencias de Anima, Camie y DeepGHS para los créditos).
 - **Fichas vivas** (`datos\personajes.json`, 137 con Hatsune Miku Snow 2027, entrenada por video el 18-12: fidelidad 0,078, ropa 71 %): personalidad y «Expresiones ·» en 132; «Rutina ·» en las 136. Sin personalidad por decisión del usuario («déjalos así nomás»): Nonoka Miyanaga, Miyako Fuji, Yuki (Animates) y Cissia.
 - GPU libre, sin entrenamientos en curso (18-12, 14:06).
-- **1.6.181 (18-12-2026, en curso)**: el usuario quiere que al iniciar Windows arranque solo el puente móvil, para abrir el programa desde el celular, con opción para elegirlo y activada por defecto en el instalador.
+- **PC: 1.6.181, instalada el 18-12-2026** (la última; sin subir a GitHub): el usuario quiere que al iniciar Windows arranque solo el puente móvil, para abrir el programa desde el celular, con opción para elegirlo y activada por defecto en el instalador.
   - Tarea nueva «Kizuna Image Forge (puente)» (`--solo-puente --inicio`). Preferencia `inicio/puente` (activada por defecto); casilla en el setup (no en la portable) y en Ajustes. Las actualizaciones en silencio respetan lo elegido.
   - «Iniciar el programa con Windows» va aparte y ahora viene desmarcado (`inicio/con_windows`). El usuario lo dejó desmarcado a propósito: no recrear la tarea «Kizuna Image Forge».
   - `launch_self` saca la copia del grupo de la tarea (si no, por WMI): el programa abierto desde el celular moriría al cerrarse el puente que lo abrió.
   - El puente vuelve a leer las direcciones de red cada minuto (al iniciar Windows el Wi-Fi puede no estar). `compilar.py instalar` usa la tarea del actualizador si no existe la del programa.
   - Licencias confirmadas en Hugging Face (18-12) y cargadas en los créditos: Anima, no comercial de CircleStone; Camie, GPL-3.0; CCIP, OpenRAIL; Anime Face Detection, MIT. Notas de la release en `instalador/notas/1.6.181.md`.
   - [x] Pruebas de las tareas y del lanzamiento, en segundo plano.
-  - [ ] Compilar, instalar y probar el puente y la apertura del programa en esta PC.
-  - [ ] Publicar la release en GitHub.
+  - [x] Compilada, instalada y probada en esta PC: con todo cerrado, la tarea arranca solo el puente (3 s); el pedido del celular abre el programa (7 s), y sigue abierto después de terminar la tarea.
+  - [ ] Ver a la vista la casilla del instalador y la de Ajustes (la instalación de prueba fue en silencio).
+  - [ ] Publicar la release en GitHub (`python compilar.py publicar`): espera el OK del usuario.
   - [ ] Ver que el puente arranque tras reiniciar la PC (el usuario).
 - 18-12-2026: creado `TRASPASO.md` (resumen para seguir desde otra sesión o cuenta). La llave de firma `build\android-dev.jks` había desaparecido de `F:\Kizuna Image Forge\build`; repuesta desde el worktree, idéntica y con el certificado de la APK publicada.
   - [ ] Guardar una copia de la llave fuera del disco F: (el usuario).
