@@ -780,6 +780,17 @@ VERSION_MIN = 5     # imágenes mínimas de la etiqueta de la versión (las nuev
 COMPANION = 0.2     # otro «personaje» en esta parte de las imágenes solas de una versión es su mascota (rabbit_yukine)
 
 
+# Lo que eligió el usuario en la lista de nombres: «Hatsune Miku Snow 2027 [yuki_miku_(2027)]» es ese nombre para la
+# ficha y esa etiqueta de Danbooru, sin volver a adivinar.
+CHOSEN = re.compile(r"^(.*?)\s*\[([a-z0-9_():.'!+-]*[_(][a-z0-9_():.'!+-]*)\]\s*$")
+
+
+def chosen_tag(text):
+    """(nombre, etiqueta elegida) de «Nombre [etiqueta]»; sin etiqueta, (texto, "")."""
+    found = CHOSEN.match(" ".join(str(text or "").split()))
+    return (found.group(1).strip(), found.group(2)) if found else (" ".join(str(text or "").split()), "")
+
+
 def year_of(text):
     """El año de una versión escrito en el nombre o la etiqueta («… Snow 2027», «yuki_miku_(2027)»), o ""."""
     found = YEAR.search(str(text or ""))
@@ -867,6 +878,11 @@ def web_character(name):
     words = key.replace(":", " ").split()   # «Rem (Re:Zero)» → rem_(re:zero)
     found = None
     try:
+        _, tag = chosen_tag(name)
+        if tag:
+            found = _with_series(tag)
+            _characters[key] = found
+            return found
         if year_of(key):
             version = version_character(name)
             found = _with_series(version) if version else None

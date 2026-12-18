@@ -1,0 +1,153 @@
+"""Gemini (Google) con búsqueda en Google: los otros nombres de un personaje en internet.
+
+Pedido del 18-12-2026 («agregá la API de Gemini para que busque de forma más profunda y precisa en internet»).
+Opcional: sin clave el programa sigue como siempre. Solo se manda el nombre escrito; las imágenes y los
+entrenamientos no salen de la PC. Lo que responde Gemini no se usa a ciegas: puente/nombres.py comprueba cada
+nombre en Danbooru y muestra solo las etiquetas que existen, con sus imágenes.
+
+La clave se guarda en «datos/gemini.json», fuera de git (el repositorio es público).
+"""
+import json
+import os
+import re
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+API = "https://generativelanguage.googleapis.com/v1beta"
+# Si Google retira este modelo, se elige solo otro «flash» de la lista de la cuenta (ver _modelo).
+MODELO = "gemini-2.5-flash"
+TIMEOUT = 60
+ARCHIVO = "gemini.json"
+
+PEDIDO = """Busca en internet cómo se llama este personaje de anime, videojuego o Vocaloid, en especial la VERSIÓN
+exacta que se pide (año, traje o evento), no el personaje en general: «{nombre}».
+
+Responde SOLO con un objeto JSON, sin texto antes ni después, con estas claves:
+- "nombres": los nombres con que se lo conoce en internet (oficial en inglés, japonés, romanizado, apodos de fans,
+  como lo escribe la web oficial). Máximo 12.
+- "danbooru": las etiquetas de personaje de Danbooru que pueden ser esta versión exacta, con guiones bajos
+  (ej.: "yuki_miku_(2027)"). Máximo 6. Solo si las encontraste o son muy probables.
+- "obra": la obra o franquicia (ej.: "vocaloid").
+- "paginas": direcciones de páginas oficiales con el diseño de esta versión (web oficial, anuncio). Máximo 5.
+- "nota": una línea en español sobre qué versión es (año, tema, ilustrador), o "" si no sabés.
+No inventes: si algo no lo encontrás, dejá la lista vacía."""
+
+
+class GeminiError(Exception):
+    pass
+
+
+def _carpeta():
+    base = os.environ.get("KIF_DATOS") or Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "Anime Studio Nuevo"
+    return Path(base)
+
+
+def _ajustes():
+    try:
+        return json.loads((_carpeta() / ARCHIVO).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+
+
+def clave():
+    return str(_ajustes().get("clave") or os.environ.get("GEMINI_API_KEY") or "").strip()
+
+
+def activo():
+    return bool(clave()) and _ajustes().get("activo", True)
+
+
+def guardar(clave_nueva, activo_=True):
+    """Guarda la clave (vacía: la borra) en datos/gemini.json."""
+    datos = _ajustes()
+    datos.update({"clave": str(clave_nueva or "").strip(), "activo": bool(activo_)})
+    carpeta = _carpeta()
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / ARCHIVO).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _post(ruta, cuerpo, llave):
+    pedido = Request(f"{API}/{ruta}", data=json.dumps(cuerpo).encode(), method="POST",
+                     headers={"Content-Type": "application/json", "x-goog-api-key": llave})
+    with urlopen(pedido, timeout=TIMEOUT) as respuesta:
+        return json.loads(respuesta.read(4_000_000))
+
+
+def _modelo(llave):
+    """El modelo guardado o MODELO; si Google ya no lo tiene, el «flash» más nuevo de la cuenta."""
+    elegido = _ajustes().get("modelo") or MODELO
+    try:
+        with urlopen(Request(f"{API}/models?pageSize=200", headers={"x-goog-api-key": llave}),
+                     timeout=20) as respuesta:
+            modelos = [m.get("name", "").removeprefix("models/") for m in json.loads(respuesta.read()).get("models", [])
+                       if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+    except (OSError, ValueError):
+        return elegido
+    if not modelos or elegido in modelos:
+        return elegido
+    flash = sorted((m for m in modelos if re.fullmatch(r"gemini-[\d.]+-flash", m)), reverse=True)
+    return flash[0] if flash else elegido
+
+
+def _json_de(texto):
+    """El objeto JSON de la respuesta (puede venir entre ``` o con texto alrededor)."""
+    inicio, fin = texto.find("{"), texto.rfind("}")
+    if inicio < 0 or fin <= inicio:
+        return {}
+    try:
+        return json.loads(texto[inicio:fin + 1])
+    except ValueError:
+        return {}
+
+
+def _lista(valor, maximo):
+    return [str(v).strip() for v in (valor if isinstance(valor, list) else []) if str(v).strip()][:maximo]
+
+
+_hallados = {}
+
+
+def buscar(nombre):
+    """Como _buscar, recordado mientras el programa sigue abierto (la ventana de nombres y el entrenador piden lo
+    mismo: una sola consulta a Google)."""
+    clave_memoria = " ".join(str(nombre).lower().split())
+    if clave_memoria not in _hallados:
+        _hallados[clave_memoria] = _buscar(nombre)
+    return _hallados[clave_memoria]
+
+
+def _buscar(nombre):
+    """{'nombres', 'danbooru', 'obra', 'paginas', 'nota', 'fuentes'} de Gemini con búsqueda en Google.
+    GeminiError sin clave, con la clave rechazada o sin conexión."""
+    llave = clave()
+    if not llave:
+        raise GeminiError("Falta la clave de Gemini.")
+    cuerpo = {"contents": [{"role": "user", "parts": [{"text": PEDIDO.format(nombre=nombre)}]}],
+              "tools": [{"google_search": {}}],
+              "generationConfig": {"temperature": 0.2}}
+    try:
+        datos = _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave)
+    except HTTPError as error:
+        try:
+            motivo = json.loads(error.read() or b"{}").get("error", {}).get("message", "")
+        except ValueError:
+            motivo = ""
+        if error.code in (400, 401, 403):
+            raise GeminiError(f"Google rechazó la clave de Gemini ({error.code}). {motivo}".strip()) from None
+        if error.code == 429:
+            raise GeminiError("Se acabó el cupo de Gemini por ahora (límite de la cuenta). Probá más tarde.") from None
+        raise GeminiError(f"Gemini respondió {error.code}. {motivo}".strip()) from None
+    except (URLError, TimeoutError, OSError) as error:
+        raise GeminiError(f"No se pudo conectar con Gemini: {error}") from None
+    candidato = (datos.get("candidates") or [{}])[0]
+    texto = "".join(p.get("text", "") for p in (candidato.get("content") or {}).get("parts") or [])
+    hallado = _json_de(texto)
+    fuentes = [c.get("web", {}).get("uri", "") for c in
+               (candidato.get("groundingMetadata") or {}).get("groundingChunks") or []]
+    return {"nombres": _lista(hallado.get("nombres"), 12),
+            "danbooru": [t.replace(" ", "_").lower() for t in _lista(hallado.get("danbooru"), 6)],
+            "obra": str(hallado.get("obra") or "").strip(),
+            "paginas": [u for u in _lista(hallado.get("paginas"), 5) if u.startswith("http")],
+            "nota": str(hallado.get("nota") or "").strip()[:300],
+            "fuentes": [u for u in dict.fromkeys(fuentes) if u][:8]}

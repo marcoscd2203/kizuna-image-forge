@@ -4,7 +4,14 @@ Estado al **18/12/2026, 14:30**. Documento para seguir el trabajo desde otra cue
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026): 1.6.180 instalada y en GitHub
+## 0. ÚLTIMO (18/12/2026, noche): versiones con año, ventana de nombres y Gemini (sin compilar)
+
+- Rama `claude/tender-albattani-h29qay` (sesión en la nube): «Hatsune Miku Snow 2027» ahora encuentra
+  `yuki_miku_(2027)` en vez de toda Miku; ventana «¿Cuál es el personaje?» con las opciones de Danbooru (y Gemini,
+  opcional, clave en `datos\gemini.json`); la web y Pinterest buscan también por sinónimos. Detalle y lo que falta en
+  PENDIENTES (entrada 1.6.181). Falta subir versión, compilar, instalar y probar en la PC.
+
+## 0. Anterior (18/12/2026): 1.6.180 instalada y en GitHub
 
 - **PC 1.6.180**, instalada a las 11:49 por el actualizador. **APK 2.57** en `datos\movil`.
 - **GitHub:** `main` y `claude/vigilant-swirles-9f87c3` iguales, con la 1.6.180 y este archivo.

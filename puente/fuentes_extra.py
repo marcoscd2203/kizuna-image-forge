@@ -162,6 +162,8 @@ def resolve(query):
     Si trae la obra («Genesis (Tensei Goblin dakedo Shitsumon Aru?)») y AniList la confirma, o si lo escrito es un
     apodo o nombre alternativo exacto, el nombre real, los alias, la obra y la imagen oficial; si no, lo escrito tal
     cual y la serie vacía."""
+    from puente.refinador import chosen_tag
+    query = chosen_tag(query)[0]   # «Nombre [etiqueta]»: el nombre solo
     key = plain(query)
     if key in _resolved:
         return _resolved[key]
@@ -221,10 +223,19 @@ def _tag_words(query):
     return [w for w in plain(query).replace(":", " ").split() if w]
 
 
+VERSION_ASSUMED = 5   # imágenes que se suponen para una etiqueta elegida por el usuario (ya verificada)
+
+
 def booru_tag(query):
     """(etiqueta, imágenes, sitio) del personaje en Safebooru, Konachan o Yande.re, el que más tenga; o None.
 
-    Prueba lo escrito y los nombres de AniList en los dos órdenes (minami_kotori / kotori_minami)."""
+    Prueba lo escrito y los nombres de AniList en los dos órdenes (minami_kotori / kotori_minami). Con la etiqueta
+    elegida («Nombre [etiqueta]») es esa; con un año escrito, solo una etiqueta de ese año: nunca el personaje general."""
+    from puente.refinador import chosen_tag, year_of
+    query, chosen = chosen_tag(query)
+    if chosen:
+        return chosen, VERSION_ASSUMED, "danbooru"
+    year = year_of(plain(query))
     found = resolve(query)
     series = series_words(found)
     names = [found["nombre"], *guesses(query)]
@@ -275,6 +286,8 @@ def booru_tag(query):
                         best = item
             except (OSError, ValueError, TypeError, KeyError):
                 continue
+    if best and year and f"({year})" not in best[0]:
+        return None
     return best if best and best[1] >= 5 else None
 
 
@@ -630,7 +643,8 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
     el nombre japonés), para sumar más cuando el filtro deja pocas (de la web pasa una de cada cuatro)."""
     found = resolve_for(query, tag, series)
     if tag:
-        title = re.sub(r"_\(.*?\)$", "", tag).replace("_", " ")
+        # la serie entre paréntesis sale; el año de una versión queda: «yuki miku 2027», no «yuki miku» de todos los años
+        title = re.sub(r"_\((?!\d{4}\))[^()]*\)$", "", tag).replace("_", " ").replace("(", "").replace(")", "")
     else:
         title = found["nombres"][0] if found["nombres"] else found["nombre"]
     series = series.replace("_", " ") or found["serie"]
@@ -664,6 +678,18 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
                                       per // 2 if not ronda else per, "", first if ronda > 1 else 0)
         tasks["pinterest4"] = lambda: _bing(f"{found['nativo']} {native_title} アニメ pinterest", per // 2,
                                             "pinimg.com", first)
+    # los sinónimos: otros nombres de su etiqueta en Danbooru y los de Gemini («雪ミク2027», «SNOWMIKU2027»), en la
+    # web y en Pinterest; lo escrito y el título ya van arriba
+    try:
+        from puente.nombres import sinonimos
+        otros = [n for n in sinonimos(query, tag) if plain(n) != plain(title) and plain(n) != plain(found["nombre"])]
+    except (OSError, ValueError, TypeError):
+        otros = []
+    for i, otro in enumerate(otros[:3]):
+        extra = "" if not ronda else (" fan art" if ronda == 1 else " illustration")
+        tasks[f"sinonimo{i}"] = lambda otro=otro, extra=extra: _bing(f"{otro} {series}{extra}".strip()[:100],
+                                                                     per // 2, "", first)
+        tasks[f"sinonimo-pin{i}"] = lambda otro=otro: _bing(f"{otro} pinterest"[:100], per // 2, "pinimg.com", first)
     # la web oficial de la obra (solo la primera ronda: sus imágenes no cambian entre rondas)
     if ronda == 0 and found["nombres"]:
         titles = found["series"] or [series]
@@ -694,7 +720,9 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
     names = {"safebooru": "Safebooru", "konachan": "Konachan", "yandere": "Yande.re", "web": "Web (Bing)",
              "web2": "Web (Bing)", "web3": "Web (Bing)", "web4": "Web (Bing)", "web5": "Web (Bing)",
              "pinterest": "Pinterest", "pinterest2": "Pinterest", "pinterest3": "Pinterest",
-             "pinterest4": "Pinterest", "oficial": "Web oficial"}
+             "pinterest4": "Pinterest", "oficial": "Web oficial",
+             **{f"sinonimo{i}": "Web (Bing, otros nombres)" for i in range(3)},
+             **{f"sinonimo-pin{i}": "Pinterest (otros nombres)" for i in range(3)}}
     return ordered, list(dict.fromkeys(names[name] for name in used))
 
 

@@ -104,7 +104,9 @@ def sugerir_disparador(nombre):
 
 def nombre_personaje(etiqueta):
     """hoshimachi_suisei → Hoshimachi Suisei; rem_(re:zero) → Rem."""
-    limpio = re.sub(r"_\(.*?\)", "", str(etiqueta or "")).replace("_", " ").strip()
+    # el año de una versión queda: yuki_miku_(2027) → Yuki Miku 2027 (no pisa la ficha de otra Snow Miku)
+    limpio = re.sub(r"_\((?!\d{4}\))[^()]*\)", "", str(etiqueta or ""))
+    limpio = limpio.replace("(", "").replace(")", "").replace("_", " ").strip()
     return " ".join(palabra[:1].upper() + palabra[1:] for palabra in limpio.split())[:80] or "Personaje"
 
 
@@ -586,7 +588,9 @@ class Entrenador:
         cantidad: imágenes del dataset; sin ella, la última elegida (40 la primera vez), y la que llega queda
         recordada para el próximo pedido. Un video siempre saca 60 fotogramas y no cambia la recordada.
         Devuelve el estado automático; ValueError con el motivo si no se puede."""
-        consulta = " ".join(str(consulta or "").replace("_", " ").split())[:100]
+        from puente.refinador import chosen_tag
+        nombre, elegida = chosen_tag(consulta)   # «Nombre [etiqueta]» de la lista de nombres: la etiqueta queda entera
+        consulta = " ".join(nombre.replace("_", " ").split())[:100] + (f" [{elegida}]" if elegida else "")
         video = str(video or "").strip()
         if video and not es_video(video):
             raise ValueError("Pegá el enlace del video (https://…) o elegí un archivo de video.")
@@ -996,7 +1000,11 @@ class Entrenador:
             info = base_description(consulta)
         except WebImagesError:
             info = {}   # Danbooru no lo encuentra: se busca en las otras fuentes
-        if info.get("descripcion"):
+        from puente.refinador import chosen_tag, year_of
+        escrito, elegida = chosen_tag(consulta)
+        if elegida or (info.get("descripcion") and year_of(info.get("personaje"))):
+            nombre = escrito   # una versión elegida o con año: la ficha se llama como la escribió el usuario
+        elif info.get("descripcion"):
             nombre = nombre_personaje(info["personaje"])
         else:
             from puente.fuentes_extra import resolve
@@ -1450,7 +1458,8 @@ class Entrenador:
             # Sin nombre escrito, el personaje que reconoció el etiquetador con «(video)»: así no pisa la LoRA ni
             # la ficha que ya tenga ese personaje con su traje de siempre.
             if pedido:
-                nombre = pedido
+                from puente.refinador import chosen_tag
+                nombre = chosen_tag(pedido)[0]   # sin la etiqueta elegida entre corchetes
             elif resultado.get("personaje"):
                 nombre = nombre_personaje(resultado["personaje"]) + " (video)"
             else:
