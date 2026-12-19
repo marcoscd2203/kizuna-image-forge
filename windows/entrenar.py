@@ -228,7 +228,8 @@ class TrainPage(Page):
                      tag_button, None,
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
-        card.add(row(self.auto_design_button, None, self.auto_new_portrait, grow=None))
+        self.auto_gemini = self.gemini_check()
+        card.add(row(self.auto_design_button, None, self.auto_gemini, self.auto_new_portrait, grow=None))
         # Desde un video: fotogramas del personaje, recortados y descritos solos; el nombre de arriba es opcional
         # (decide la ficha; vacío, se usa el personaje que se reconozca con «(video)»).
         self.video_url = QLineEdit()
@@ -404,6 +405,27 @@ class TrainPage(Page):
         self.set_design([])
         self.refresh()
         QTimer.singleShot(300, self.refresh)   # el hilo ya lo tomó: la barra arranca sin esperar al reloj
+
+    # Entrenar con Gemini: se suma al algoritmo, no lo reemplaza. Vale para lo que se mande a la cola desde ahora.
+    def gemini_check(self):
+        from puente import gemini
+        check = QCheckBox("Entrenar con Gemini")
+        check.setToolTip("Gemini trabaja junto con el algoritmo: busca la versión exacta en internet, aparta las imágenes "
+                         "que no son ese diseño, completa las etiquetas y compara la muestra final para corregir la ficha. "
+                         "Le manda a Google el nombre, las imágenes del dataset y la muestra. Desmarcado, trabaja solo el "
+                         "algoritmo de esta PC.")
+        check.setChecked(gemini.entrena())
+        check.setEnabled(gemini.disponible())
+        check.toggled.connect(gemini.guardar_entrenar)
+        return check
+
+    def show_gemini(self):
+        """Al día con lo que se cambió en Ajustes o desde el celular."""
+        from puente import gemini
+        self.auto_gemini.blockSignals(True)
+        self.auto_gemini.setEnabled(gemini.disponible())
+        self.auto_gemini.setChecked(gemini.entrena())
+        self.auto_gemini.blockSignals(False)
 
     # Retrato nuevo en fichas existentes: la ficha nueva siempre recibe el retrato que pinta el entrenador; una que ya
     # tiene retrato lo conserva salvo que se marque esto (el anterior queda en retratos/anteriores).
@@ -1157,6 +1179,7 @@ class TrainPage(Page):
         running = state["corriendo"]
         self.show_running(state)
         self.show_auto(state.get("automatico"))
+        self.show_gemini()
         self.show_video(state.get("video"))
         elegida = (state.get("automatico") or {}).get("cantidad_imagenes")
         if isinstance(elegida, int) and elegida != self.auto_count.value() and not self.auto_count.hasFocus():

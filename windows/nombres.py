@@ -141,6 +141,8 @@ class NombresDialog(QDialog):
             return    # llegó tarde: ya se buscó otra cosa
         self.rows = (data or {}).get("opciones") or []
         avisos = []
+        if (data or {}).get("aviso"):
+            avisos.append(f"<b>{escape(data['aviso'])}</b>")
         if (data or {}).get("error_gemini"):
             avisos.append(f"Gemini: {escape(data['error_gemini'])}")
         sugerido = (data or {}).get("gemini") or {}
@@ -157,8 +159,8 @@ class NombresDialog(QDialog):
             self.estado.setText(error or "No encontré etiquetas de Danbooru para eso. Podés seguir «Como lo escribí» "
                                          "(busca en la web y Pinterest) o sumar las imágenes oficiales a mano.")
             return
-        self.estado.setText(f"{len(self.rows)} opciones. La recomendada está elegida; las de postulantes del "
-                            "concurso de diseño van al final.")
+        self.estado.setText(f"{len(self.rows)} opciones. " + ("Ninguna es la que escribiste." if data.get("aviso") else
+                            "La recomendada está elegida; las de postulantes del concurso de diseño van al final."))
         vacia = QPixmap(LADO, LADO)
         vacia.fill(Qt.GlobalColor.transparent)
         for indice, fila in enumerate(self.rows):
@@ -172,7 +174,8 @@ class NombresDialog(QDialog):
             self.lista.addItem(item)
             if fila["ejemplo"]:
                 self.fotos.submit(self.bajar_foto, ronda, indice, fila["ejemplo"])
-        self.lista.setCurrentRow(0)
+        if not data.get("aviso"):   # ninguna es la versión escrita: que no quede elegida otra sin querer
+            self.lista.setCurrentRow(0)
 
     def bajar_foto(self, ronda, indice, url):
         if ronda != self.ronda:

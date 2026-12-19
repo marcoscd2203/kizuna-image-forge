@@ -11,8 +11,10 @@ import html
 import json
 import os
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from itertools import zip_longest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -43,6 +45,8 @@ Responde SOLO con un objeto JSON, sin texto antes ni después, con estas claves:
 - "paginas": direcciones de páginas oficiales con el diseño de esta versión (web oficial, anuncio). Máximo 5.
 - "busquedas": frases para un buscador de imágenes que traigan arte oficial, capturas y dibujos fieles de ESTA versión
   (en inglés y en japonés, con la obra, el traje o el evento). Máximo 6, la mejor primero.
+- "general": si lo pedido es una versión, un traje o un evento, la etiqueta de Danbooru del personaje en general
+  (ej.: "hatsune_miku"); esa nunca va en "danbooru". Si no, "".
 - "nota": una línea en español sobre qué versión es (año, tema, ilustrador), o "" si no sabés.
 No inventes: si algo no lo encontrás, dejá la lista vacía."""
 
@@ -78,13 +82,49 @@ def disponible():
     return bool(clave() or servidor())
 
 
+_este_hilo = threading.local()
+
+
+@contextmanager
+def para_entrenar(usar):
+    """Mientras dura el bloque, en este hilo, Gemini está prendido (True) o apagado (False) para el personaje que se
+    prepara, diga lo que diga el ajuste general: es la opción «Entrenar con Gemini». None: manda el ajuste."""
+    previo = getattr(_este_hilo, "usar", None)
+    _este_hilo.usar = usar
+    try:
+        yield
+    finally:
+        _este_hilo.usar = previo
+
+
 def activo():
-    return disponible() and _ajustes().get("activo", True)
+    usar = getattr(_este_hilo, "usar", None)
+    return disponible() and (_ajustes().get("activo", True) if usar is None else bool(usar))
+
+
+def entrena():
+    """«Entrenar con Gemini», la opción de Entrenar: la última elegida y, si nunca se tocó, el ajuste general."""
+    datos = _ajustes()
+    return bool(disponible() and datos.get("entrenar", datos.get("activo", True)))
+
+
+def pedido_de_entrenar():
+    """Lo que se guarda con cada personaje de la cola: True o False si se eligió en Entrenar, None si nunca se tocó."""
+    valor = _ajustes().get("entrenar")
+    return valor if isinstance(valor, bool) else None
+
+
+def guardar_entrenar(valor):
+    datos = _ajustes()
+    datos["entrenar"] = bool(valor)
+    _escribir(datos)
 
 
 def ve_imagenes():
     """¿Se le mandan las imágenes de referencia y la muestra de cada LoRA? (puente/gemini_vision.py)"""
     # con el servicio compartido hay que pedirlo: nadie cargó una clave, así que nadie aceptó mandar sus imágenes
+    if getattr(_este_hilo, "usar", None):
+        return activo()   # «Entrenar con Gemini» avisa que le manda las imágenes del diseño
     return activo() and _ajustes().get("imagenes", bool(clave()))
 
 
@@ -126,7 +166,7 @@ def guardar(clave_nueva, activo_=True):
 def estado():
     """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
     return {"clave": bool(clave()), "servidor": bool(servidor()), "disponible": disponible(), "activo": activo(),
-            "imagenes": ve_imagenes(), "pulir": pule()}
+            "imagenes": ve_imagenes(), "pulir": pule(), "entrenar": entrena()}
 
 
 def probar(llave):
@@ -190,6 +230,7 @@ def _lista(valor, maximo):
 
 
 _hallados = {}
+ESPERAS_OCUPADO = (15, 40, 80)   # segundos entre intentos cuando Google responde que está saturado
 _fallos = {}          # nombre → (hora, motivo): tras un error no se insiste en cada búsqueda del mismo personaje
 ESPERA_FALLO = 600
 
@@ -277,6 +318,7 @@ def _buscar(nombre):
                (candidato.get("groundingMetadata") or {}).get("groundingChunks") or []]
     return {"nombres": _lista(hallado.get("nombres"), 12),
             "danbooru": [t.replace(" ", "_").lower() for t in _lista(hallado.get("danbooru"), 6)],
+            "general": str(hallado.get("general") or "").strip().replace(" ", "_").lower(),
             "obra": str(hallado.get("obra") or "").strip(),
             "paginas": [u for u in _lista(hallado.get("paginas"), 5) if u.startswith("http")],
             "busquedas": [b[:100] for b in _lista(hallado.get("busquedas"), 6)],
@@ -298,7 +340,17 @@ def ver(pedido, imagenes):
         partes += [{"text": f"Imagen {i + 1}:"}, imagen]
     cuerpo = {"contents": [{"role": "user", "parts": [*partes, {"text": pedido}]}],
               "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}}
-    hallado = _json_de(_texto(_pedir(cuerpo, llave, 150)))
+    for intento in range(len(ESPERAS_OCUPADO) + 1):
+        try:
+            candidato = _pedir(cuerpo, llave, 150)
+            break
+        except GeminiError as error:
+            # preparando un personaje hay tiempo: con Google saturado se espera y se prueba otra vez
+            if getattr(error, "codigo", 0) not in (500, 503) or not getattr(_este_hilo, "usar", None) \
+                    or intento == len(ESPERAS_OCUPADO):
+                raise
+            time.sleep(ESPERAS_OCUPADO[intento])
+    hallado = _json_de(_texto(candidato))
     if not isinstance(hallado, dict) or not hallado:
         raise GeminiError("Gemini no devolvió una respuesta que se pueda usar.")
     return hallado
@@ -335,7 +387,9 @@ def _pedir(cuerpo, llave, espera=TIMEOUT):
             sin_cupo = GeminiError("Se acabó el cupo de Gemini por ahora (límite de la cuenta). Probá más tarde.")
             sin_cupo.codigo = 429
             raise sin_cupo from None
-        raise GeminiError(f"Gemini respondió {error.code}. {motivo}".strip()) from None
+        ocupado = GeminiError(f"Gemini respondió {error.code}. {motivo}".strip())
+        ocupado.codigo = error.code
+        raise ocupado from None
     except (URLError, TimeoutError, OSError) as error:
         raise GeminiError(f"No se pudo conectar con Gemini: {error}") from None
     return (datos.get("candidates") or [{}])[0]

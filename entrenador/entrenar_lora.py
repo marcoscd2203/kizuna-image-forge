@@ -147,6 +147,7 @@ NEGATIVO = "worst quality, low quality, bad anatomy, bad hands, text, watermark,
 CIRCUNSTANCIALES = {
     "1girl", "1boy", "solo", "full body", "upper body", "cowboy shot", "portrait", "close-up", "standing", "sitting",
     "front view", "from side", "from behind", "three-quarter view", "looking at viewer", "looking back", "smile",
+    "facing away", "facing viewer", "facing to the side", "back",   # la vista trasera de una hoja no es un rasgo
     "light smile", "open mouth", "closed mouth", "white background", "simple background", "outdoors", "indoors",
     "blurry background", "dark background", "arms at sides", "walking", "serious", "smirk", "blue sky", "sky",
 }
@@ -1485,8 +1486,10 @@ def entrenar(o):
     o.referencias_fieles = [m for m in muestras if del_anime(m)] or [m for m in muestras if referencia(m)]
     o.referencias_oficiales = [m for m in muestras if referencia(m) and not m.stem.lower().startswith(("video-", "captura-"))]
     muestras = limitar_fan_art(muestras, o)
-    if len(muestras) < MINIMO:
-        raise RuntimeError(f"La carpeta tiene {len(muestras)} imágenes útiles; hacen falta al menos {MINIMO}.")
+    # con la hoja del usuario alcanzan sus vistas: de cada una salen después los recortes de cara y de detalle
+    minimo = 1 if any(del_usuario(m) for m in muestras) else MINIMO
+    if len(muestras) < minimo:
+        raise RuntimeError(f"La carpeta tiene {len(muestras)} imágenes útiles; hacen falta al menos {minimo}.")
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
                                     [descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
     ficha_fiel(o, muestras)

@@ -457,13 +457,15 @@ class Comfy:
                 each_chain = [(lora_name, round(strength * (BAKED_OUTFIT_STRENGTH if swapped and lora_name in outfit_locked
                                                             else SPRITE_STRENGTH if staged and lora_name in sprites else 1), 2))
                               for lora_name, strength in chain]
+                asked_tags = set()
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),
-                                           routine=routine_of(picked[0]) if len(picked) == 1 else ())
+                                           routine=routine_of(picked[0]) if len(picked) == 1 else (), asked_tags=asked_tags)
                 pos = shared_expression(pos, each_scene, len(picked), family, randbits(31) if fixed else seed + 11)  # para todos
                 # La personalidad de la ficha: expresión y gesto propios si Escena / lo escrito no los eligieron.
                 if len(picked) == 1 and parameters.get("personalidad", True) is not False:
-                    pos = with_personality(pos, picked[0], randbits(31) if fixed else seed + 7, scene=each_scene)
+                    pos = with_personality(pos, picked[0], randbits(31) if fixed else seed + 7, scene=each_scene,
+                                           asked=asked_tags)
                 pos, neg = no_clones(pos, neg, genders, family == "anima")   # nunca el mismo personaje dos veces en la imagen
                 pos, neg = autocontrol.ojos_vivos(pos, neg)   # ojos con vida: revisados antes de generar
                 boosts, each_polish = [], None

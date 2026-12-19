@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.66",
+   "codigo": 266,
+   "fecha": "19-12-2026",
+   "cambios": [
+    {
+     "titulo": "Entrenar con Gemini",
+     "detalle": "En Entrenar elegís si Gemini ayuda al algoritmo de la PC. Lee la hoja de diseño, aparta las imágenes con otro traje, completa las etiquetas y compara la muestra final."
+    },
+    {
+     "titulo": "La versión que pediste",
+     "detalle": "Si pedís una versión que Danbooru no conoce, la PC entrena con tu hoja de diseño y le crea su propia ficha. Sin hoja, te avisa en vez de entrenar al personaje original."
+    }
+   ]
+  },
+  {
    "version": "2.65",
    "codigo": 265,
    "fecha": "19-12-2026",

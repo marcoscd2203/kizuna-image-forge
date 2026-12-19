@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from puente.danbooru import to_tag
+from puente.escena import TIED_HAIR
 from puente.etiquetas import split
 
 PELO = re.compile(r"^(?:(?:light|dark)_)?(black|blonde|blue|brown|green|grey|orange|pink|purple|red|white|aqua|silver)_hair$"
@@ -41,6 +42,12 @@ def _etiquetas(texto):
     return [to_tag(re.sub(r"^\(+|:[\d.]+\)+$|\)+$", "", parte.strip())) for parte in split(texto or "") if parte.strip()]
 
 
+def _peinado_cambiado(etiqueta, pedidas):
+    """¿La Escena soltó el pelo («hair_down») y este peinado atado de la ficha ya no va? Sin esto el autocontrol lo
+    contaba como falla y rehacía la imagen con las coletas."""
+    return "hair_down" in pedidas and etiqueta not in pedidas and bool(TIED_HAIR.search(etiqueta))
+
+
 def esperado(fichas, positivo, traje_original=True, retratos=None):
     """Lo que la imagen tiene que mostrar, para el control: {fichas: [{nombre, pelo, ojos, todo, prohibidas}],
     personas, cuerpo_entero}. Prohibidas: el negativo de la ficha y, con su traje original, el de ropa (con otro
@@ -50,7 +57,7 @@ def esperado(fichas, positivo, traje_original=True, retratos=None):
     pedidas = set(_etiquetas(positivo))
     lista = []
     for ficha in fichas or []:
-        todo = _etiquetas(ficha.get("positivo", ""))
+        todo = [t for t in _etiquetas(ficha.get("positivo", "")) if not _peinado_cambiado(t, pedidas)]
         fuentes = [ficha.get("negativo", "")] + ([ficha.get("ropa_negativo", "")] if traje_original else [])
         prohibidas = [t for t in dict.fromkeys(_etiquetas(", ".join(fuentes)))
                       if t and t not in pedidas and t not in todo and not NO_CONTROLAR.search(t)]
@@ -149,6 +156,14 @@ def ojos_vivos(positivo, negativo):
 
 
 def aplicar(positivo, negativo, refuerzos, extra_negativo):
+    """Lo aprendido, sin ir contra lo que pide esta imagen: una prenda de Escena no va al negativo porque a la ficha le
+    sobre en su traje, y el cuerpo entero se refuerza solo si esta imagen lo pide (no con «Primer plano» o sentada)."""
+    pedidas = set(_etiquetas(positivo))
+    if "full_body" not in pedidas:
+        extra_negativo = [parte for parte in extra_negativo if parte != NEGATIVO_FALLA["encuadre"]]
+    refuerzos = [t for t in refuerzos if t not in ("full_body", "standing") or t in pedidas]
+    extra_negativo = [", ".join(t.strip() for t in parte.split(",") if to_tag(t) not in pedidas) for parte in extra_negativo]
+    extra_negativo = [parte for parte in extra_negativo if parte]
     for etiqueta in refuerzos:
         positivo = reforzar(positivo, etiqueta)
     if extra_negativo:

@@ -8,6 +8,7 @@ sus imágenes, sus otros nombres y una imagen de ejemplo, de la más probable a 
 """
 import re
 from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
 from itertools import combinations
 
 from puente.refinador import (CHARACTER, DANBOORU, VERSION_MIN, VERSION_WORDS, _get, chosen_tag, plain, tag_title,
@@ -30,6 +31,69 @@ def _buscar(patron):
                                           "search[order]": "count", "limit": 30, "only": "name,post_count"}, 8)
     return [(str(r.get("name") or ""), r.get("post_count") or 0) for r in rows if isinstance(r, dict)] \
         if isinstance(rows, list) else []
+
+
+TRATOS = {"chan", "san", "kun", "sama", "tan", "senpai", "sensei", "the", "of", "no", "de", "del", "la", "el", "los",
+          "las", "from", "and", "y", "ni", "to", "wa", "anime", "manga", "game", "vocaloid", "original", "version", "ver",
+          "girl", "boy", "character", "personaje"}
+GENERAL_MINIMO = 1000   # una sola palabra («Miku») nombra a un personaje si su etiqueta tiene al menos esto
+
+
+def _parecida(palabra, conocidas):
+    """Escrita de otra forma: «Yūtenji» y yuutenji, «Rāna» y raana."""
+    return any(len(w) > 3 and SequenceMatcher(None, palabra, w).ratio() >= 0.85 for w in conocidas)
+
+
+def faltan(consulta, tag, serie="", con_parentesis=True):
+    """Las palabras de lo escrito que esa etiqueta no cubre: con «Hatsune Miku Candy Cookie Chocolate» y hatsune_miku
+    son ['candy', 'cookie', 'chocolate'], o sea que la etiqueta es el personaje en general y no la versión pedida (el
+    19-12-2026 entrenó a la Miku original). No cuentan la obra, los tratos ni los otros nombres del personaje; un
+    apodo que no comparte ninguna palabra con la etiqueta no es una versión: []. con_parentesis=False: lo que va entre
+    paréntesis se toma como la obra («Nyamu Yūtenji (Ave Mujica)»)."""
+    from puente.fuentes_extra import resolve, series_words
+    escrito = chosen_tag(consulta)[0]
+    if not con_parentesis:
+        escrito = re.sub(r"\(.*?\)", " ", escrito)
+    palabras, year = _palabras(escrito)
+    cubre = {w for w in re.split(r"[_():]+", str(tag).lower()) if w}
+    cubre |= {VERSION_WORDS.get(w, w) for w in cubre}
+    if not cubre & set(palabras) or (year and year in cubre):   # con su año, es esa versión
+        return []
+    faltantes = [w for w in dict.fromkeys(palabras) if w not in cubre and w not in TRATOS and len(w) > 1
+                 and not _parecida(w, cubre)]
+    if faltantes:
+        conocidas = set(re.split(r"[\s_():]+", plain(str(serie).replace("_", " "))))
+        try:
+            conocidas |= series_words(resolve(escrito))
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+        for nombre in _otros_nombres(tag):
+            # un apodo («mikudayo») cubre sus palabras; el nombre de otra versión en la wiki del general, no
+            propias = set(_palabras(nombre)[0])
+            if propias and propias <= set(palabras):
+                conocidas |= propias
+        faltantes = [w for w in faltantes if w not in conocidas]
+    return faltantes + ([year] if year and year not in cubre else [])
+
+
+def general(consulta):
+    """La etiqueta del personaje en general de lo escrito («Candy Cookie Chocolate Miku» → hatsune_miku), o "": el
+    tramo más largo que Danbooru conoce y, con una sola palabra, el personaje más usado que la lleva."""
+    palabras, _year = _palabras(chosen_tag(consulta)[0])
+    for largo in range(min(len(palabras) - 1, 4), 0, -1):
+        halladas = {}
+        for i in range(len(palabras) - largo + 1):
+            tramo = palabras[i:i + largo]
+            if largo == 1 and (len(tramo[0]) < 3 or tramo[0] in TRATOS):
+                continue
+            for patron in {"_".join(tramo), "_".join(reversed(tramo))} if largo > 1 else {f"*{tramo[0]}*"}:
+                for tag, n in _seguro(_buscar, patron):
+                    propias = re.split(r"[_():]+", tag)
+                    if set(tramo) <= set(propias) and (largo > 1 or n >= GENERAL_MINIMO):
+                        halladas[tag] = max(halladas.get(tag, 0), n)
+        if halladas:
+            return max(halladas, key=halladas.get)
+    return ""
 
 
 def _patrones(palabras, year):
@@ -115,7 +179,15 @@ def buscar_opciones(consulta, maximo=MAXIMO, con_gemini=None):
         except gemini.GeminiError as falla:
             error = str(falla)
     lista = opciones(consulta, maximo, extra)
-    return {"opciones": lista, "gemini": sugerido, "error_gemini": error}
+    # ninguna es lo escrito: se avisa antes de que alguien elija al personaje general creyendo que es la versión
+    aviso = ""
+    sobra = faltan(consulta, lista[0]["etiqueta"], con_parentesis=False) if lista else []
+    if sobra:
+        aviso = (f"Ojo: Danbooru no tiene esta versión («{' '.join(sobra)}»); las de abajo son otras. Para entrenar la "
+                 "tuya sumá su hoja o sus imágenes en «Imágenes del diseño» y seguí con «Como lo escribí».")
+        for opcion in lista:
+            opcion["recomendada"] = False
+    return {"opciones": lista, "gemini": sugerido, "error_gemini": error, "aviso": aviso}
 
 
 def opciones(consulta, maximo=MAXIMO, extra=None):
@@ -180,8 +252,10 @@ def resolver(consulta):
         return ""
     year = year_of(plain(consulta))
     for tag in sugerido.get("danbooru") or []:
-        if CONCURSO.search(tag) or (year and year_of(tag) != year):
+        if CONCURSO.search(tag) or (year and year_of(tag) != year) or tag == sugerido.get("general"):
             continue
+        if faltan(consulta, tag, sugerido.get("obra") or "", con_parentesis=False):
+            continue   # el personaje en general: no es la versión que se pidió
         if any(nombre == tag and n >= VERSION_MIN for nombre, n in _seguro(_buscar, tag)):
             return f"{consulta} [{tag}]"
     return ""

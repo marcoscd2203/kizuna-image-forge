@@ -380,6 +380,8 @@ class Handler(BaseHTTPRequestHandler):
                 gemini.guardar(gemini.clave(), body.get("activo") is True)
             if "imagenes" in body:
                 gemini.guardar_imagenes(body.get("imagenes") is True)
+            if "entrenar" in body:
+                gemini.guardar_entrenar(body.get("entrenar") is True)
             if "pulir" in body:
                 gemini.guardar_pulir(body.get("pulir") is True)
             self.respond(200, gemini.estado())
@@ -655,12 +657,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, trainer.encolar(body.get("consulta", ""), body.get("cantidad"), "celular",
                                                   str(body.get("retrato", "")), video=str(body.get("video", "")),
                                                   retrato_nuevo=bool(body.get("retrato_nuevo")),
+                                                  gemini=body.get("gemini") if isinstance(body.get("gemini"), bool) else None,
                                                   diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "reentrenar":
                 # otra vez la LoRA de una ficha que ya existe, con el entrenador actual
                 self.respond(200, trainer.reentrenar(
                     self.server.library, ident, body.get("cantidad"), "celular", str(body.get("retrato", "")),
                     retrato_nuevo=bool(body.get("retrato_nuevo")),
+                    gemini=body.get("gemini") if isinstance(body.get("gemini"), bool) else None,
                     diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "serie":
                 # los personajes de una obra, para elegir a cuál crearle la LoRA

@@ -44,6 +44,7 @@ final class PantallaEntrenar {
     // imágenes de cómo es el personaje: van con el próximo pedido y mandan en su entrenamiento
     private final List<String> diseno = new ArrayList<>();
     private TextView botonDiseno;
+    private CheckBox conGemini;
     private boolean subiendoDiseno;
     private static final int MAXIMO_DISENO = 12;
 
@@ -203,6 +204,15 @@ final class PantallaEntrenar {
         botonDiseno.setOnClickListener(v -> elegirDiseno());
         buscador.addView(botonDiseno, Estilo.margen(c, -2, -2, 10, 0));
         pintarDiseno();
+        // Entrenar con Gemini: trabaja junto con el algoritmo. La elección la guarda la PC y vale para las dos pantallas.
+        conGemini = Estilo.interruptor(c, "Entrenar con Gemini", false);
+        Estilo.habilitar(conGemini, false);   // hasta que la PC diga si está disponible
+        conGemini.setOnClickListener(v -> e.api.post("/api/gemini", EstudioNativo.obj("entrenar", conGemini.isChecked()), (r, b, x) -> {
+            if (x != null) { conGemini.setChecked(!conGemini.isChecked()); e.error(x); }
+        }));
+        buscador.addView(conGemini, Estilo.arriba(c, 8));
+        buscador.addView(Estilo.nota(c, "Se suma al algoritmo de la PC: busca la versión exacta, aparta lo que no es ese diseño, completa "
+                + "las etiquetas y compara la muestra. Le manda a Google el nombre, las imágenes del dataset y la muestra."), Estilo.arriba(c, 2));
         buscador.addView(botonRetratoAuto, Estilo.margen(c, -2, -2, 10, 0));
         LinearLayout filaCantidad = Estilo.fila(c);
         TextView menos = Estilo.chico(c, "−");
@@ -1202,7 +1212,8 @@ final class PantallaEntrenar {
                         + (gemini.isEmpty() ? "" : "\nGemini: " + gemini));
                 return;
             }
-            aviso.setText("Elegí la versión exacta; la recomendada ya está marcada. La ficha se llama como la escribiste."
+            String otra = r.optString("aviso");   // ninguna es la versión escrita
+            aviso.setText((otra.isEmpty() ? "Elegí la versión exacta; la recomendada ya está marcada. La ficha se llama como la escribiste." : otra)
                     + (gemini.isEmpty() ? "" : "\nGemini: " + gemini));
             View[] marcada = {null};
             LinearLayout fila = null;
@@ -1220,7 +1231,7 @@ final class PantallaEntrenar {
                     elegida[0] = o.optString("consulta");
                 });
                 fila.addView(celda, celdaParams(i % 3));
-                if (i == 0) celda.performClick();
+                if (i == 0 && otra.isEmpty()) celda.performClick();
             }
             for (int i = n % 3; i > 0 && i < 3; i++) fila.addView(new View(c), celdaParams(i));
             usar.setVisibility(View.VISIBLE);
@@ -1643,6 +1654,10 @@ final class PantallaEntrenar {
         // Recién encolado: el servicio sigue la preparación (barra fija) y avisa si no encuentra imágenes.
         if (a != null && (a.optJSONObject("actual") != null || a.optJSONArray("cola") != null && a.optJSONArray("cola").length() > 0))
             Seguimiento.entreno(c);
+        if (conGemini != null && a != null && a.has("gemini") && !conGemini.isPressed()) {
+            conGemini.setChecked(a.optBoolean("gemini"));
+            Estilo.habilitar(conGemini, a.optBoolean("gemini_disponible"));
+        }
         if (autoEstado == null) return;
         StringBuilder s = new StringBuilder();
         JSONObject actual = a == null ? null : a.optJSONObject("actual");

@@ -286,6 +286,12 @@ def paleta(lineas):
         # el nombre: el texto más cercano a la izquierda del código, en su renglón
         nombres = [(x, t) for x, t in partes if x < celda[0] and celda[0] - x < 260 and re.search(r"[A-Za-z]{3}", t)]
         if not nombres:
+            # la otra forma: el código arriba y «Azul aguamarina - Cabello» debajo, en la misma columna
+            abajo = next((t for x2, y2, t in lineas if abs(x2 - celda[0]) < 30 and 4 < y2 - y < 26 and " - " in t), "")
+            for parte in re.split(r",|\by\b", plano(abajo.rpartition(" - ")[2])):
+                parte = parte.strip(" -_—.")
+                if parte:
+                    salida.setdefault(parte, color_de_hex(celda[1], de_pelo=parte.startswith(("cabel", "pelo"))))
             continue
         codigo, nombre = celda[1], plano(max(nombres)[1])
         parte = re.sub(r"\s*\(.*$", "", nombre).strip(" -_—").replace("cabelo", "cabello")
@@ -452,6 +458,8 @@ def _ficha_de_hoja(lineas):
         altura = re.match(r"(\d+)", str(sueltas.pop())) if len(sueltas) == 1 else None
     if altura and 120 <= int(altura.group(1)) <= 210:
         medidas["altura"] = int(altura.group(1))
+    if "busto" not in medidas and "busto" in todo:   # «Busto: 75 cm» suelto al lado del dibujo, sin tabla
+        medidas = {**medidas_de(todo), **medidas}
     if "copa" not in medidas:
         medidas.update({k: x for k, x in medidas_de(todo).items() if k == "copa"})
     positivo, ropa = [], []
@@ -487,7 +495,10 @@ def _ficha_de_hoja(lineas):
         if etiqueta in ("hair_bow", "hair_ribbon") and color_lazo:
             positivo.append(f"{color_lazo}_{etiqueta.split('_')[1]}")
     # ojos: la paleta o la descripción al lado de «Ojos»
-    ojos_texto = " ".join(texto for x, y, texto in lineas if re.match(r"^(rojo|azul|verde|violeta|morado|purpur|amarill|"
+    # solo cerca de la palabra «Ojos»: «Rojo vivo - Vestido» de la paleta daba ojos rojos
+    de_ojos = [(x, y) for x, y, texto in lineas if re.search(r"\bojos?\b", plano(texto))]
+    ojos_texto = " ".join(texto for x, y, texto in lineas if any(abs(x - a) < 280 and abs(y - b) < 70 for a, b in de_ojos)
+                          and re.match(r"^(rojo|azul|verde|violeta|morado|purpur|amarill|"
                                                                    r"castan|ambar|dorad|celeste|gris|negro|rosa|carmes)",
                                                                    plano(texto)))
     color_ojos = p.get("ojos") or color_de_texto(ojos_texto)

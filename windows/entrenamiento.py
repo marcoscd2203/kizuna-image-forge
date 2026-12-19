@@ -539,8 +539,9 @@ class Entrenador:
         problema = self.problema_motor()
         if problema:
             return problema
-        if len(imagenes(carpeta)) < MINIMO if carpeta else True:
-            return f"Elegí un dataset con al menos {MINIMO} imágenes."
+        minimo = 1 if carpeta and con_diseno(carpeta) else MINIMO
+        if len(imagenes(carpeta)) < minimo if carpeta else True:
+            return f"Elegí un dataset con al menos {minimo} imágenes."
         if str(disparador or "").strip() and not DISPARADOR.fullmatch(str(disparador).strip()):
             return "El disparador tiene que ser una palabra o frase corta (letras, números, guiones)."
         return ""
@@ -555,6 +556,7 @@ class Entrenador:
     def iniciar(self, o):
         """o: carpeta, nombre, disparador, base, pasos, rango, lr, resolucion, descarga, ficha, fuerza,
         reemplazar, origen. Devuelve la info del trabajo; ValueError con el motivo si no se puede."""
+        from puente import gemini
         with self.lock:
             if self.corriendo():
                 raise ValueError("Ya hay un entrenamiento en curso.")
@@ -594,7 +596,8 @@ class Entrenador:
                     "ficha": str(o.get("ficha") or ""), "fuerza": fuerza, "pasos": pasos,
                     "rango": rango, "resolucion": resolucion, "inicio": time.time(), "procesado": False, "origen": str(o.get("origen") or "pc"),
                     "negativo_web": str(o.get("negativo") or "")[:400], "reemplaza": str(o.get("reemplaza") or ""),
-                    "retrato_nuevo": bool(o.get("retrato_nuevo"))}
+                    "retrato_nuevo": bool(o.get("retrato_nuevo")),
+                    "gemini": o["gemini"] if "gemini" in o else gemini.pedido_de_entrenar()}
             retrato = self.retrato(o.get("retrato"))
             if retrato:
                 info["retrato"] = str(retrato)   # el retrato que eligió el usuario para la ficha
@@ -625,13 +628,17 @@ class Entrenador:
             return info
 
     # Automático: del nombre del personaje a la LoRA y la ficha -------------------------------------
-    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=(), ficha=None):
+    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=(), ficha=None,
+                gemini=None):
         """Suma un personaje a la cola automática: ficha oficial, dataset, entrenamiento y ficha del programa.
         Con video (enlace o archivo), el dataset sale de sus fotogramas y el nombre es opcional.
         cantidad: imágenes del dataset; sin ella, la última elegida (40 la primera vez), y la que llega queda
         recordada para el próximo pedido. Un video siempre saca 60 fotogramas y no cambia la recordada.
+        gemini: «Entrenar con Gemini» para este personaje; None, la opción guardada en Entrenar.
         Devuelve el estado automático; ValueError con el motivo si no se puede."""
+        from puente import gemini as servicio
         from puente.refinador import chosen_tag
+        gemini = servicio.pedido_de_entrenar() if gemini is None else bool(gemini)
         nombre, elegida = chosen_tag(consulta)   # «Nombre [etiqueta]» de la lista de nombres: la etiqueta queda entera
         consulta = " ".join(nombre.replace("_", " ").split())[:100] + (f" [{elegida}]" if elegida else "")
         video = str(video or "").strip()
@@ -656,7 +663,8 @@ class Entrenador:
                 raise ValueError(f"«{consulta}» ya está en la cola.")
             self.cola.append({"consulta": consulta, "cantidad": cantidad, "origen": origen, "video": video,
                               "retrato": self.retrato(retrato) and Path(str(retrato)).name or "",
-                              "retrato_nuevo": bool(retrato_nuevo),
+                              "retrato_nuevo": bool(retrato_nuevo), "gemini": gemini,
+                              "fotos": self._fotos_de(consulta),
                               "diseno": [Path(str(d)).name for d in diseno or () if self.retrato(d)][:MAXIMO_DISENO],
                               **({"ficha": dict(ficha)} if ficha else {})})
             self._guardar_cola()
@@ -664,6 +672,27 @@ class Entrenador:
                 self.hilo = threading.Thread(target=self._trabajar_cola, name="lora-automatica", daemon=True)
                 self.hilo.start()
             return self.estado_auto()
+
+    def _recordar_foto(self, datos, personajes):
+        """La foto con que se identificó a un personaje: si después se pide una versión suya que Danbooru no tiene, esa
+        foto es su diseño (la hoja de Candy Cookie Chocolate Miku se mandó por «Desde una foto» y se perdía)."""
+        nombres = [str(p.get("nombre") or "") for p in personajes or [] if p.get("nombre")][:4]
+        if not nombres:
+            return
+        try:
+            archivo = self.guardar_retrato(datos)
+        except (OSError, ValueError):
+            return
+        self.identificadas = [*getattr(self, "identificadas", []), (time.time(), archivo, nombres)][-12:]
+
+    def _fotos_de(self, consulta):
+        """Las fotos identificadas en las últimas dos horas que pueden ser de este pedido: el nombre reconocido
+        comparte una palabra con lo escrito. Solo se usan si es una versión y no se pasaron imágenes del diseño."""
+        from puente.refinador import plain
+        palabras = {w for w in re.split(r"[\s_():]+", plain(consulta)) if len(w) > 2}
+        return [archivo for hora, archivo, nombres in getattr(self, "identificadas", [])
+                if time.time() - hora < 7200
+                and palabras & {w for n in nombres for w in re.split(r"[\s_():]+", plain(n)) if len(w) > 2}][-1:]
 
     def reentrenables(self, library):
         """Las fichas cuya LoRA se entrenó con este programa: {id, nombre, archivo, fuerza, disparador, antigua}.
@@ -684,7 +713,8 @@ class Entrenador:
                     break
         return sorted(lista, key=lambda f: (not f["antigua"], f["nombre"].lower()))
 
-    def reentrenar(self, library, ident, cantidad=None, origen="pc", retrato="", retrato_nuevo=False, diseno=()):
+    def reentrenar(self, library, ident, cantidad=None, origen="pc", retrato="", retrato_nuevo=False, diseno=(),
+                   gemini=None):
         """Manda a la cola la LoRA de una ficha que ya existe. La ficha se conserva: cambian la LoRA y su fuerza."""
         ficha = next((f for f in self.reentrenables(library) if f["id"] == ident), None)
         if not ficha:
@@ -697,7 +727,7 @@ class Entrenador:
         consulta = ficha["nombre"]
         if re.fullmatch(r"[a-z0-9_():'!.-]{3,80}", primera) and primera not in rasgos and primera != ficha["disparador"]:
             consulta += f" [{primera}]"
-        return self.encolar(consulta, cantidad, origen, retrato, retrato_nuevo=retrato_nuevo, diseno=diseno,
+        return self.encolar(consulta, cantidad, origen, retrato, retrato_nuevo=retrato_nuevo, diseno=diseno, gemini=gemini,
                             ficha={k: ficha[k] for k in ("id", "nombre", "archivo", "disparador")})
 
     def quitar_de_cola(self, consulta, borrar=False):
@@ -733,6 +763,7 @@ class Entrenador:
                 archivo.unlink(missing_ok=True)
 
     def estado_auto(self):
+        from puente import gemini
         with self.lock:
             return {"actual": copy.deepcopy(self.auto) if self.auto else None,
                     "cola": [c["consulta"] + (" (del video)" if c.get("video") else "")
@@ -741,7 +772,8 @@ class Entrenador:
                     "pedidos": [c["consulta"] for c in self.cola],
                     "ultimo": self.auto_ultimo, "pausado": bool(self.pausa),
                     "fallos": copy.deepcopy(self.auto_fallos),
-                    "cantidad_imagenes": self.cantidad_imagenes()}
+                    "cantidad_imagenes": self.cantidad_imagenes(), "gemini": gemini.entrena(),
+                    "gemini_disponible": gemini.disponible()}
 
     def _revisar(self, esperar=True):
         # En pausa, la preparación automática (búsqueda, descargas) se queda acá hasta que se reanude o se cancele.
@@ -830,7 +862,9 @@ class Entrenador:
                     self.auto["video"] = {"fase": 1, "pct": 0, "restante": None, "inicio": time.time(),
                                           "detalle": [f"0:00  Video recibido: {origen}"]}
             try:
-                mensaje = self._automatico(tarea)
+                from puente import gemini
+                with gemini.para_entrenar(tarea.get("gemini")):   # «Entrenar con Gemini» de este pedido
+                    mensaje = self._automatico(tarea)
                 ultimo = {"consulta": tarea["consulta"], "ok": True, "mensaje": mensaje}
             except Cancelado:
                 borrar = bool(self.auto and self.auto.get("borrar"))
@@ -955,6 +989,7 @@ class Entrenador:
         resultado["personajes"] = personajes
         resultado["series"] = list(dict.fromkeys(series + list(resultado.get("series") or [])))[:3]
         resultado["seguro"] = identificar_web.es_seguro(personajes)
+        self._recordar_foto(datos, personajes)
         resultado["galeria_armando"] = armando
         # varios personajes en la misma imagen: cada figura con su propia lista, confirmada igual que la imagen
         # entera (sin iqdb, que mira la imagen completa; la serie de trace.moe y del etiquetador sí ayuda)
@@ -1092,8 +1127,20 @@ class Entrenador:
                     info = base_description(consulta)
                 except WebImagesError:
                     info = {}
+        from puente.nombres import faltan, general
         from puente.refinador import chosen_tag, year_of
         escrito, elegida = chosen_tag(consulta)
+        # una versión que Danbooru no conoce: lo hallado es el personaje en general y no cubre lo que se escribió
+        pedido = escrito if not tarea.get("ficha") else tarea["ficha"]["nombre"]
+        con_hoja = bool(tarea.get("diseno") or tarea.get("fotos"))
+        etiqueta = elegida or info.get("personaje") or (general(pedido) if con_hoja and not year_of(pedido) else "")
+        version = faltan(pedido, etiqueta, info.get("serie") or "", con_parentesis=con_hoja) if etiqueta else []
+        if version and not con_hoja and tarea.get("ficha"):
+            con_hoja = con_diseno(self.datasets / self._carpeta_de(pedido))   # el reentreno de una versión ya hecha
+        if version and con_hoja:
+            return self._version(tarea, pedido, etiqueta, version)
+        if version and not chosen_tag(tarea["consulta"])[1]:
+            raise ValueError(self._sin_version(pedido, etiqueta, version))
         if elegida or (info.get("descripcion") and year_of(info.get("personaje"))):
             nombre = escrito   # una versión elegida o con año: la ficha se llama como la escribió el usuario
         elif info.get("descripcion"):
@@ -1103,12 +1150,7 @@ class Entrenador:
             nombre = resolve(consulta)["nombre"] or consulta   # «Genesis (Tensei Goblin…)» → «Genesis»
         if tarea.get("ficha"):
             nombre = tarea["ficha"]["nombre"]   # reentreno: la misma ficha, aunque Danbooru la llame de otro modo
-        carpeta = self.datasets / (re.sub(r"[^\w .()-]+", "", nombre).strip(" .")[:60] or "personaje")
-        with self.lock:
-            if self.auto is not None:
-                self.auto["carpeta"] = str(carpeta)
-                self.auto["previas"] = [p.name for p in carpeta.iterdir()] if carpeta.is_dir() else []
-        carpeta.mkdir(parents=True, exist_ok=True)
+        carpeta = self._abrir_carpeta(nombre)
         self._sumar_diseno(tarea, carpeta)
         self._diseno_oficial(carpeta, nombre, consulta, info.get("personaje") or "")
         actuales = imagenes(carpeta)
@@ -1152,6 +1194,12 @@ class Entrenador:
                      "personaje": extra.get("personaje") or nuevo.get("personaje")}
             base = base or extra.get("base") or ""
             if not info.get("descripcion") and extra.get("personaje"):
+                # la web trajo al personaje general y no a la versión escrita: antes se entrenaba ese, con su nombre
+                version = faltan(pedido, extra["personaje"], extra.get("serie") or "", con_parentesis=False) if not elegida else []
+                if version:
+                    if self.auto:
+                        self._borrar_preparado(self.auto)
+                    raise ValueError(self._sin_version(pedido, extra["personaje"], version))
                 nombre = nombre_personaje(extra["personaje"])
             antes, cantidad = cantidad, len(imagenes(carpeta))
             if cantidad == antes and ronda:
@@ -1164,12 +1212,85 @@ class Entrenador:
                              "Konachan, Yande.re, la web y Pinterest; hacen falta 12. Si el nombre se repite en otras obras, "
                              "probá con la serie entre paréntesis, «Nombre (Serie)», o elegilo con «Por serie».")
         self._buscar_medidas(carpeta, nombre, info.get("serie") or "", info.get("personaje") or extra.get("personaje") or "")
+        self._filtrar_gemini(carpeta, nombre)
+        cantidad = len(imagenes(carpeta))
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, info.get("personaje") or extra.get("personaje"), nombre, info.get("serie") or "")
         self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad)
         return f"«{nombre}»: {cantidad} imágenes del diseño original, entrenamiento iniciado."
+
+    @staticmethod
+    def _carpeta_de(nombre):
+        return re.sub(r"[^\w .()-]+", "", nombre).strip(" .")[:60] or "personaje"
+
+    def _abrir_carpeta(self, nombre):
+        """La carpeta del dataset, anotada en el estado con lo que ya tenía (cancelar no borra eso)."""
+        carpeta = self.datasets / self._carpeta_de(nombre)
+        with self.lock:
+            if self.auto is not None:
+                self.auto["carpeta"] = str(carpeta)
+                self.auto["previas"] = [p.name for p in carpeta.iterdir()] if carpeta.is_dir() else []
+        carpeta.mkdir(parents=True, exist_ok=True)
+        return carpeta
+
+    @staticmethod
+    def _sin_version(pedido, etiqueta, version):
+        return (f"No entrené «{pedido}»: en internet solo aparece {nombre_personaje(etiqueta)} en general, sin la versión "
+                f"«{' '.join(version)}». Pasá su hoja o sus imágenes en «Imágenes del diseño» y pedila otra vez.")
+
+    def _version(self, tarea, nombre, etiqueta, version):
+        """Una versión que Danbooru no conoce, con la hoja o las imágenes que pasó el usuario (pedido del 19-12-2026:
+        con «Hatsune Miku Candy Cookie Chocolate» entrenó a la Miku original). El diseño es solo el del usuario: lo de
+        internet entra si lleva ese mismo traje (entrenador/capturas_oficiales.MismoTraje y, con Gemini, su ojo), y
+        la ficha y la LoRA son propias: la del personaje general no se toca."""
+        from puente import fuentes_extra
+        from puente.refinador import chosen_tag
+        nombre = chosen_tag(nombre)[0]
+        self._etapa(f"«{nombre}» es una versión de {nombre_personaje(etiqueta)} que Danbooru no tiene: mandan tus imágenes "
+                    "del diseño.", nombre=nombre)
+        carpeta = self._abrir_carpeta(nombre)
+        if not tarea.get("diseno") and tarea.get("fotos"):
+            self._etapa("Uso como diseño la foto con la que identificaste al personaje.", nombre=nombre)
+        self._sumar_diseno({**tarea, "diseno": tarea.get("diseno") or tarea.get("fotos")}, carpeta)
+        if not con_diseno(carpeta):
+            raise ValueError(self._sin_version(nombre, etiqueta, version))
+        self._diseno_oficial(carpeta, nombre, nombre, "")
+        try:
+            filas, _usadas = fuentes_extra.image_urls(nombre, "", "", 40)
+            self.paginas_diseno = list(dict.fromkeys(
+                [f["url"] for f in filas if isinstance(f, dict) and f.get("url")][:120] + self.paginas_diseno))[:260]
+        except (OSError, ValueError, KeyError, TypeError, HTTPException):
+            pass
+        self._revisar()
+        self._capturas_oficiales(carpeta, nombre, nombre, "", "")
+        self._buscar_medidas(carpeta, nombre, "", "")
+        self._filtrar_gemini(carpeta, nombre, True)
+        self._escanear(carpeta, nombre)
+        self._etiquetas_gemini(carpeta, nombre)
+        cantidad = len(imagenes(carpeta))
+        if not cantidad:
+            raise ValueError(f"No pude separar al personaje en tus imágenes de «{nombre}». Probá con una donde se vea de "
+                             "cuerpo entero y sin texto encima.")
+        self._entrenar_auto(tarea, carpeta, nombre, "1girl, adult, solo", aplicar_medidas(carpeta) or "", cantidad)
+        return f"«{nombre}»: {cantidad} imágenes de tu diseño, entrenamiento iniciado."
+
+    def _filtrar_gemini(self, carpeta, nombre, version=False):
+        """Gemini revisa lo que juntó el algoritmo contra el diseño (puente/gemini_vision.filtrar); después el
+        entrenador vuelve a filtrar por parecido. Apagado o si falla, queda lo del algoritmo."""
+        from puente import gemini, gemini_vision
+        if not gemini.ve_imagenes():
+            return
+        self._etapa(f"Gemini compara las imágenes de «{nombre}» con su diseño…", nombre=nombre)
+        try:
+            hecho = gemini_vision.filtrar(carpeta, nombre, version)
+        except (gemini.GeminiError, OSError, ValueError, TypeError, AttributeError) as error:
+            self._etapa(f"Filtro solo con el algoritmo: {error}", nombre=nombre)
+            return
+        if hecho["miradas"]:
+            self._etapa(f"Gemini miró {hecho['miradas']} imágenes y apartó {hecho['apartadas']} que no son este diseño.",
+                        nombre=nombre)
 
     def _diseno_oficial(self, carpeta, nombre, consulta, etiqueta):
         """Antes que nada, el diseño original de esta versión exacta: las imágenes que señala la wiki de Danbooru, el
@@ -1256,7 +1377,7 @@ class Entrenador:
         hojas = [p.resolve().as_uri() for p in sorted((Path(carpeta) / "hojas").glob("*"))
                  if p.suffix.lower() in EXTENSIONES] if (Path(carpeta) / "hojas").is_dir() else []
         escenas = hojas + list(getattr(self, "paginas_diseno", None) or []) + list(escenas or [])
-        if not escenas:
+        if not escenas and not con_diseno(carpeta):   # sin escenas igual se separan las vistas de la hoja del usuario
             return
         self._etapa(f"Buscando a «{nombre}» en {len(escenas)} escenas de la web oficial del anime…", nombre=nombre)
         lista = self.jobs.parent / "herramientas" / "capturas-urls.json"
@@ -1356,6 +1477,14 @@ class Entrenador:
         if ficha:
             self._etapa(f"Hoja de «{nombre}»: " + " · ".join(x for x in (ficha.get("positivo"), ficha.get("ropa")) if x),
                         nombre=nombre)
+        from puente import gemini, gemini_vision
+        if gemini.ve_imagenes():   # Gemini lee la hoja entera; el OCR queda de respaldo
+            try:
+                leida = gemini_vision.leer_hoja(carpeta, nombre)
+                if leida:
+                    self._etapa("Gemini leyó la hoja: " + ", ".join(leida["rasgos"] + leida["ropa"]), nombre=nombre)
+            except (gemini.GeminiError, OSError, ValueError, TypeError, AttributeError) as error:
+                self._etapa(f"La hoja queda como la leyó el OCR: {error}", nombre=nombre)
         self._trajes_de_hojas(carpeta, nombre)
 
     def completar_colores(self, library):
@@ -1746,6 +1875,7 @@ class Entrenador:
                 ficha = tarea.get("ficha") or {}
                 self.iniciar({"carpeta": str(carpeta), "nombre": nombre, "base": base,
                               "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
+                              "gemini": tarea.get("gemini"),
                               "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
                               "retrato_nuevo": bool(tarea.get("retrato_nuevo"))})
@@ -2023,7 +2153,14 @@ class Entrenador:
             vistos, colores = {limpia(t) for t in propios}, {color(t) for t in propios} - {""}
             salida["positivo"] = ", ".join(propios + [t for t in leidos if limpia(t) not in vistos and color(t) not in colores])
         ropa, leida = lista(entry.get("ropa")), lista(hoja.get("ropa"))
-        if ropa and len(leida) < max(ROPA_HOJA_COMPLETA, len(ropa) * 0.6):
+        if ropa and str(hoja.get("fuente")).startswith("hoja leída con Gemini"):
+            # lo de la hoja completa lo aprendido, no lo reemplaza: de Candy Cookie Chocolate Miku Gemini dejó afuera
+            # las botas y la pluma. Un vestido no entra si lo aprendido es una falda.
+            vistas = {limpia(t) for t in ropa}
+            falda = any(t.endswith("skirt") for t in vistas) and not any(t.endswith("dress") for t in vistas)
+            salida["ropa"] = ", ".join(ropa + [t for t in leida if limpia(t) not in vistas
+                                               and not (falda and limpia(t).endswith("dress"))])
+        elif ropa and len(leida) < max(ROPA_HOJA_COMPLETA, len(ropa) * 0.6):
             salida["ropa"] = ""
         return salida
 
@@ -2116,8 +2253,11 @@ class Entrenador:
             try:
                 from puente import gemini, gemini_vision
                 entry = library.character(ident)
-                if entry and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir"):
-                    revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"])
+                with gemini.para_entrenar(info.get("gemini")):
+                    mirar = entry and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir")
+                    if mirar:
+                        revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"])
+                if mirar:
                     actual = library.character(ident)   # tarda: si la ficha se editó mientras tanto, manda esa edición
                     if actual == entry and revisada != entry:
                         if cambios:

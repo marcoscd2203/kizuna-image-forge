@@ -1,8 +1,18 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **18/12/2026, 22:15**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **19/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
+
+## 00. Commit local, sin subir (19/12/2026): 1.6.193 instalada + APK 2.66, la versión pedida y «Entrenar con Gemini»
+
+Detalle en PENDIENTES.md. Código: `windows/entrenamiento.py` (`_version`, `_filtrar_gemini`, `_fotos_de`), `puente/nombres.py` (`faltan`, `general`),
+`puente/gemini.py` (`para_entrenar`), `puente/gemini_vision.py` (`leer_hoja`, `filtrar`) y `puente/hoja_personaje.py`.
+
+### 1.6.190 (instalada): Escena al pie de la letra
+
+Cambios en `puente/escena.py`, `comfy.py`, `personalidad.py` y `autocontrol.py` sobre la 1.6.189. Detalle y lo que falta en
+PENDIENTES.md («Escena al pie de la letra»).
 
 ## 0. ÚLTIMO (18/12/2026, noche): 1.6.185 a 1.6.187 + APK 2.61, sin subir a GitHub
 

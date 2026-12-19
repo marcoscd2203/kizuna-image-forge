@@ -107,8 +107,10 @@ def has_personality(entry):
     return bool(own_faces or own_gestures or faces or gestures)
 
 
-def apply(positive, entry, seed, chance_face=0.85, chance_gesture=0.5, scene=None):
-    """Positivo con la expresión y, a veces, el gesto del carácter del personaje. Lo elegido manda."""
+def apply(positive, entry, seed, chance_face=0.85, chance_gesture=0.5, scene=None, asked=()):
+    """Positivo con la expresión y, a veces, el gesto del carácter del personaje. Lo elegido manda.
+
+    asked: etiquetas que pidió la Escena. Las que la ficha también tiene («blush» de «Momento romántico») no salen."""
     _, own_faces, own_gestures, faces, gestures = profile(entry)
     if not (own_faces or own_gestures or faces or gestures):
         return positive
@@ -131,7 +133,7 @@ def apply(positive, entry, seed, chance_face=0.85, chance_gesture=0.5, scene=Non
         face_pool = [tag for tag in face_pool if not GAZE_TAG.match(tag)]
     if face_pool and not face_chosen and rng.random() < chance_face:
         face = rng.choice(face_pool)
-        drop = DEFAULT_EXPRESSIONS - {face}
+        drop = DEFAULT_EXPRESSIONS - {face} - set(asked)
         parts = [part for part, tag in zip(parts, tags) if tag not in drop or tag not in ficha]
         tags = [norm(part) for part in parts]
         if face not in tags:

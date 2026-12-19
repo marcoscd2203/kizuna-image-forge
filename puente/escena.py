@@ -913,6 +913,12 @@ WHOLE_SHOT = re.compile(r"full_body|full_length|wide|long_shot|panoramic|establi
 OUTFIT_PROP = re.compile(r"(^|_)(?:sword|katana|sheath|sheathed|scabbard|weapon|gun|rifle|staff|spear|polearm|shield|"
                          r"rope|shimenawa|mask|zettai_ryouiki|thighhighs|kneehighs|geta|tabi|zouri|okobo|"
                          r"sleeves|obi|sash|japanese_clothes|clothes)(_|$)")
+# Restos de traje que no nombran una prenda («fur trim», «asymmetrical legwear», «sleeveless», «white headwear»): con
+# otra vestimenta de Escena también se van. En una ficha sin el campo Ropa (Miku Winter Aniversary) el traje entero
+# está en el positivo, así que ahí salen además sus moños, cintas y cinturones; los del pelo quedan.
+OUTFIT_REMNANT = re.compile(r"(^|_)(?:fur_trim|fur-trimmed|legwear|footwear|headwear|beanie|leg_warmers|miniskirt|"
+                            r"thighhigh|off_shoulder|bare_shoulders|sleeveless|graffiti|pom_pom_\(clothes\))(_|$)")
+LOOSE_TRIM = re.compile(r"(^|_)(?:bow|ribbon|belt|chain|collar|tie)$")
 HAIRSTYLE = re.compile(r"^(?:ponytail|high_ponytail|low_ponytail|side_ponytail|twintails|low_twintails|"
                        r"short_twintails|braid|single_braid|twin_braids|french_braid|hair_bun|double_bun|"
                        r"single_hair_bun|bob_cut|hime_cut|drill_hair|twin_drills|short_hair|medium_hair|"
@@ -1133,13 +1139,15 @@ def to_danbooru(value, family="anima"):
 
 def condition_scene(positive, negative, choices, seed, original_outfit="", character_text="", fichas=None,
                     family="anima", original_outfit_negative="", lora_bias=(), guidance=None, baked_outfit=False,
-                    routine=()):
+                    routine=(), asked_tags=None):
     """Escena y lo escrito en Crear mandan sobre la ficha, al pie de la letra.
 
     - Lo que el usuario escribió (todo lo que no viene de la ficha) nunca se quita y va reforzado.
     - Si escribió ropa, la ropa de la ficha sale; si escribió una pose, expresión, lugar, etc. de las
       categorías de Escena, salen las de la ficha de esa misma categoría.
     - Ningún tag pedido (escena o texto) queda anulado por el negativo de la ficha.
+
+    asked_tags: un set que se llena con las etiquetas que pidió la Escena ya sorteada, para los pasos que siguen.
     """
     positive = correct(positive)
     positive = phrases_to_tags(positive, character_text)  # Anima entiende frases, pero las etiquetas además
@@ -1378,6 +1386,9 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 continue
             if replace_outfit and (OUTFIT_TAG.search(tag) or (OUTFIT_PROP.search(tag) and "hair" not in tag))                     and "(" not in tag:
                 continue
+            if replace_outfit and "hair" not in tag and (
+                    OUTFIT_REMNANT.search(tag) or (not original_outfit.strip() and LOOSE_TRIM.search(tag))):
+                continue
             if _hair_kind(tag) in user_hair:
                 continue  # el usuario pidió otro peinado / color: el de la ficha sale
             if gaze_away and tag in {"looking_at_viewer", "eye_contact"}:
@@ -1465,9 +1476,11 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
     scene_parts = [part for value in selected.values() for part in split(value)]
     if guidance is not None and guidance <= 1:
-        # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada).
+        # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada). Si la opción
+        # elegida es solo eso («Destellos de lente»), queda: sacarla dejaba la elección sin ningún efecto.
+        whole = set().union(*(tags for value in selected.values() if (tags := tag_set(value)) <= TURBO_BURN))
         scene_parts = [to_tag(part).replace("_", " ") if to_tag(part) in LIGHT_TAGS else part
-                       for part in scene_parts if to_tag(part) not in TURBO_BURN]
+                       for part in scene_parts if to_tag(part) not in TURBO_BURN - whole]
     if undress_scene:
         have = {to_tag(part) for part in scene_parts}
         scene_parts += [tag for tag in UNCENSORED_POSITIVE if tag not in have]
@@ -1518,6 +1531,8 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                     part = "caught off guard"
             kept.append(part)
         scene_parts = list(dict.fromkeys(kept + list(NADIR_AWAY)))
+    if asked_tags is not None:
+        asked_tags |= {to_tag(part) for part in scene_parts}
     if not selected and not character_text:
         return positive, ", ".join(negative_tags)
     parts = arrange(base, character_text, scene_parts)

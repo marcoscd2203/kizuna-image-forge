@@ -13,6 +13,15 @@
 
 Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se actualiza sobre la marcha, en cada paso.
 
+**Versiones que Danbooru no conoce y «Entrenar con Gemini»** (19-12-2026, PC 1.6.191 instalada, 1.6.193 instalada con APK 2.66, sin subir a GitHub):
+- Falla: con «Hatsune Miku Candy Cookie Chocolate» el etiquetador reconocía a hatsune_miku, `_automatico` cambiaba el nombre y entrenaba a la original (y `asignar` modificó su ficha, `c9202e5beabb`).
+- `nombres.faltan` dice qué palabras de lo pedido no cubre la etiqueta (0 falsos avisos en 119 fichas). Con hoja o foto del diseño va por `_version` (ficha y LoRA propias); sin ella, corta con un aviso.
+- `gemini.para_entrenar` prende o apaga Gemini por pedido; la elección queda en `gemini.json` («entrenar»). `gemini_vision`: `leer_hoja` y `filtrar` son nuevas.
+- [x] Ficha de la Miku original restaurada (19-12, OK del usuario; respaldo `personajes.json.antes-restaurar-miku`).
+- 1.6.192: Gemini ya no saca etiquetas de encuadre, pose ni fondo. 1.6.193: `facing_away` de la vista trasera ya no llega a la ficha.
+- [x] Candy Cookie Chocolate Miku entrenada (19-12): ficha `f3aca055eac8`, fuerza 0,70, fidelidad 0,011, ropa 72 % en el segundo intento. Ficha corregida a mano: sin `facing_away`, guantes ni mangas sueltas; con `mismatched_legwear`.
+- [ ] El etiquetador WD confunde muñequeras con `white_gloves`; el entrenador todavía no lo corrige solo.
+
 **Estado actual** (18-12-2026, 19:15): **PC 1.6.184 instalada y APK 2.60 publicada en la PC**; código en `main` de GitHub (subido el 18-12 con OK del usuario) y release v1.6.184 publicada. Después: 1.6.187 local, sin subir
 - Rama con lo más nuevo: `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`).
 - **PC: 1.6.180** (instalada 18-12 11:49 por el actualizador): segmentador de personajes anime-seg en el entrenador, el video junto con lo oficial y anatomía controlada en la muestra. **1.6.179** (18-12): el entrenador por video actualiza solo el descargador (yt-dlp) si tiene más de una semana y reintenta hasta 4 veces cuando YouTube rechaza la descarga con 403. **1.6.178** (instalada 18-12 10:48 por la tarea del actualizador, sin UAC; Instructivo.html de la raíz restaurado): el puente móvil queda al cerrar salvo con «Apagar también el puente móvil» marcado, y la tarea de inicio con Windows se vuelve a crear si falta. **1.6.177** (12-12 06:33): el setup crea perfiles de RivaTuner sin hooking (`instalador/rivatuner.ps1`) para KizunaImageForge.exe y KizunaImageForgeMotor.exe, y los quita al desinstalar. 1.6.176: guardián que relanza el programa si se cae. 1.6.175: el puente atiende con hilos fijos (causa del cierre de las 06:20). Antes **1.6.174** (pose «Acostada boca abajo en el suelo»). Antes **1.6.173** (restos de Escena fuera del positivo, variantes de las poses en el suelo; poses en el suelo adaptadas al escenario; diseño, estilo y paleta del anime de origen en fichas y entrenador; 1.6.170 detección del anime; 1.6.171 ojos del anime; ver Hecho). Antes 1.6.170. Antes **1.6.168** (12-12 02:14, sin UAC, Instructivo.html de la raíz restaurado): los objetos de los personajes solo con «Desprevenida» o «Rutina»; 1.6.167: «Bikini (aleatorio)»; 1.6.166: las fichas corregidas llegan a la sesión de Crear guardada. **APK 2.57** en `datos\movil`.
@@ -31,6 +40,11 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
   - [ ] Instalar la APK 2.58 en el celular y probar el check al apagar (el usuario).
   - [ ] Publicar la release en GitHub (`python compilar.py publicar`): espera el OK del usuario.
   - [ ] Ver que el puente arranque tras reiniciar la PC (el usuario).
+- **Escena al pie de la letra (19-12-2026), instalada en la 1.6.190, commit local**:
+  - Revisadas las 137 fichas contra 2196 de las 2297 opciones, en CFG 1 y 4,5 (solo el texto del prompt, sin imágenes). Fuera de la revisión: 101 opciones sexuales, de baño o de traje de baño.
+  - Corregido: «Destellos de lente» no hacía nada en Turbo; lo aprendido por el autocontrol mandaba al negativo prendas pedidas (Suou Yuki, medias) y podía forzar cuerpo entero; la personalidad borraba el «blush» de «Momento romántico»; quedaban restos del traje de la ficha con otra vestimenta (Miku Winter Aniversary, Lucky Orb, PPP, Cissia); el autocontrol pedía las coletas con el pelo suelto.
+  - [ ] El usuario: decidir si en Turbo vuelve el contraste fuerte de «Dramática», «Iluminación dinámica», «Luz lateral dramática», «Luz Rembrandt», «Halo solar» y «Cine negro» (hoy se saca porque quemaba la imagen).
+  - [x] Compilada, instalada y probada con imágenes (5 casos, 2 semillas, antes y después): los destellos aparecen y el traje viejo ya no se mezcla.
 - **1.6.185 a 1.6.187 + APK 2.61 (18-12-2026, noche)**: entrenador fiel al diseño, Gemini compartido (Worker `kizuna-ia`). Detalle en TRASPASO.md.
   - [ ] El usuario: OK para subir a GitHub y publicar la release (la dirección del Worker muestra «davidconde36»).
   - [ ] El usuario: instalar la APK 2.61.
@@ -2094,4 +2108,4 @@ A las 16:15 el teléfono mostró «No se pudo actualizar — INSTALL_FAILED_ABOR
   - Lo que se manda a la cola desde la hoja queda anotado en `pendiente.json` (`Identificacion.encolado`): reabrir Entrenar no lo vuelve a mandar.
   - Instalada en la PC el 9-12 a las 18:45 (setup /VERYSILENT como administrador, GPU libre y sin cola): exe 1.6.125, puente andando, la PC sirve la APK 2.47. Falta probar en el celular: mandar una foto, salir con Atrás o minimizar, volver → Entrenar abierta con la identificación (en curso o con el resultado).
 
-- [ ] 18-12-2026: Marcos prueba la PC 1.6.189 y la APK 2.64; después, con su OK, publicar (hay un borrador v1.6.187 para borrar).
+- [ ] 18-12-2026: Marcos prueba la PC 1.6.193 y la APK 2.66 (19-12: todavía no, no subir); después, con su OK, publicar (hay un borrador v1.6.187 para borrar).
