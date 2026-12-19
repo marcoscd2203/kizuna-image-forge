@@ -23,6 +23,9 @@ REGISTRO = "gemini.json"  # en la carpeta del dataset: lo ya etiquetado no se vu
 NUNCA = re.compile(r"(child|loli|shota|toddler|baby|infant|aged_down|aged_up|young|teen|petite|nude|nipples|pussy|penis|"
                    r"sex|cum|rating|quality|artist|signature|watermark|text|logo|copyright|_name$|background|"
                    r"official_art|highres|absurdres|translat|commentary)")
+# En «fijos», de una mascota que acompaña al personaje (el conejo de Snow Miku); si las orejas son suyas, ya están en
+# las etiquetas de cada imagen
+ANIMAL = re.compile(r"(_ears|_tail|^tail|^rabbit|^cat|^dog|^animal)$")
 IDENTIDAD = {"1girl", "1boy", "solo", "adult"}
 
 PEDIDO_ETIQUETAS = """Estas imágenes son del diseño oficial de «{nombre}». Sos un etiquetador experto de Danbooru y las
@@ -31,7 +34,11 @@ degradé, largo, peinado, mechones), ojos (color y pupilas), accesorios, cada pr
 y objetos propios. Las etiquetas que ya tiene cada una:
 {actuales}
 
-Respondé SOLO un objeto JSON: {{"imagenes": [{{"n": 1, "rasgos": [], "ropa": [], "equivocadas": []}}]}}
+Respondé SOLO un objeto JSON: {{"fijos": [], "imagenes": [{{"n": 1, "rasgos": [], "ropa": [], "equivocadas": []}}]}}
+- "fijos": lo que define al personaje y es igual en todas, aunque en alguna se vea poco. Compará las imágenes entre sí y
+  buscá lo que se suele pasar por alto: un segundo par de coletas cortas además de las largas (twintails y también
+  two_side_up), mechones, forma del ahoge, degradé, diadema o tocado, broches, gemas, moños del pelo. Máximo 14. Los
+  animales o mascotas que lo acompañan no son parte de su cuerpo: sus orejas o su cola no van.
 - "rasgos": etiquetas de Danbooru del cuerpo, pelo y ojos que SE VEN en esa imagen.
 - "ropa": etiquetas de Danbooru de prendas, accesorios y objetos que SE VEN en esa imagen, con el color cuando exista
   la etiqueta (white_gloves, blue_footwear).
@@ -112,14 +119,17 @@ def etiquetar(carpeta, nombre):
     actuales = "\n".join(f"{i + 1}: {', '.join(textos[p]) or '(ninguna)'}" for i, p in enumerate(fotos))
     datos = gemini.ver(PEDIDO_ETIQUETAS.format(nombre=nombre, actuales=actuales), [_parte(p) for p in fotos])
     filas = {f.get("n"): f for f in datos.get("imagenes") or [] if isinstance(f, dict)}
-    sirven = validas([f.get(c) for f in filas.values() for c in ("rasgos", "ropa")])
+    sirven = validas([datos.get("fijos"), *(f.get(c) for f in filas.values() for c in ("rasgos", "ropa"))])
+    # lo fijo del diseño va en todas: las coletas cortas de Snow Miku 2027 estaban en 2 de 8 y se perdían por mayoría
+    fijos = [t for t in dict.fromkeys(clave(t) for t in (datos.get("fijos") if isinstance(datos.get("fijos"), list) else []))
+             if t in sirven and not ANIMAL.search(t)][:14]
     sumadas, sacadas = Counter(), Counter()
     for i, foto in enumerate(fotos):
         fila = filas.get(i + 1)
         if not fila:
             continue
         nuevas = [clave(t) for c in ("rasgos", "ropa") for t in (fila.get(c) if isinstance(fila.get(c), list) else [])]
-        nuevas = [t for t in dict.fromkeys(nuevas) if t in sirven]
+        nuevas = [t for t in dict.fromkeys([*fijos, *nuevas]) if t in sirven]
         malas = {clave(t) for t in (fila.get("equivocadas") if isinstance(fila.get("equivocadas"), list) else [])}
         malas -= IDENTIDAD | set(nuevas)
         # más de un tercio «equivocado» es que leyó otra imagen: no se saca nada
