@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -33,6 +34,8 @@ def etapa(texto):
 
 
 def bajar(url):
+    # direcciones con espacios o letras japonesas: codificadas, urlopen no las acepta tal cual
+    url = urllib.parse.quote(str(url).strip(), safe="%/:=&?~#+!$,;'@()*[]")
     pedido = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
     with urllib.request.urlopen(pedido, timeout=20) as respuesta:
         return respuesta.read()

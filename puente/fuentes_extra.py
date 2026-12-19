@@ -15,6 +15,7 @@ import hashlib
 import html
 import json
 import re
+from http.client import HTTPException
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -50,10 +51,20 @@ def _text(url, timeout=TIMEOUT):
     return _page(url, timeout)[0]
 
 
+def web_address(url):
+    """La dirección con espacios y letras japonesas codificados («/item/白井 黒子/1145474»): sin esto urlopen la
+    rechaza con un error que no es de red, y cortaba el entrenamiento entero de Shirai Kuroko."""
+    return quote(str(url).strip(), safe="%/:=&?~#+!$,;'@()*[]")
+
+
 def _page(url, timeout=TIMEOUT):
     """(texto, dirección final): con redirección, los enlaces relativos van contra la dirección a la que llegó."""
-    with urlopen(Request(url, headers={"User-Agent": BROWSER, "Accept-Language": "en"}), timeout=timeout) as response:
-        return response.read(3_000_000).decode("utf-8", "replace"), response.geturl()
+    pedido = Request(web_address(url), headers={"User-Agent": BROWSER, "Accept-Language": "en"})
+    try:
+        with urlopen(pedido, timeout=timeout) as response:
+            return response.read(3_000_000).decode("utf-8", "replace"), response.geturl()
+    except HTTPException as error:
+        raise OSError(f"Respuesta inválida: {error}") from None
 
 
 # ---------------------------------------------------------------------------------------------------------------

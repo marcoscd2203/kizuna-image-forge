@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from http.client import HTTPException
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -1148,8 +1149,9 @@ class Entrenador:
                     continue
                 self._revisar()
                 try:
-                    datos = urlopen(Request(fila["url"], headers={"User-Agent": fuentes_extra.AGENT}), timeout=40).read(40_000_000)
-                except OSError:
+                    datos = urlopen(Request(fuentes_extra.web_address(fila["url"]), headers={"User-Agent": fuentes_extra.AGENT}),
+                                    timeout=40).read(40_000_000)
+                except (OSError, HTTPException):
                     continue
                 self.agregar(carpeta.name, archivo, datos)
                 guardadas += 1
@@ -1166,7 +1168,7 @@ class Entrenador:
                 self._revisar()
                 self.paginas_diseno += fuentes_extra.page_images(pagina)
             self.paginas_diseno = list(dict.fromkeys(self.paginas_diseno))[:260]
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, HTTPException):
             pass   # sin internet o con una web rara se sigue con lo que haya
         sitios = list(dict.fromkeys(urlsplit(p).hostname or "" for p in paginas))
         self._etapa(f"Diseño oficial de «{nombre}»: {guardadas} imágenes nuevas y {len(self.paginas_diseno)} por revisar"
