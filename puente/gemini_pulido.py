@@ -30,6 +30,12 @@ POR_DIA_CLAVE = 60
 NO_MANDAR = re.compile(r"\b(nude|naked|topless|bottomless|nipples?|areola|pussy|penis|anus|sex|cum|nsfw|explicit|questionable|"
                        r"sensitive|panties|underwear|lingerie|bra|see[ _-]through|undress\w*|no[ _](bra|panties)|ass|"
                        r"cameltoe|bondage|hentai|ecchi|swimsuit|bikini|micro\w*)\b", re.IGNORECASE)
+# Lo que «sobra» tiene que ser del personaje: en la primera prueba Gemini marcó «house», del fondo
+DEL_PERSONAJE = re.compile(r"(hair|eyes|ears|tail|horns?|wings|halo|fang|bangs|ahoge|braids?|twintails|ponytail|bun|hat|cap|hood|crown|"
+                           r"tiara|hairband|headband|headdress|headwear|hairclip|hair_ornament|glasses|eyewear|eyepatch|mask|earrings?|"
+                           r"necklace|choker|bracelet|jewelry|bow|bowtie|ribbon|necktie|scarf|collar|dress|shirt|skirt|jacket|coat|"
+                           r"vest|sweater|cardigan|apron|shorts|pants|kimono|cape|gloves|sleeves|cuffs|armband|belt|corset|socks|"
+                           r"thighhighs|kneehighs|pantyhose|garter|footwear|shoes|boots|loafers|janes|heels|sandals|sneakers|tattoo|mole)$")
 _cerrojo = threading.Lock()
 _ultima = {"hora": 0.0, "dia": "", "cuenta": 0}
 
@@ -121,7 +127,8 @@ def revisar(carpeta, imagen, datos):
     lista = lambda campo: [clave(t) for t in visto.get(campo) if t] if isinstance(visto.get(campo), list) else []  # noqa: E731
     propias = set(datos["etiquetas"])
     mal = [t for t in dict.fromkeys(lista("mal")) if t in propias][:5]
-    sobran = [t for t in dict.fromkeys(lista("sobran")) if t not in datos["pedidas"] and not NO_CONTROLAR.search(t)][:3]
+    sobran = [t for t in dict.fromkeys(lista("sobran")) if t not in datos["pedidas"] and DEL_PERSONAJE.search(t)
+              and not NO_CONTROLAR.search(t)][:3]
     sobran = [t for t in sobran if t in validas([sobran])] if sobran else []
     revision = {"mal": mal, "sobran": sobran}
     with _cerrojo:

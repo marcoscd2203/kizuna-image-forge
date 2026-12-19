@@ -16,13 +16,14 @@ final class Avisos {
     static final String CANAL_SEGUIMIENTO = "seguimiento_oculto";
     // Canales con el tono propio (aviso_studio). El sonido de un canal no se puede cambiar después de crearlo,
     // por eso llevan sufijo y se borran los anteriores.
-    static final String CANAL_RESULTADOS = "resultados_tono2";
-    static final String CANAL_CONEXION = "conexion_tono2";
-    static final String CANAL_ACTUALIZACIONES = "actualizaciones_tono2";
-    static final String CANAL_ENTRENOS = "entrenos_tono2";
+    static final String CANAL_RESULTADOS = "resultados_tono3";
+    static final String CANAL_CONEXION = "conexion_tono3";
+    static final String CANAL_ACTUALIZACIONES = "actualizaciones_tono3";
+    static final String CANAL_ENTRENOS = "entrenos_tono3";
     static final String CANAL_PROGRESO = "progreso_pc";
     private static final String[] CANALES_VIEJOS = {"resultados", "conexion", "actualizaciones",
-            "resultados_tono", "conexion_tono", "actualizaciones_tono", "seguimiento", "progreso"};
+            "resultados_tono", "conexion_tono", "actualizaciones_tono", "seguimiento", "progreso",
+            "resultados_tono2", "conexion_tono2", "actualizaciones_tono2", "entrenos_tono2"};
     static final int ID_SERVICIO = 1;
     static final int ID_RESULTADO = 2;
     static final int ID_CONEXION = 3;
@@ -65,7 +66,7 @@ final class Avisos {
         NotificationChannel actualizaciones = new NotificationChannel(CANAL_ACTUALIZACIONES, "Actualizaciones",
                 NotificationManager.IMPORTANCE_DEFAULT);
         actualizaciones.setDescription("Nueva versión de la app publicada por la PC.");
-        android.net.Uri tono = android.net.Uri.parse("android.resource://" + context.getPackageName() + "/raw/aviso_studio");
+        android.net.Uri tono = android.net.Uri.parse("android.resource://" + context.getPackageName() + "/raw/aviso_kizuna");
         android.media.AudioAttributes audio = new android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
