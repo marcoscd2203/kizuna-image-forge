@@ -21,7 +21,7 @@ MODELO = "gemini-2.5-flash"
 TIMEOUT = 60
 # El Worker de Cloudflare que tiene la clave (nube/kizuna-ia): con esta dirección puesta, todas las instalaciones usan
 # Gemini sin cargar nada. Vacía, solo con clave propia. La clave propia, si está, va directo a Google y no lo usa.
-SERVIDOR = ""
+SERVIDOR = "https://kizuna-ia.davidconde36.workers.dev"
 ARCHIVO = "gemini.json"
 
 PEDIDO = """Busca en internet cómo se llama este personaje de anime, videojuego o Vocaloid, en especial la VERSIÓN

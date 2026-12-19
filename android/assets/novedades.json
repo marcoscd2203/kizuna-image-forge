@@ -10,6 +10,10 @@
      "detalle": "En Entrenar podés pasar hasta 12 imágenes de cómo es el personaje: arte oficial, una ficha con frente y espalda o detalles del traje. Mandan sobre lo que se encuentre en internet."
     },
     {
+     "titulo": "Gemini sin clave",
+     "detalle": "El asistente del entrenador funciona sin cargar nada, por el servicio de Kizuna y con un tope por día. Con tu propia clave no hay tope. Se apaga en Ajustes."
+    },
+    {
      "titulo": "Personajes mucho más fieles",
      "detalle": "La PC entrena con los colores reales del diseño, aprende cada detalle del traje de cerca y busca en la web oficial del personaje."
     }

@@ -5,4 +5,4 @@ compatibility_date = "2026-06-01"
 # El id sale al crear el espacio KV (Storage & Databases > KV). La clave no va acá: es un secreto.
 [[kv_namespaces]]
 binding = "LIMITES"
-id = "PEGAR_ID_DEL_KV"
+id = "1916d82b9e454240a9fb49a19bd571b7"
