@@ -19,6 +19,10 @@ y la historia por versión, la más nueva arriba).
   `kizuna-limites`. Se despliega pegando `worker.js` en el editor de Cloudflare. No tocar `alerta-redsos-ia`.
 - Las claves gratuitas no tienen cupo del buscador de Google: el programa busca en DuckDuckGo y le pasa los resultados.
   El modelo Flash a veces queda colgado; a los 35 s contesta Flash-Lite.
+- **Snow Miku 2027 (ficha `59bc677069ac`)**: LoRA de la prueba t3 (700 pasos, 74 imágenes), fuerza 1,0, elegida contra
+  otras tres. La ficha se ajustó a mano: `(two_side_up:1.3), (short_twintails:1.2)` para las coletas cortas y sin
+  `animal_ears`. Los pasos nuevos (9,5 vistas por imagen, tope 1000) no se probaron en un entrenamiento completo.
+  Más pasos con pocas imágenes (800 con 50) salió peor. Sobre fondo blanco puede aparecer un copyright falso.
 - La dirección del Worker muestra «davidconde36»: avisarle al usuario antes de subir al repo público.
 
 ## 0. Anterior (18/12/2026, 19:33): 1.6.184 + APK 2.60, en `main` y con release publicada
