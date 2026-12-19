@@ -16,7 +16,7 @@ import html
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from puente.danbooru import AGENT
@@ -696,6 +696,109 @@ def gemini_images(query, names=(), native="", limit=24):
         found = list(dict.fromkeys(u for urls in pool.map(leer, pages) for u in urls))
     return [{"url": u, "fuente": "web", "id": f"web-{hashlib.md5(u.encode()).hexdigest()[:12]}", "etiquetas": []}
             for u in found if _public_page(u) and urlsplit(u).path.lower().endswith(IMAGE_EXT)][:limit]
+
+
+# El diseño original de una etiqueta de Danbooru, para cualquier personaje o versión ----------------------------------
+SOCIAL = re.compile(r"(^|\.)(x\.com|twitter\.com|t\.co|pixiv\.net|pximg\.net|fanbox\.cc|patreon\.com|weibo\.com|sinaimg\.cn|"
+                    r"bilibili\.com|hdslb\.com|lofter\.com|instagram\.com|facebook\.com|youtube\.com|tumblr\.com|"
+                    r"deviantart\.com|artstation\.com|skeb\.jp|nicovideo\.jp|nijie\.info|misskey\.io|bsky\.app|"
+                    r"booth\.pm|donmai\.us|yande\.re|konachan\.(?:com|net)|zerochan\.net|discord(?:app)?\.com|"
+                    r"twimg\.com|naver\.(?:com|net)|xiaohongshu\.com|tiktok\.com|note\.com|imgur\.com)$", re.IGNORECASE)
+WIKI_POST = re.compile(r"!post #(\d+)")
+WIKI_LOOKS = re.compile(r"h\d\.\s*(?:appearance|official|design|visual|outfit|images?)[^\n]*\n(.*?)(?=\nh\d\.|\Z)",
+                        re.IGNORECASE | re.DOTALL)
+WIKI_MAIN = re.compile(r"(visual|official|design by|illustrat|reference|anime|game)", re.IGNORECASE)
+
+
+def design_sources(tag, limit=8):
+    """(imágenes del diseño, páginas oficiales) de una etiqueta de personaje de Danbooru.
+
+    La wiki de la etiqueta enlaza las imágenes que muestran su diseño («Main visual by …») y el arte oficial dice de
+    qué web salió: con yuki_miku_(2027) da el visual principal de Sakura Shiori y snowmiku.com/2027 (18-12-2026).
+    De las redes sociales no se toma la página, sí la imagen si es del autor del visual principal."""
+    from puente.danbooru import AGENT as agent
+    from puente.refinador import same_character
+    if not tag:
+        return [], []
+    api = "https://danbooru.donmai.us"
+    fields = "id,source,file_url,large_file_url,rating,tag_string,tag_string_artist,tag_string_character,image_width,image_height"
+    allowed = same_character(tag)
+    ids, posts = [], {}
+    try:
+        body = str((_json(f"{api}/wiki_pages/{quote(tag, safe='')}.json", agent=agent) or {}).get("body") or "")
+        lines = "\n".join(WIKI_LOOKS.findall(body)).splitlines()
+        main = [n for line in lines if WIKI_MAIN.search(line) for n in WIKI_POST.findall(line)]
+        ids = list(dict.fromkeys(main or [n for line in lines for n in WIKI_POST.findall(line)]))[:limit]
+    except (OSError, ValueError, AttributeError):
+        pass
+    for query in ([f"id:{','.join(ids)}"] if ids else []) + [f"{tag} official_art"]:
+        try:
+            for post in _json(f"{api}/posts.json?" + urlencode({"tags": query, "limit": 40, "only": fields}), agent=agent) or []:
+                posts.setdefault(str(post.get("id")), post)
+        except (OSError, ValueError):
+            continue
+    artists = {a for n in ids if n in posts for a in str(posts[n].get("tag_string_artist") or "").split()}
+    images, pages = [], []
+    for number, post in sorted(posts.items(), key=lambda p: p[0] not in ids):
+        tags = set(str(post.get("tag_string") or "").split())
+        source = str(post.get("source") or "")
+        host = urlsplit(source).hostname or ""
+        official = bool(host) and not SOCIAL.search(host)
+        if official and _public_page(source) and "official_art" in tags:
+            page = source if not urlsplit(source).path.lower().endswith(IMAGE_EXT) else source.rsplit("/", 1)[0] + "/"
+            pages.append(page)
+        own = artists & set(str(post.get("tag_string_artist") or "").split())
+        people = set(str(post.get("tag_string_character") or "").split())
+        if not (number in ids or official or own) or post.get("rating") not in ("g", "s") or not people <= allowed \
+                or tags & {"chibi", "alternate_costume", "official_alternate_costume", "swimsuit", "cosplay", "concept_art"} \
+                or "solo" not in tags and number not in ids or "comic" in tags:
+            continue
+        url = post.get("file_url") or post.get("large_file_url") or ""
+        if url.startswith("https://") and urlsplit(url).path.lower().endswith(IMAGE_EXT):
+            images.append({"url": url, "id": f"oficial-web-danbooru{number}", "etiquetas": sorted(tags)})
+    return images[:limit], list(dict.fromkeys(pages))[:4]
+
+
+def page_images(page, limit=60):
+    """Las imágenes grandes de una página oficial del personaje (sin logos, botones ni fondos), para que el
+    entrenador elija con CCIP las que son él."""
+    from urllib.parse import urljoin
+    if not _public_page(page):
+        return []
+    try:
+        text, base = _page(page, timeout=12)
+    except (OSError, ValueError):
+        return []
+    if not _public_page(base):
+        return []
+    found = [html.unescape(u) for u in [*OG_IMAGE.findall(text), *OFFICIAL_IMAGE.findall(text)]]
+    found = [urljoin(base, u) for u in found if not OFFICIAL_SKIP.search(u.split("?")[0].rsplit("/", 1)[-1])]
+    found = [u for u in dict.fromkeys(found) if _public_page(u)]
+    key = re.compile(r"(chara|main|key|hero|visual|design|kv|og)", re.IGNORECASE)
+    return sorted(found, key=lambda u: not key.search(u.rsplit("/", 1)[-1]))[:limit]
+
+
+def related_pages(names, limit=6):
+    """Páginas donde el buscador de imágenes encontró al personaje con «公式» u «official» y que no son redes ni
+    galerías de fan art: la web de la obra, notas de prensa, tiendas oficiales."""
+    pages = []
+    for name in [n for n in names if n][:3]:
+        phrase = f"{name} official" if name.isascii() else f"{name} 公式"
+        try:
+            text = html.unescape(_text(f"{BING}?" + urlencode({"q": phrase, "first": 0, "count": 60, "mmasync": 1,
+                                                               "adlt": "strict"}), timeout=10))
+        except OSError:
+            continue
+        pages += [u for u in re.findall(r'"purl":"(https://[^"]+)"', text)]
+    hosts, out = {}, []
+    for page in dict.fromkeys(pages):
+        host = urlsplit(page).hostname or ""
+        if SOCIAL.search(host) or not _public_page(page) or WEB_SKIP.search(page) or "pinterest" in host \
+                or hosts.get(host, 0) >= 2:
+            continue
+        hosts[host] = hosts.get(host, 0) + 1
+        out.append(page)
+    return out[:limit]
 
 
 def image_urls(query, tag="", series="", cantidad=40, ronda=0):

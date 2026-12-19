@@ -19,6 +19,9 @@ API = "https://generativelanguage.googleapis.com/v1beta"
 # Si Google retira este modelo, se elige solo otro «flash» de la lista de la cuenta (ver _modelo).
 MODELO = "gemini-2.5-flash"
 TIMEOUT = 60
+# El Worker de Cloudflare que tiene la clave (nube/kizuna-ia): con esta dirección puesta, todas las instalaciones usan
+# Gemini sin cargar nada. Vacía, solo con clave propia. La clave propia, si está, va directo a Google y no lo usa.
+SERVIDOR = ""
 ARCHIVO = "gemini.json"
 
 PEDIDO = """Busca en internet cómo se llama este personaje de anime, videojuego o Vocaloid, en especial la VERSIÓN
@@ -57,13 +60,25 @@ def clave():
     return str(_ajustes().get("clave") or os.environ.get("GEMINI_API_KEY") or "").strip()
 
 
+def servidor():
+    """La dirección del servicio de Kizuna, o "". «servidor» en gemini.json la cambia (para probar otro)."""
+    direccion = str(_ajustes().get("servidor") or SERVIDOR).strip().rstrip("/")
+    return direccion if direccion.startswith("https://") else ""
+
+
+def disponible():
+    """¿Hay con qué usar Gemini, con clave propia o con el servicio de Kizuna?"""
+    return bool(clave() or servidor())
+
+
 def activo():
-    return bool(clave()) and _ajustes().get("activo", True)
+    return disponible() and _ajustes().get("activo", True)
 
 
 def ve_imagenes():
     """¿Se le mandan las imágenes de referencia y la muestra de cada LoRA? (puente/gemini_vision.py)"""
-    return activo() and _ajustes().get("imagenes", True)
+    # con el servicio compartido hay que pedirlo: nadie cargó una clave, así que nadie aceptó mandar sus imágenes
+    return activo() and _ajustes().get("imagenes", bool(clave()))
 
 
 def guardar_imagenes(valor):
@@ -83,13 +98,16 @@ def guardar(clave_nueva, activo_=True):
     _hallados.clear()
     _fallos.clear()
     datos = _ajustes()
-    datos.update({"clave": str(clave_nueva or "").strip(), "activo": bool(activo_)})
+    nueva = str(clave_nueva or "").strip()
+    # borrar la clave propia no apaga Gemini si está el servicio de Kizuna
+    encendido = bool(activo_) or bool(datos.get("clave") and not nueva and servidor())
+    datos.update({"clave": nueva, "activo": encendido})
     _escribir(datos)
 
 
 def estado():
     """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
-    return {"clave": bool(clave()), "activo": activo(), "imagenes": ve_imagenes()}
+    return {"clave": bool(clave()), "servidor": bool(servidor()), "disponible": disponible(), "activo": activo(), "imagenes": ve_imagenes()}
 
 
 def probar(llave):
@@ -104,6 +122,14 @@ def probar(llave):
         raise GeminiError(f"Google respondió {error.code}. Probá más tarde.") from None
     except (OSError, ValueError) as error:
         raise GeminiError(f"No se pudo conectar con Google: {error}") from None
+
+
+def _post_servidor(cuerpo, espera=TIMEOUT):
+    from windows.version import VERSION
+    pedido = Request(f"{servidor()}/v1/generar", data=json.dumps(cuerpo).encode(), method="POST",
+                     headers={"Content-Type": "application/json", "User-Agent": f"KizunaImageForge/{VERSION}"})
+    with urlopen(pedido, timeout=espera) as respuesta:
+        return json.loads(respuesta.read(4_000_000))
 
 
 def _post(ruta, cuerpo, llave, espera=TIMEOUT):
@@ -169,7 +195,7 @@ def _buscar(nombre):
     """{'nombres', 'danbooru', 'obra', 'paginas', 'busquedas', 'nota', 'fuentes'} de Gemini con búsqueda en Google.
     GeminiError sin clave, con la clave rechazada o sin conexión."""
     llave = clave()
-    if not llave:
+    if not disponible():
         raise GeminiError("Falta la clave de Gemini.")
     cuerpo = {"contents": [{"role": "user", "parts": [{"text": PEDIDO.format(nombre=nombre)}]}],
               "tools": [{"google_search": {}}],
@@ -194,7 +220,7 @@ def _texto(candidato):
 def ver(pedido, imagenes):
     """Lo que responde Gemini (un objeto JSON) mirando las imágenes, ya preparadas como partes «inline_data»."""
     llave = clave()
-    if not llave:
+    if not disponible():
         raise GeminiError("Falta la clave de Gemini.")
     partes = []
     for i, imagen in enumerate(imagenes):
@@ -210,12 +236,16 @@ def ver(pedido, imagenes):
 def _pedir(cuerpo, llave, espera=TIMEOUT):
     """El primer candidato de la respuesta; GeminiError con el motivo en español."""
     try:
-        datos = _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave, espera)
+        datos = _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave, espera) if llave \
+            else _post_servidor(cuerpo, espera)
     except HTTPError as error:
         try:
             motivo = json.loads(error.read() or b"{}").get("error", {}).get("message", "")
         except ValueError:
             motivo = ""
+        if not llave:
+            raise GeminiError(f"Gemini de Kizuna: {motivo or error.code} Con tu propia clave, en Ajustes, no tenés ese "
+                              "límite.") from None
         if error.code in (400, 401, 403):
             raise GeminiError(f"Google rechazó la clave de Gemini ({error.code}). {motivo}".strip()) from None
         if error.code == 429:

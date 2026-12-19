@@ -244,10 +244,11 @@
 
 <h2 id="entrenar">7. Entrenar tu propia LoRA</h2>
 <p>Una <strong>LoRA</strong> es un archivo chico que le enseña al modelo un personaje, un traje o un estilo a partir de tus imágenes. El programa la entrena en tu PC con la placa de video y, al terminar, la deja lista para usar y la puede guardar en una ficha.</p>
-<p>Las LoRA se entrenan para <strong>Anima Turbo v1.1</strong> (<code>anima-turbo-v1.1.safetensors</code>), y la muestra y la calibración de la fuerza se hacen con ese mismo modelo. Si tu ComfyUI no lo tiene, el modo Automático lo descarga solo (unos 4 GB, una sola vez).</p>
+<p>Las LoRA se entrenan sobre <strong>Anima Base</strong> (<code>anima-base-v1.0.safetensors</code>), que copia mejor los detalles del diseño, y se usan con Anima Turbo: la muestra y la calibración de la fuerza se hacen con Turbo. Si tu ComfyUI no lo tiene, el modo Automático lo descarga solo (unos 4 GB, una sola vez).</p>
 
 <h3 id="lora-automatica">Modo Automático: solo el nombre del personaje</h3>
 <p>Es la forma más fácil. En <strong>🧠 Entrenar LoRA</strong>, la primera tarjeta es <strong>Automático</strong>. Escribí el nombre del personaje (por ejemplo <code>Hoshimachi Suisei</code>), elegí cuántas imágenes usar (40 por defecto) y tocá <strong>Crear LoRA</strong>. El programa hace todo solo:</p>
+<p>Si tenés imágenes de cómo es el personaje, pasalas antes con <strong>Imágenes del diseño</strong> (hasta 12, en la PC o en el celular): arte oficial, una ficha con frente y espalda, o detalles del traje. Mandan sobre todo lo que se encuentre en internet, y la ficha se separa sola en sus vistas.</p>
 <ol>
   <li>Busca en internet la ficha oficial del personaje y corrobora el diseño entre varias fuentes (ver <a href="#ficha-oficial">ficha oficial</a>).</li>
   <li>Descarga imágenes fieles al diseño original, descarta las que no coinciden con su paleta y les escribe la descripción. Suma algunas del personaje con otros trajes (descarta las que en realidad llevan el traje oficial) y anota esos trajes en <code>trajes.txt</code>.</li>
@@ -382,7 +383,7 @@
   <tr><td>Descripción base</td><td>Etiquetas que se suman a todas las imágenes.</td><td><code>1girl, solo</code></td></tr>
   <tr><td>Pasos</td><td>Cuánto entrena. Más pasos, más parecido, pero con demasiados se «quema» (repite las imágenes y pierde flexibilidad).</td><td>Vacío o el sugerido: unas 13 por imagen, entre 300 y 1500.</td></tr>
   <tr><td>Rango</td><td>Capacidad de la LoRA. Más alto aprende más detalle y pesa más.</td><td>16 (8 para un estilo simple, 32 para diseños muy cargados).</td></tr>
-  <tr><td>Resolución</td><td>Tamaño al que se entrenan las imágenes.</td><td>448. 512 o 640 si sobra memoria de video.</td></tr>
+  <tr><td>Resolución</td><td>Tamaño al que se entrenan las imágenes.</td><td>512.</td></tr>
   <tr><td>Ahorrar VRAM</td><td>Usa menos memoria de video, a cambio de tardar más.</td><td>Se activa solo con placas de menos de 8 GB o si se acaba la memoria.</td></tr>
   <tr><td>Ficha</td><td>Qué hacer al terminar: solo guardar la LoRA, crear una <strong>ficha nueva</strong> (con el disparador y los rasgos fijos en el prompt, la ropa en su campo aparte, la LoRA y la imagen de muestra como retrato) o sumarla a una ficha existente.</td><td>Nueva, para un personaje nuevo.</td></tr>
   <tr><td>Fuerza máxima en la ficha</td><td>El tope de fuerza. Al terminar, el programa la calibra solo y la baja si la LoRA quema la imagen (ver abajo).</td><td>0.9</td></tr>

@@ -201,9 +201,10 @@ final class PantallaAjustes {
         CheckBox geminiUsar = Estilo.interruptor(c, "Usar Gemini al crear personajes", false);
         CheckBox geminiImagenes = Estilo.interruptor(c, "Mandarle las imágenes de referencia y la muestra", false);
         java.util.function.Consumer<JSONObject> pintarGemini = r -> {
-            geminiEstado.setText(!r.optBoolean("clave") ? "Sin clave" : r.optBoolean("activo") ? "Activo" : "Apagado");
+            geminiEstado.setText(!r.optBoolean("disponible", r.optBoolean("clave")) ? "Sin clave" : !r.optBoolean("activo") ? "Apagado"
+                    : r.optBoolean("clave") ? "Activo, con tu clave" : "Activo");
             geminiUsar.setChecked(r.optBoolean("activo"));
-            Estilo.habilitar(geminiUsar, r.optBoolean("clave"));
+            Estilo.habilitar(geminiUsar, r.optBoolean("disponible", r.optBoolean("clave")));
             geminiImagenes.setChecked(r.optBoolean("imagenes"));
             Estilo.habilitar(geminiImagenes, r.optBoolean("activo"));
         };

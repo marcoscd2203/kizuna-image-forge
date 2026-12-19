@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
                                QSpinBox, QVBoxLayout, QWidget)
 
-from windows.entrenamiento import (FASES_VIDEO, MINIMO, Existe, guardar_descripcion, imagenes, minutos_estimados,
+from windows.entrenamiento import (FASES_VIDEO, MAXIMO_DISENO, MINIMO, Existe, guardar_descripcion, imagenes, minutos_estimados,
                                    PASOS_MINIMOS, CANTIDAD_MAXIMA, CANTIDAD_MINIMA, pasos_sugeridos,
                                    sugerir_disparador)
 from windows import ayuda
@@ -215,10 +215,15 @@ class TrainPage(Page):
         tag_button = button("Etiquetar imagen", "spark", None,
                             "Las etiquetas Danbooru en inglés de cualquier imagen, para copiarlas a un prompt")
         tag_button.clicked.connect(self.tag_image)
+        self.auto_design = []
+        self.auto_design_button = button("Imágenes del diseño", "image", "ghost",
+                                         "Opcional: las imágenes de cómo es el personaje (arte oficial, ficha con "
+                                         "frente y espalda, detalles). Mandan sobre todo lo que se encuentre en internet")
+        self.auto_design_button.clicked.connect(self.pick_design)
         card.add(row(label("O también:", "muted"), from_image, series_button, self.video_toggle, tag_button, None,
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
-        card.add(row(None, self.auto_new_portrait, grow=None))
+        card.add(row(self.auto_design_button, None, self.auto_new_portrait, grow=None))
         # Desde un video: fotogramas del personaje, recortados y descritos solos; el nombre de arriba es opcional
         # (decide la ficha; vacío, se usa el personaje que se reconozca con «(video)»).
         self.video_url = QLineEdit()
@@ -320,7 +325,7 @@ class TrainPage(Page):
             return
         try:
             if not self.elegir_nombre(name, lambda consulta: self.trainer.encolar(
-                    consulta, self.auto_count.value(), "pc", self.auto_portrait, retrato_nuevo=self.new_portrait())):
+                    consulta, self.auto_count.value(), "pc", self.auto_portrait, retrato_nuevo=self.new_portrait(), diseno=self.auto_design)):
                 return
         except ValueError as error:
             QMessageBox.warning(self, "Crear LoRA", str(error))
@@ -358,7 +363,7 @@ class TrainPage(Page):
         name = " ".join(self.auto_name.text().split())
         try:
             def encolar(consulta):
-                self.trainer.encolar(consulta, None, "pc", self.auto_portrait, video=video,
+                self.trainer.encolar(consulta, None, "pc", self.auto_portrait, video=video, diseno=self.auto_design,
                                      retrato_nuevo=self.new_portrait())
             if not name:
                 encolar("")   # sin nombre: el personaje que se reconozca en el video
@@ -370,6 +375,7 @@ class TrainPage(Page):
         self.auto_name.clear()
         self.video_url.clear()
         self.set_portrait("auto", "")
+        self.set_design([])
         self.refresh()
         QTimer.singleShot(300, self.refresh)   # el hilo ya lo tomó: la barra arranca sin esperar al reloj
 
@@ -419,6 +425,32 @@ class TrainPage(Page):
             QMessageBox.warning(self, "Retrato", str(error))
             return
         self.set_portrait(which, name)
+
+    # Imágenes del diseño: van con el próximo personaje que se pida y mandan en su entrenamiento.
+    def pick_design(self):
+        if self.auto_design:
+            menu = QMenu(self)
+            more = menu.addAction("Agregar más…")
+            remove = menu.addAction("Quitar todas")
+            chosen = menu.exec(self.auto_design_button.mapToGlobal(self.auto_design_button.rect().bottomLeft()))
+            if chosen is remove:
+                self.set_design([])
+            if chosen is not more:
+                return
+        files, _ = QFileDialog.getOpenFileNames(self, "Imágenes del diseño del personaje", "",
+                                                "Imágenes (*.png *.jpg *.jpeg *.webp)")
+        names = []
+        for file in files:
+            try:
+                names.append(self.trainer.guardar_retrato(Path(file).read_bytes()))
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self, "Imágenes del diseño", f"{Path(file).name}: {error}")
+        if names:
+            self.set_design(self.auto_design + names)
+
+    def set_design(self, names):
+        self.auto_design = list(names)[:MAXIMO_DISENO]
+        self.auto_design_button.setText(f"Diseño: {len(self.auto_design)} ✓" if self.auto_design else "Imágenes del diseño")
 
     def set_portrait(self, which, name):
         target = self.auto_portrait_button if which == "auto" else self.portrait_button
@@ -868,11 +900,13 @@ class TrainPage(Page):
 
         def crear(name, count):
             try:
-                self.trainer.encolar(name, count, "pc", self.auto_portrait, retrato_nuevo=self.new_portrait())
+                self.trainer.encolar(name, count, "pc", self.auto_portrait, retrato_nuevo=self.new_portrait(),
+                                     diseno=self.auto_design)
             except ValueError as error:
                 QMessageBox.warning(self, "Crear LoRA", str(error))
                 return
             self.set_portrait("auto", "")
+            self.set_design([])
             self.refresh()
 
         def crear_varias(names, count):
@@ -1136,11 +1170,11 @@ class TrainPage(Page):
                                     "que no quema la imagen, y se guarda la muestra." + origin)
             elif fase:
                 self.detail.setText("Antes de los pasos: se revisa el dataset, se preparan y codifican las imágenes "
-                                    "y se carga Anima Turbo v1.1." + origin)
+                                    "y se carga Anima Base." + origin)
             else:
                 self.bar.setRange(0, 0)
                 self.status.setText(f"Preparando «{name}»…")
-                self.detail.setText("Liberando la GPU, codificando imágenes y cargando Anima Turbo v1.1." + origin)
+                self.detail.setText("Liberando la GPU, codificando imágenes y cargando Anima Base." + origin)
             return
         self.bar.setRange(0, 1000)
         self.bar.setFormat("%p %")

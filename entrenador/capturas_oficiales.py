@@ -59,11 +59,117 @@ def grande(url):
     return [url]
 
 
+def describir(imagenes, herramientas):
+    """Las imágenes del usuario sin descripción reciben la del etiquetador: con la genérica, la LoRA ataba a cualquier
+    palabra los adornos que no estaban nombrados."""
+    faltan = [i for i in imagenes if not i.with_suffix(".txt").is_file()]
+    if not faltan:
+        return
+    import video_dataset as vd
+    wd = vd.Etiquetador(herramientas / "modelos" / "wd-vit-tagger-v3.onnx", herramientas / "modelos" / "wd-vit-tagger-v3.csv")
+    for imagen in faltan:
+        generales, _ = wd(imagen_de(imagen.read_bytes()))
+        etiquetas = [t.strip() for t in vd.leyenda(generales, None).split(",") if t.strip() != "anime_screencap"]
+        imagen.with_suffix(".txt").write_text(", ".join([*etiquetas, "official_art"]), encoding="utf-8")
+
+
+class MismoTraje:
+    """¿Es el mismo traje que el de las referencias? CCIP reconoce al personaje, no la ropa: las Snow Miku de otros
+    años y sus muñecos entraban como si fueran la de 2027. Compara los colores de la figura recortada y los rasgos y
+    prendas que ve el etiquetador. Medido (18-12-2026, 32 imágenes): el traje correcto da color ≥ 0,63 y rasgos
+    ≥ 0,72; los otros trajes, color ≤ 0,61 y rasgos ≤ 0,66 (o son chibi)."""
+
+    COLOR, RASGOS, IGUAL = 0.62, 0.70, 0.90
+    FUERA = {"chibi", "figure", "photo_(medium)", "doll", "cosplay_photo"}
+
+    def __init__(self, herramientas, etiquetador, referencias):
+        import re
+        import numpy as np
+        import segmentar
+        self.np, self.wd = np, etiquetador
+        self.segmentador = segmentar.Segmentador(segmentar.carpeta_de(herramientas))
+        nombres = [n.replace(" ", "_") for n in etiquetador.nombres]
+        prendas = re.compile(r"hair|dress|bow|wing|skirt|frill|sleeve|ornament|ribbon|glove|thigh|shoe|boots|footwear|"
+                             r"shirt|jacket|uniform|collar|headdress|hat|apron|cape|belt|sock|pantyhose|kimono|armor|"
+                             r"choker|necktie|coat|shorts|pants|sweater|hood|earring|leotard")
+        self.indices = [i for i, n in enumerate(nombres) if etiquetador.categorias[i] == 0 and prendas.search(n)]
+        self.malas = [i for i, n in enumerate(nombres) if n in self.FUERA]
+        self.refs = [self.firma(r) for r in referencias]
+
+    def firma(self, rgb):
+        import cv2
+        np = self.np
+        mascara = (self.segmentador.mascara(rgb) > 0.5).astype(np.uint8)
+        lab = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2LAB)
+        h = cv2.calcHist([lab], [0, 1, 2], mascara, [4, 10, 10], [0, 256, 90, 170, 90, 170])
+        h = cv2.GaussianBlur(h.reshape(4, 10, 10).transpose(1, 2, 0), (3, 3), 0).ravel()
+        p = np.asarray(self.wd.probabilidades(rgb))
+        v = np.sqrt(np.clip(p[self.indices], 0, 1))
+        return h / max(h.sum(), 1e-6), v / max(np.linalg.norm(v), 1e-6), float(p[self.malas].max()) if self.malas else 0.0
+
+    def comparar(self, rgb):
+        """(sirve, es el mismo dibujo del diseño, es una copia de una referencia)"""
+        color, rasgos, mala = self.firma(rgb)
+        c = max(float(self.np.minimum(color, r[0]).sum()) for r in self.refs)
+        g = max(float(rasgos @ r[1]) for r in self.refs)
+        return (c >= self.COLOR and g >= self.RASGOS and mala < 0.5, c >= self.IGUAL and g >= self.IGUAL and mala < 0.3,
+                c >= 0.985 and g >= 0.985)
+
+
+def separar_hojas(herramientas, carpeta, refs):
+    """Las hojas de personaje que pasó el usuario («hojas/», salvo las «web-»): cada vista de cuerpo entero, limpia y
+    agrandada, entra al dataset como «referencia-hoja-…». Devuelve las nuevas."""
+    import cv2
+    import detalles
+    import galeria_ccip
+    import numpy as np
+    import segmentar
+    hojas = [h for h in sorted((carpeta / "hojas").glob("*")) if h.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+             and not h.name.lower().startswith("web-")] if (carpeta / "hojas").is_dir() else []
+    # una imagen del usuario que resulta ser una hoja (dos vistas o más) se separa y pasa a «hojas/»
+    hojas += [r for r in refs if r.stem.startswith("referencia-") and not r.stem.startswith("referencia-hoja-")]
+    nuevas, segmentador, ccip, vectores = [], None, None, None
+    for hoja in hojas:
+        suelta = hoja.parent == carpeta
+        datos = hoja.read_bytes()
+        nombre = "referencia-hoja-" + hashlib.md5(datos).hexdigest()[:8]
+        if any(carpeta.glob(nombre + "-*.png")):
+            continue
+        etapa(f"Mirando las vistas de {hoja.name}…")
+        try:
+            if segmentador is None:
+                segmentador = segmentar.Segmentador(segmentar.carpeta_de(herramientas))
+                if refs:
+                    ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas))
+                    vectores = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
+            vistas = detalles.vistas(imagen_de(datos), segmentador, ccip, vectores)
+            if suelta and len(vistas) < 2:
+                continue
+            if suelta:
+                (carpeta / "hojas").mkdir(exist_ok=True)
+                hoja.replace(carpeta / "hojas" / hoja.name)
+                hoja.with_suffix(".txt").unlink(missing_ok=True)
+            for i, vista in enumerate(vistas, 1):
+                vista = np.ascontiguousarray(detalles.agrandar(vista, Path(sys.executable).parent.parent / "ComfyUI"))
+                ok, png = cv2.imencode(".png", vista[:, :, ::-1])
+                if ok:
+                    destino = carpeta / f"{nombre}-{i}.png"
+                    destino.write_bytes(png.tobytes())
+                    nuevas.append(destino)
+        except Exception as error:  # noqa: BLE001 — una hoja rara no frena al resto
+            etapa(f"No pude separar {hoja.name}: {error}")
+    describir([r for r in [*refs, *nuevas] if r.is_file() and r.stem.startswith("referencia-")], herramientas)
+    if nuevas:
+        etapa(f"De tus fichas salieron {len(nuevas)} vistas del diseño.")
+    return nuevas
+
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("--herramientas", required=True)
     args.add_argument("--carpeta", required=True)
     args.add_argument("--urls", required=True)
+    args.add_argument("--version", action="store_true", help="una versión con traje propio: solo ese traje")
     args.add_argument("--umbral", type=float, default=UMBRAL)
     args.add_argument("--maximo", type=int, default=MAXIMO)
     o = args.parse_args()
@@ -76,11 +182,15 @@ def main():
 
     refs = [p for p in sorted(carpeta.iterdir()) if p.name.startswith(REFERENCIAS)
             and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+    refs = [r for r in refs + separar_hojas(herramientas, carpeta, refs) if r.is_file()]
     if not refs:
         etapa("Capturas de la web oficial: no hay referencias del diseño en el dataset para compararlas.")
         return
     urls = [u for u in json.loads(Path(o.urls).read_text(encoding="utf-8")) if isinstance(u, str)]
-    ya = {p.stem for p in carpeta.glob("captura-oficial-*.png")}
+    # las hojas del usuario ya salieron enteras, vista por vista
+    urls = [u for u in urls if not (u.startswith("file:") and "/web-" not in u)]
+    ya = {p.stem.replace("oficial-web-", "captura-oficial-") if p.stem.startswith("oficial-web-") else p.stem
+          for patron in ("captura-oficial-*.png", "oficial-web-*.png") for p in carpeta.glob(patron)}
     ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas))
     vr = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
     detector = cv2.CascadeClassifier(str(herramientas / "modelos" / "animeface.xml"))
@@ -121,11 +231,23 @@ def main():
             hallados.append((float(d[j]), nombre, candidatos[j], v[j]))
     hallados.sort(key=lambda h: h[0])
     guardados, vectores = 0, []
+    # con el diseño a la vista, de las webs entra solo ese traje
+    diseno = [r for r in refs if r.stem.startswith("referencia-")] or \
+        ([r for r in refs if r.stem.startswith("oficial-web-danbooru")] if o.version else [])
+    traje = MismoTraje(herramientas, etiquetador, [imagen_de(r.read_bytes()) for r in diseno[:12]]) if diseno and hallados else None
+    otros = 0
     for distancia, nombre, recorte, vector in hallados:
         if guardados >= o.maximo:
             break
         if any((1 - float(vector @ w)) / 2 < DUPLICADA for w in vectores):
             continue
+        if traje is not None:
+            sirve, igual, copia = traje.comparar(recorte)
+            if not sirve or copia:
+                otros += not sirve
+                continue
+            if igual:   # el arte oficial de este mismo diseño: pesa como tal
+                nombre = nombre.replace("captura-oficial-", "oficial-web-")
         generales, _ = etiquetador(recorte)
         if OTRAS_PERSONAS & set(generales):
             continue
@@ -139,7 +261,7 @@ def main():
         vectores.append(vector)
         guardados += 1
     etapa(f"Capturas de la web oficial: {guardados} del personaje (de {len(urls)} escenas, "
-          f"parecido CCIP ≤ {o.umbral}).")
+          f"parecido CCIP ≤ {o.umbral})." + (f" {otros} con otro traje quedaron afuera." if otros else ""))
     print(json.dumps({"guardadas": guardados}), flush=True)
 
 

@@ -24,7 +24,7 @@ IMAGENES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
 MODELOS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".onnx", ".gguf", ".sft"}
 MINIMO_COMPRIMIR = 20 * 1024 ** 2   # archivos más chicos no valen la pena
 AHORRO_LZX = 0.18                   # lo que suele ahorrar LZX en pesos de modelos (medido: 16-24 %)
-BASE_ENTRENAR = "anima-turbo-v1.1.safetensors"   # el entrenador la carga entera: queda sin comprimir
+BASE_ENTRENAR = "anima-base-v1.0.safetensors"   # el entrenador la carga entera: queda sin comprimir
 
 
 _TAMANO_COMPRIMIDO = None

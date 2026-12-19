@@ -771,7 +771,9 @@ class SettingsPage(Page):
     def show_gemini(self):
         from puente import gemini
         state = gemini.estado()
-        self.gemini_on.setEnabled(state["clave"])
+        self.gemini_on.setEnabled(state["disponible"])
+        self.gemini_key.setPlaceholderText("Opcional: ya funciona con el servicio de Kizuna" if state["servidor"]
+                                           else "Pegá tu clave de API de Gemini")
         self.gemini_on.setChecked(state["activo"])
         self.gemini_images.setEnabled(state["activo"])
         self.gemini_images.setChecked(state["imagenes"])

@@ -41,6 +41,11 @@ final class PantallaEntrenar {
     // retrato elegido antes de entrenar: la ficha se crea (o se actualiza) con esa imagen
     private String retratoAuto = "", retratoManual = "";
     private TextView botonRetratoAuto, botonRetratoManual;
+    // imágenes de cómo es el personaje: van con el próximo pedido y mandan en su entrenamiento
+    private final List<String> diseno = new ArrayList<>();
+    private TextView botonDiseno;
+    private boolean subiendoDiseno;
+    private static final int MAXIMO_DISENO = 12;
 
     private LinearLayout raiz, tarjetaEstado, listaDatasets, grilla, resultados, avanzados, identificado;
     private EditText busqueda;
@@ -189,6 +194,11 @@ final class PantallaEntrenar {
         buscador.addView(resultados, Estilo.arriba(c, 4));
         botonRetratoAuto = Estilo.botonChico(c, "");
         botonRetratoAuto.setOnClickListener(v -> elegirRetrato(true));
+        botonDiseno = Estilo.botonChico(c, "");
+        botonDiseno.setContentDescription("Imágenes del diseño del personaje: arte oficial, ficha con frente y espalda o detalles");
+        botonDiseno.setOnClickListener(v -> elegirDiseno());
+        buscador.addView(botonDiseno, Estilo.margen(c, -2, -2, 10, 0));
+        pintarDiseno();
         buscador.addView(botonRetratoAuto, Estilo.margen(c, -2, -2, 10, 0));
         LinearLayout filaCantidad = Estilo.fila(c);
         TextView menos = Estilo.chico(c, "−");
@@ -1140,8 +1150,11 @@ final class PantallaEntrenar {
     private void encolarAuto(String consulta) {
         consulta = consulta == null ? "" : consulta.trim();
         if (consulta.isEmpty()) return;
-        e.api.post("/api/entrenar/auto", EstudioNativo.obj("consulta", consulta, "cantidad", cantidadImagenes, "retrato", retratoAuto), (r, b, x) -> {
+        e.api.post("/api/entrenar/auto", EstudioNativo.obj("consulta", consulta, "cantidad", cantidadImagenes, "retrato", retratoAuto,
+                "diseno", new org.json.JSONArray(diseno)), (r, b, x) -> {
             if (x != null) { e.error(x); return; }
+            diseno.clear();
+            pintarDiseno();
             retratoAuto = "";   // cada personaje de la cola lleva el suyo
             pintarRetratos();
             pintarAuto(r);
@@ -1390,8 +1403,10 @@ final class PantallaEntrenar {
 
     private void encolarVideo(String enlace, String nombre) {
         e.api.post("/api/entrenar/auto", EstudioNativo.obj("consulta", nombre == null ? "" : nombre.trim(), "cantidad", 60,
-                "retrato", retratoAuto, "video", enlace), (r, b, x) -> {
+                "retrato", retratoAuto, "video", enlace, "diseno", new org.json.JSONArray(diseno)), (r, b, x) -> {
             if (x != null) { e.error(x); return; }
+            diseno.clear();
+            pintarDiseno();
             retratoAuto = "";
             pintarRetratos();
             pintarAuto(r);
@@ -1402,6 +1417,45 @@ final class PantallaEntrenar {
                 programar();
             });
         });
+    }
+
+    private void elegirDiseno() {
+        if (subiendoDiseno) return;
+        if (diseno.isEmpty()) { sumarDiseno(); return; }
+        e.capas.confirmar("Imágenes del diseño", "Hay " + diseno.size() + " elegidas para el próximo personaje. ¿Quitarlas?", "Quitar", true, () -> {
+            diseno.clear();
+            pintarDiseno();
+        });
+    }
+
+    private void sumarDiseno() {
+        e.inicio.elegirImagenesNativas(uris -> {
+            if (uris == null || uris.isEmpty()) return;
+            subiendoDiseno = true;
+            subirDiseno(uris, 0);
+        });
+    }
+
+    private void subirDiseno(List<Uri> uris, int i) {
+        if (i >= uris.size() || diseno.size() >= MAXIMO_DISENO) {
+            subiendoDiseno = false;
+            pintarDiseno();
+            return;
+        }
+        if (botonDiseno != null) botonDiseno.setText("Subiendo " + (i + 1) + " de " + uris.size() + "…");
+        e.inicio.fotoDataset(uris.get(i), 2560, datos -> {
+            if (datos == null) { subirDiseno(uris, i + 1); return; }
+            e.api.postBytes("/api/entrenar/retrato", datos, "image/jpeg", (r, b, x) -> {
+                if (x != null) { subiendoDiseno = false; pintarDiseno(); e.error(x); return; }
+                diseno.add(r.optString("retrato"));
+                subirDiseno(uris, i + 1);
+            });
+        });
+    }
+
+    private void pintarDiseno() {
+        if (botonDiseno != null) botonDiseno.setText(diseno.isEmpty()
+                ? "🎨 Imágenes del diseño (opcional)" : "🎨 " + diseno.size() + " del diseño ✓ · tocá para quitarlas");
     }
 
     private void elegirRetrato(boolean auto) {

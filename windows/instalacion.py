@@ -34,15 +34,15 @@ AMD_NUEVA = re.compile(r"\brx\s*[79]\d{3}|radeon\s*(?:pro\s*)?w7\d{3}|ai\s*pro|r
 # (id, nombre, ruta en el repositorio de Anima, subcarpeta de models, obligatorio)
 MODELOS = [
     ("anima_turbo", "Anima Turbo", "split_files/diffusion_models/anima-turbo-v1.2.safetensors", "diffusion_models", False),
-    ("anima_lora", "Anima Turbo v1.1 (para entrenar LoRA)",
-     "split_files/diffusion_models/anima-turbo-v1.1.safetensors", "diffusion_models", False),
+    ("anima_lora", "Anima Base (para entrenar LoRA)",
+     "split_files/diffusion_models/anima-base-v1.0.safetensors", "diffusion_models", False),
     ("anima_aesthetic", "Anima Aesthetic", "split_files/diffusion_models/anima-aesthetic-v1.1.safetensors",
      "diffusion_models", False),
     ("anima_texto", "Codificador de texto de Anima", "split_files/text_encoders/qwen_3_06b_base.safetensors",
      "text_encoders", True),
     ("anima_vae", "VAE de Anima", "split_files/vae/qwen_image_vae.safetensors", "vae", True),
 ]
-TAMANOS = {"anima_turbo": 4_182_230_656, "anima_lora": 4_182_230_656, "anima_aesthetic": 4_182_230_656, "anima_texto": 1_192_135_096,
+TAMANOS = {"anima_turbo": 4_182_230_656, "anima_lora": 4_182_218_328, "anima_aesthetic": 4_182_230_656, "anima_texto": 1_192_135_096,
            "anima_vae": 253_806_246, "motor": 2_107_960_067}
 # Carpetas que se traen de otra instalación (LoRA, checkpoints, ControlNet…)
 TRAER = ("loras", "checkpoints", "controlnet", "diffusion_models", "text_encoders", "vae", "upscale_models",

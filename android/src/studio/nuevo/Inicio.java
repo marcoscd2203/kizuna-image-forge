@@ -330,7 +330,10 @@ public final class Inicio extends Activity {
     }
 
     /** Lee la foto en segundo plano, la endereza según EXIF, la achica (lado ≤ 1280) sobre blanco y la entrega en JPEG. */
-    void fotoDataset(Uri uri, Consumer<byte[]> listo) {
+    void fotoDataset(Uri uri, Consumer<byte[]> listo) { fotoDataset(uri, 1280, listo); }
+
+    /** Con otro lado máximo: las imágenes del diseño van más grandes para que se vean los detalles. */
+    void fotoDataset(Uri uri, int lado, Consumer<byte[]> listo) {
         trabajos.execute(() -> {
             byte[] salida = null;
             try {
@@ -350,9 +353,9 @@ public final class Inicio extends Activity {
                         default: break;
                     }
                 } catch (Exception ignorada) { }
-                android.graphics.Bitmap b = Imagenes.decodificar(datos, 1280);
+                android.graphics.Bitmap b = Imagenes.decodificar(datos, lado);
                 if (b != null) {
-                    float escala = Math.min(1f, 1280f / Math.max(b.getWidth(), b.getHeight()));
+                    float escala = Math.min(1f, (float) lado / Math.max(b.getWidth(), b.getHeight()));
                     android.graphics.Matrix m = new android.graphics.Matrix();
                     m.postScale(escala, escala);
                     if (giro != 0) m.postRotate(giro);

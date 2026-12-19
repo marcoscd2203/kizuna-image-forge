@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.61",
+   "codigo": 261,
+   "fecha": "18-12-2026",
+   "cambios": [
+    {
+     "titulo": "Imágenes del diseño",
+     "detalle": "En Entrenar podés pasar hasta 12 imágenes de cómo es el personaje: arte oficial, una ficha con frente y espalda o detalles del traje. Mandan sobre lo que se encuentre en internet."
+    },
+    {
+     "titulo": "Personajes mucho más fieles",
+     "detalle": "La PC entrena con los colores reales del diseño, aprende cada detalle del traje de cerca y busca en la web oficial del personaje."
+    }
+   ]
+  },
+  {
    "version": "2.60",
    "codigo": 260,
    "fecha": "18-12-2026",

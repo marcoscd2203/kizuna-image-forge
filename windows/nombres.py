@@ -90,7 +90,7 @@ class NombresDialog(QDialog):
     # Gemini ----------------------------------------------------------------------------------
     def cambiar_gemini(self, activo):
         from puente import gemini
-        if activo and not gemini.clave():
+        if activo and not gemini.disponible():
             self.pedir_clave()
             if not gemini.clave():
                 self.con_gemini.setChecked(False)
@@ -107,7 +107,7 @@ class NombresDialog(QDialog):
         if ok:
             gemini.guardar(texto, bool(texto.strip()))
             self.con_gemini.blockSignals(True)
-            self.con_gemini.setChecked(bool(texto.strip()))
+            self.con_gemini.setChecked(gemini.activo())
             self.con_gemini.blockSignals(False)
             if texto.strip():
                 self.buscar()

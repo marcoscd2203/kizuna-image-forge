@@ -650,7 +650,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Automático: del nombre del personaje (o del enlace de un video) a la LoRA entrenada y su ficha, en cola.
                 self.respond(200, trainer.encolar(body.get("consulta", ""), body.get("cantidad"), "celular",
                                                   str(body.get("retrato", "")), video=str(body.get("video", "")),
-                                                  retrato_nuevo=bool(body.get("retrato_nuevo"))))
+                                                  retrato_nuevo=bool(body.get("retrato_nuevo")),
+                                                  diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "serie":
                 # los personajes de una obra, para elegir a cuál crearle la LoRA
                 from puente.fuentes_extra import series_characters

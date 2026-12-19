@@ -30,13 +30,16 @@ VIDEOS = (".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v")
 FASES_VIDEO = ("Herramientas", "Descarga del video", "Análisis de fotogramas", "Elección del personaje",
                "Dataset", "Entrenamiento")
 VIDEO_VISIBLE = 30 * 60   # segundos que el proceso del último video sigue a la vista después de terminar
-BASE = "anima-turbo-v1.1.safetensors"  # las LoRA se entrenan para Anima Turbo v1.1
+MAXIMO_DISENO = 12   # imágenes del diseño que se pueden pasar con un pedido
+# Se entrenan sobre Anima Base y se usan con Turbo: comparado con Snow Miku 2027 (18-12-2026), la LoRA hecha sobre
+# Turbo se ensucia desde 0,9 y la de Base copia los adornos del traje y aguanta 1,0.
+BASE = "anima-base-v1.0.safetensors"
 MINIMO = 4
 RANGOS = (4, 8, 16, 32)
 RESOLUCIONES = (384, 448, 512, 640)
 # El automático entrena a 640 px: a 448 la cara de un cuerpo entero queda en unos 40 px y la LoRA no la aprende
 # (el entrenador activa «Ahorrar VRAM» solo si la placa tiene menos de 12 GB).
-RESOLUCION_AUTO = 640
+RESOLUCION_AUTO = 512   # con los recortes de detalle rinde más que 640 y entra sin «Ahorrar VRAM»
 PERDIDA = re.compile(r"loss=([0-9.]+)")
 DISPARADOR = re.compile(r"[\w .()-]{2,40}")
 NOMBRE_DATASET = re.compile(r"[\w][\w .()-]{0,59}")
@@ -157,7 +160,7 @@ def pasos_sugeridos(cantidad):
 
 
 def minutos_estimados(pasos, resolucion):
-    factor = {384: 0.8, 448: 1.0, 512: 1.3, 640: 2.0}.get(resolucion, 1.0)
+    factor = {384: 0.8, 448: 1.0, 512: 0.95, 640: 2.0}.get(resolucion, 1.0)
     return round(pasos * factor / 60 + 3)
 
 
@@ -461,6 +464,25 @@ class Entrenador:
         path = self.jobs / "retratos" / nombre
         return path if nombre and path.is_file() else None
 
+    def _sumar_diseno(self, tarea, carpeta):
+        """Las imágenes del diseño que pasó el usuario (guardadas con guardar_retrato) entran al dataset como
+        «referencia-usuario-…»: mandan sobre todo lo demás. Una hoja con varias vistas la separa después
+        entrenador/capturas_oficiales.py."""
+        sumadas = 0
+        for nombre in tarea.get("diseno") or []:
+            origen = self.retrato(nombre)
+            if origen is None:
+                continue
+            datos = origen.read_bytes()
+            huella = hashlib.md5(datos).hexdigest()[:10]
+            if any(carpeta.glob(f"referencia-usuario-{huella}.*")) or any(carpeta.glob(f"hojas/referencia-usuario-{huella}.*")):
+                continue
+            (carpeta / f"referencia-usuario-{huella}{origen.suffix}").write_bytes(datos)
+            sumadas += 1
+        if sumadas:
+            self._etapa(f"{sumadas} imagen{'' if sumadas == 1 else 'es'} tuya{'' if sumadas == 1 else 's'} del diseño: "
+                        "mandan en el entrenamiento.")
+
     # Trabajo actual ------------------------------------------------------------------------------
     def trabajo(self):
         datos = leer_json(self.puntero) or {}
@@ -535,7 +557,7 @@ class Entrenador:
                 rango = int(o.get("rango") or 16)
                 lr = max(0.00001, min(0.001, float(o.get("lr") or 0.00012)))
                 resolucion = int(o.get("resolucion") or 448)
-                fuerza = round(max(0.1, min(1.5, float(o.get("fuerza") or 0.9))), 2)
+                fuerza = round(max(0.1, min(1.5, float(o.get("fuerza") or 1.0))), 2)
             except (TypeError, ValueError):
                 raise ValueError("Ajustes inválidos.") from None
             if rango not in RANGOS or resolucion not in RESOLUCIONES:
@@ -582,7 +604,7 @@ class Entrenador:
             return info
 
     # Automático: del nombre del personaje a la LoRA y la ficha -------------------------------------
-    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False):
+    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=()):
         """Suma un personaje a la cola automática: ficha oficial, dataset, entrenamiento y ficha del programa.
         Con video (enlace o archivo), el dataset sale de sus fotogramas y el nombre es opcional.
         cantidad: imágenes del dataset; sin ella, la última elegida (40 la primera vez), y la que llega queda
@@ -613,7 +635,8 @@ class Entrenador:
                 raise ValueError(f"«{consulta}» ya está en la cola.")
             self.cola.append({"consulta": consulta, "cantidad": cantidad, "origen": origen, "video": video,
                               "retrato": self.retrato(retrato) and Path(str(retrato)).name or "",
-                              "retrato_nuevo": bool(retrato_nuevo)})
+                              "retrato_nuevo": bool(retrato_nuevo),
+                              "diseno": [Path(str(d)).name for d in diseno or () if self.retrato(d)][:MAXIMO_DISENO]})
             self._guardar_cola()
             if not (self.hilo and self.hilo.is_alive()):
                 self.hilo = threading.Thread(target=self._trabajar_cola, name="lora-automatica", daemon=True)
@@ -656,7 +679,8 @@ class Entrenador:
         with self.lock:
             return {"actual": copy.deepcopy(self.auto) if self.auto else None,
                     "cola": [c["consulta"] + (" (del video)" if c.get("video") else "")
-                             + (" (con retrato)" if c.get("retrato") else "") for c in self.cola],
+                             + (" (con retrato)" if c.get("retrato") else "")
+                             + (f" ({len(c['diseno'])} del diseño)" if c.get("diseno") else "") for c in self.cola],
                     "pedidos": [c["consulta"] for c in self.cola],
                     "ultimo": self.auto_ultimo, "pausado": bool(self.pausa),
                     "fallos": copy.deepcopy(self.auto_fallos),
@@ -976,7 +1000,7 @@ class Entrenador:
         return True
 
     def asegurar_modelo(self):
-        """Descarga Anima Turbo v1.1 (el modelo para el que se entrenan las LoRA) si el motor no lo tiene."""
+        """Descarga Anima Base (el modelo sobre el que se entrenan las LoRA) si el motor no lo tiene."""
         models = models_folder(self.paths()[1] or "")
         if not models or (models / "diffusion_models" / BASE).is_file():
             return
@@ -1026,6 +1050,8 @@ class Entrenador:
                 self.auto["carpeta"] = str(carpeta)
                 self.auto["previas"] = [p.name for p in carpeta.iterdir()] if carpeta.is_dir() else []
         carpeta.mkdir(parents=True, exist_ok=True)
+        self._sumar_diseno(tarea, carpeta)
+        self._diseno_oficial(carpeta, nombre, consulta, info.get("personaje") or "")
         actuales = imagenes(carpeta)
         # el entrenador deja solo el fan art casi igual al diseño (CCIP): se juntan más candidatas que las pedidas
         meta = min(80, round(tarea["cantidad"] * 1.5))
@@ -1086,11 +1112,52 @@ class Entrenador:
         self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad)
         return f"«{nombre}»: {cantidad} imágenes del diseño original, entrenamiento iniciado."
 
+    def _diseno_oficial(self, carpeta, nombre, consulta, etiqueta):
+        """Antes que nada, el diseño original de esta versión exacta: las imágenes que señala la wiki de Danbooru, el
+        arte oficial con su autor, y las páginas oficiales (las de ese arte, las del buscador y las que halle Gemini).
+        Las imágenes entran como «oficial-web-»; las de las páginas pasan después por CCIP contra ellas."""
+        from puente import fuentes_extra, gemini
+        self.paginas_diseno = []
+        self._etapa(f"Buscando el diseño oficial de «{nombre}» en sus webs oficiales…", nombre=nombre)
+        guardadas, paginas = 0, []
+        try:
+            filas, paginas = fuentes_extra.design_sources(etiqueta)
+            for fila in filas:
+                archivo = fila["id"] + Path(urlsplit(fila["url"]).path).suffix.lower()
+                if (carpeta / archivo).exists():
+                    continue
+                self._revisar()
+                try:
+                    datos = urlopen(Request(fila["url"], headers={"User-Agent": fuentes_extra.AGENT}), timeout=40).read(40_000_000)
+                except OSError:
+                    continue
+                self.agregar(carpeta.name, archivo, datos)
+                guardadas += 1
+            from puente.nombres import sinonimos
+            nombres = sinonimos(consulta, etiqueta)
+            if gemini.activo():
+                try:
+                    hallado = gemini.buscar(consulta.split(" [")[0])
+                    paginas += [*(hallado.get("paginas") or []), *(hallado.get("fuentes") or [])]
+                except gemini.GeminiError:
+                    pass
+            paginas += fuentes_extra.related_pages(sorted(nombres, key=str.isascii) or [nombre])
+            for pagina in list(dict.fromkeys(paginas))[:14]:
+                self._revisar()
+                self.paginas_diseno += fuentes_extra.page_images(pagina)
+            self.paginas_diseno = list(dict.fromkeys(self.paginas_diseno))[:260]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass   # sin internet o con una web rara se sigue con lo que haya
+        sitios = list(dict.fromkeys(urlsplit(p).hostname or "" for p in paginas))
+        self._etapa(f"Diseño oficial de «{nombre}»: {guardadas} imágenes nuevas y {len(self.paginas_diseno)} por revisar"
+                    + (f" de {', '.join(sitios[:4])}" if sitios else "") + ".", nombre=nombre)
+
     def _capturas_oficiales(self, carpeta, nombre, consulta, etiqueta, serie):
         """Escenas del anime de la web oficial (historia, episodios, especiales de cada temporada): el entrenador
         (capturas_oficiales.py) recorta cada figura y guarda solo las del personaje, comparadas con CCIP contra sus
         imágenes oficiales. Son el trazo y los colores exactos del anime. Si la carpeta no tiene todavía imágenes
         oficiales del personaje, primero baja sus fichas de la web. Si algo falla, se sigue con lo que había."""
+        from puente.refinador import year_of
         python, script = self.paths()[0], script_entrenador("capturas_oficiales.py")
         if not python or not Path(python).is_file() or not script.is_file():
             return
@@ -1100,11 +1167,9 @@ class Entrenador:
             if not hallado.get("nombres"):
                 hallado = resolve(consulta)   # con la etiqueta de booru ya conocida, resolve_for a veces no da nada
             sitio = official_site(hallado.get("series") or [serie or hallado.get("serie", "")])
-            if not sitio:
-                return
             # las fichas oficiales de cada temporada, siempre (el filtro de texto de la búsqueda descartaba la de
             # Horikita de pelo largo por la frase en japonés; el entrenador recorta el texto o la aparta él mismo)
-            if hallado.get("nombres"):
+            if sitio and hallado.get("nombres"):
                 filas = official_images(sitio, hallado["nombres"], hallado.get("nativo", ""))
                 urls = [f["url"] if isinstance(f, dict) else str(f) for f in filas]
                 grandes = {u.replace("_th.", ".") for u in urls}
@@ -1118,7 +1183,7 @@ class Entrenador:
                     except OSError:
                         continue
                     self.agregar(carpeta.name, archivo, datos)
-            escenas = official_stills(sitio)
+            escenas = official_stills(sitio) if sitio else []
         except Exception:  # noqa: BLE001 — sin la web oficial se entrena con lo que hay
             escenas = []
         # las hojas de personaje (del usuario y las oficiales de Danbooru): de cada figura y cara del diseño original
@@ -1130,7 +1195,7 @@ class Entrenador:
             pass
         hojas = [p.resolve().as_uri() for p in sorted((Path(carpeta) / "hojas").glob("*"))
                  if p.suffix.lower() in EXTENSIONES] if (Path(carpeta) / "hojas").is_dir() else []
-        escenas = hojas + list(escenas or [])
+        escenas = hojas + list(getattr(self, "paginas_diseno", None) or []) + list(escenas or [])
         if not escenas:
             return
         self._etapa(f"Buscando a «{nombre}» en {len(escenas)} escenas de la web oficial del anime…", nombre=nombre)
@@ -1140,7 +1205,8 @@ class Entrenador:
         try:
             proceso = subprocess.Popen([python, "-s", "-X", "utf8", "-u", str(script), "--herramientas",
                                         str(self.jobs.parent / "herramientas"), "--carpeta", str(carpeta),
-                                        "--urls", str(lista)],
+                                        "--urls", str(lista),
+                                        *(["--version"] if year_of(etiqueta) else [])],
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        env=env, text=True, encoding="utf-8", errors="replace",
                                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
@@ -1501,6 +1567,7 @@ class Entrenador:
             if carpeta.exists():
                 shutil.rmtree(carpeta)
             provisorio.rename(carpeta)
+            self._sumar_diseno(tarea, carpeta)
         finally:
             self.subproceso = 0
             if provisorio.exists():

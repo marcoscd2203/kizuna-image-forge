@@ -62,6 +62,8 @@ PASOS_SEGUNDO_INTENTO = 400   # el segundo intento suma estos pasos (hasta PASOS
 PASOS_TOPE = 1400
 AJUSTE = {"peso_maximo": PESO_REFERENCIA_MAXIMO, "parecido": PARECIDO_FAN_ART}
 PARTE_REFERENCIAS = 0.4  # con pocas referencias, su peso sube hasta que sean ~40 % de lo que ve el entrenamiento
+REFERENCIAS_DETALLE = 6  # de cuántas imágenes del diseño salen recortes de detalle
+PARTE_DISENO = 0.6  # con imágenes del usuario, el diseño original y sus recortes son esta parte de lo que ve la LoRA
 LADO_CARA = 160  # recortes de cara más chicos que esto no enseñan nada
 LADO_CARA_GUARDADO = 512  # los más chicos se agrandan a esto (las oficiales de cuerpo entero suelen ser chicas)
 ANCHOS_CARA = 2.0  # lado del recorte, en anchos de cara: el detector marca ojos y nariz, esto suma pelo y cuello
@@ -420,6 +422,9 @@ def sin_texto(muestras, o):
     por debajo de PISO_TEXTO, se quedan las de menos texto y su descripción lo nombra."""
     from video_dataset import TEXTO, UMBRAL_TEXTO, recortar_texto
     puntaje, encontradas, recortadas = {}, {}, 0
+    # las del usuario quedan como están: los copos y adornos de Snow Miku pasaban por «firma» y su imagen salía
+    propias_usuario = [m for m in muestras if del_usuario(m)]
+    todas, muestras = muestras, [m for m in muestras if not del_usuario(m)]
     for m in muestras:
         txt = m.with_suffix(".txt")
         texto = txt.read_text(encoding="utf-8-sig") if txt.is_file() else ""
@@ -457,7 +462,7 @@ def sin_texto(muestras, o):
         print(f"Sin el etiquetador WD ({error}): las imágenes con texto se buscan solo en las descripciones.",
               flush=True)
     sucias = sorted((m for m in muestras if puntaje[m] > 0), key=lambda m: -puntaje[m])
-    piso = min(len(muestras), max(MINIMO, PISO_TEXTO))
+    piso = max(0, min(len(todas), max(MINIMO, PISO_TEXTO)) - len(propias_usuario))
     sobran = max(0, len(muestras) - piso)
     fuera = set(sucias[:sobran])
     for m in sucias[:sobran]:
@@ -468,12 +473,17 @@ def sin_texto(muestras, o):
               "su descripción lo nombra para que la LoRA no lo aprenda.", flush=True)
     if fuera:
         print(f"{len(fuera)} imágenes con texto o marco fuera del entrenamiento.", flush=True)
-    return [m for m in muestras if m not in fuera]
+    return [m for m in todas if m not in fuera]
 
 
 DEGRADADAS = set()   # «oficial-*» de otro medio en un dataset con referencias del anime (ver jerarquia)
 PESO_REF = {"valor": PESO_REFERENCIA}
 COLOR_OJOS = {"valor": ""}   # el del anime: reemplaza en las descripciones los colores de ojos del fan art
+
+
+def del_usuario(imagen):
+    """Imagen que pasó el usuario como diseño: es la verdad, ningún filtro la aparta ni la recorta."""
+    return imagen.stem.lower().startswith("referencia-")
 
 
 def referencia(imagen):
@@ -548,7 +558,8 @@ def una_figura(muestras, o):
     video y las oficiales); el recorte reemplaza a la imagen y conserva su nombre, así sigue pesando como
     referencia, captura o fan art. Si ninguna figura se parece lo bastante, la imagen sale. Las figuras diminutas
     salen salvo que sean referencias. Sin el modelo, todo sigue como estaba."""
-    candidatas = [m for m in muestras if not m.stem.lower().startswith(("cara-", "busto-", "medio-"))]
+    candidatas = [m for m in muestras if not m.stem.lower().startswith(("cara-", "busto-", "medio-", "detalle-"))
+                  and not del_usuario(m)]
     if not candidatas:
         return muestras
     try:
@@ -681,7 +692,7 @@ def fidelidad(o, trabajo):
 
 
 ROPA_GENERICA = {"school_uniform", "uniform", "serafuku", "shirt", "skirt", "jacket", "long_sleeves", "short_sleeves"}
-COBERTURA_ROPA = 0.5   # parte de las prendas del diseño que la muestra tiene que mostrar
+COBERTURA_ROPA = 0.6   # parte de las prendas del diseño que la muestra tiene que mostrar
 
 
 def cobertura_ropa(o, trabajo):
@@ -904,7 +915,10 @@ def otra_temporada(muestras, o):
     if not cuenta or len({largo_pelo(m) for m in refs} - {""}) < 2:
         return muestras
     mayoria = cuenta.most_common(1)[0][0]
-    fuera = [m for m in refs if largo_pelo(m) not in ("", mayoria)]
+    suyas = {largo_pelo(m) for m in refs if del_usuario(m)} - {""}
+    if len(suyas) == 1:
+        mayoria = suyas.pop()   # la versión que eligió el usuario
+    fuera = [m for m in refs if largo_pelo(m) not in ("", mayoria) and not del_usuario(m)]
     if fuera:
         nota = (f"Referencias de otra versión del diseño (pelo {largo_pelo(fuera[0])}) fuera del entrenamiento: "
                 f"{', '.join(m.name for m in fuera[:4])}. Manda la del dataset (pelo {mayoria}).")
@@ -944,6 +958,48 @@ def con_peso(muestras):
     return [m for m in muestras for _ in range(peso(m))]
 
 
+def del_diseno(imagen):
+    """El diseño original o un recorte suyo («cara-referencia-1», «detalle-oficial-web-…»)."""
+    return referencia(imagen) or re.sub(r"^(cara|busto|medio|detalle)-", "", imagen.stem.lower()).startswith(
+        ("referencia-", "oficial-"))
+
+
+def equilibrar(muestras, o):
+    """Con imágenes del usuario, el diseño original es la mayoría de lo que ve el entrenamiento: se repite entero
+    hasta llegar a PARTE_DISENO. El fan art suma poses y ángulos, no decide cómo es el traje."""
+    diseno = [m for m in muestras if del_diseno(m)]
+    otras = len(muestras) - len(diseno)
+    if not diseno or not any(del_usuario(m) for m in muestras):
+        return muestras
+    vueltas = math.ceil(PARTE_DISENO * otras / ((1 - PARTE_DISENO) * len(diseno)))
+    for _ in range(max(0, min(4, vueltas) - 1)):
+        muestras = muestras + diseno
+    print(f"El diseño original es el {sum(map(del_diseno, muestras)) / len(muestras):.0%} de lo que ve el entrenamiento.",
+          flush=True)
+    return muestras
+
+
+def descripciones(muestras, o):
+    """Las descripciones en el orden de las muestras. Las repeticiones de una imagen del diseño alternan la completa
+    con una corta (disparador, encuadre y fondo): así el disparador solo también trae el diseño y no depende de que el
+    prompt nombre cada adorno."""
+    vistas, textos = Counter(), []
+    for m in muestras:
+        texto = descripcion(m, o.disparador, o.base_texto)
+        vistas[m] += 1
+        if vistas[m] % 2 == 0 and del_diseno(m):
+            partes = [t.strip() for t in texto.split(",") if t.strip()]
+            cortas = [t for t in partes if clave(t) in ("1girl", "1boy", "solo", "adult", clave(o.disparador))
+                      or ENCUADRE.search(clave(t)) or FONDO.search(t.lower())]
+            texto = ", ".join(cortas)
+        textos.append(texto)
+    return textos
+
+
+ENCUADRE = re.compile(r"^(full_body|upper_body|portrait|close-up|cowboy_shot|standing|from_behind|from_side|"
+                      r"head_out_of_frame|looking_back)$")
+
+
 def limitar_fan_art(muestras, o):
     """Con imágenes fieles de sobra, el fan art se limita a la mitad de ellas (los boorus primero, la web y
     Pinterest al final): cada dibujante le enseña otra cara y la LoRA termina con un diseño propio."""
@@ -973,7 +1029,15 @@ RETRATO = re.compile(r"(^|[,_ ])(portrait|close-up|face_focus|eye_focus)($|[,_ ]
 
 
 def caja_cara(rgb, detector):
-    """(x, y, ancho) de la cara más grande en píxeles de la imagen, o None."""
+    """(x, y, ancho) de la cara más grande en píxeles de la imagen, o None. Con el detector YOLO (encuentra las
+    inclinadas y las de estilos raros: 20 de 20 en Snow Miku 2027 contra 16 del clásico), la caja se lleva a la medida
+    del clásico, que es con la que están calibrados los recortes."""
+    if hasattr(detector, "caras"):
+        caras = detector.caras(rgb)
+        if not caras:
+            return None
+        x, y, w, h = max(caras, key=lambda c: c[2] * c[3])
+        return max(0, int(x - 0.14 * w)), max(0, int(y - 0.12 * h)), int(w * 1.28)
     import cv2
     alto, ancho = rgb.shape[:2]
     escala = 960 / max(alto, ancho)
@@ -1056,6 +1120,11 @@ def caras_fieles(muestras, o):
     except (FileNotFoundError, ImportError):
         return []
     detector = cv2.CascadeClassifier(str(xml))
+    try:
+        from identificar_imagen import CarasYolo
+        detector = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+    except Exception as error:  # noqa: BLE001 — sin YOLO sigue el clásico
+        print(f"Sin el detector YOLO ({error}): las caras se buscan con el clásico.", flush=True)
     destino = Path(o.trabajo) / "caras"
     destino.mkdir(parents=True, exist_ok=True)
     salida = []
@@ -1122,6 +1191,46 @@ def caras_fieles(muestras, o):
     return salida
 
 
+def detalles_fieles(muestras, o):
+    """De cada imagen del usuario y de las oficiales de cuerpo entero, los recortes de detalle (entrenador/detalles.py):
+    a 512 px los adornos, el ruedo y el calzado del diseño miden 15-20 px y la LoRA los inventaba."""
+    refs = [m for m in muestras if referencia(m)]
+    refs = sorted(refs, key=lambda m: not del_usuario(m))[:REFERENCIAS_DETALLE]
+    if not refs:
+        return []
+    try:
+        import detalles
+        import numpy as np
+        import segmentar
+        from identificar_imagen import CarasYolo
+        segmentador = segmentar.Segmentador(segmentar.carpeta_de(herramientas(o)))
+        caras = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+        wd = etiquetador_wd(o)
+    except Exception as error:  # noqa: BLE001 — sin las herramientas se entrena con las imágenes enteras
+        print(f"Sin recortes de detalle ({error}).", flush=True)
+        return []
+    destino = Path(o.trabajo) / "caras"
+    destino.mkdir(parents=True, exist_ok=True)
+    salida = []
+    for n, imagen in enumerate(refs, 1):
+        fase("preparar", n / len(refs), f"Detalles del diseño ({n} de {len(refs)})")
+        try:
+            rgb = np.array(imagen_rgb(imagen))
+            if max(rgb.shape[:2]) < 640:
+                continue
+            mascara = segmentador.mascara(rgb)
+            caja = caja_cara(rgb, caras)
+            if caja and caja[2] > 0.4 * min(rgb.shape[:2]):
+                continue   # ya es un primer plano
+            propias = [t.strip() for t in descripcion(imagen, o.disparador, o.base_texto).split(",") if t.strip()]
+            salida += detalles.recortar_detalles(imagen, rgb, mascara, caja, propias, wd, destino, clave)
+        except Exception:  # noqa: BLE001 — una imagen rara no frena el entrenamiento
+            logging.exception("No se pudo recortar %s", imagen.name)
+    if salida:
+        print(f"{len(salida)} recortes de detalle de {len(refs)} imágenes del diseño (adornos, traje, calzado).", flush=True)
+    return salida
+
+
 def _mayoria(textos, disparador):
     cuenta = Counter(t for texto in textos for t in dict.fromkeys(x.strip().lower() for x in texto.split(",")) if t)
     return [t for t, n in cuenta.most_common()
@@ -1139,6 +1248,11 @@ def etiquetas_comunes(textos, disparador, oficiales=()):
     con_largo = any(t in largos for t in comunes)  # dos largos de pelo se contradicen: manda el del dataset
     extra = [t for t in _mayoria(oficiales, disparador)
              if t not in comunes and not (con_largo and t in largos)] if oficiales else []
+    # con una o dos referencias, un error del etiquetador pasaba por rasgo: Snow Miku salió con orejas de gato porque
+    # vio «animal_ears» en el moño de una imagen de veinte
+    if len(textos) >= 8 and len(oficiales) <= 3:
+        veces = Counter(t for texto in textos for t in {x.strip().lower() for x in texto.split(",")})
+        extra = [t for t in extra if veces[t] > 1 or not RASGO.search(t)]
     # El escote del traje se ve en pocos cuadros (la capa, el pelo o el encuadre lo tapan): con uno de cada siete
     # ya es del diseño (Miku Lucky Bon Bon lo tiene en ~1/5 de los fotogramas del video).
     cuenta = Counter(t for texto in textos for t in dict.fromkeys(x.strip().lower() for x in texto.split(",")) if t)
@@ -1319,6 +1433,29 @@ def liberar_comfy(puerto):
         pass  # ComfyUI apagado: la GPU ya está libre
 
 
+def normalizar_dataset(nodes_train, unet):
+    """Parche para el nodo de entrenamiento de ComfyUI (0.47): con imágenes de distintos tamaños usa los latentes
+    crudos del VAE, sin la media y el desvío por canal que el modelo espera (process_latent_in). Anima recibía datos
+    con el doble de contraste (desvío 1,73 en vez de 0,81): todas las LoRA quemaban la imagen desde 0,6 y la
+    calibración las bajaba a 0,45, donde el diseño casi no se ve (Snow Miku 2027, 18-12-2026). Devuelve None si
+    ComfyUI ya lo hace."""
+    import inspect
+    if "process_latent_in" in inspect.getsource(nodes_train):
+        return None
+    iniciar = nodes_train.TrainSampler.__init__
+
+    def con_escala(self, *args, real_dataset=None, **kwargs):
+        if real_dataset is not None:
+            listos = []
+            for latente in real_dataset:
+                cinco = latente if latente.ndim == 5 else latente.unsqueeze(2)
+                normal = unet.model.process_latent_in(cinco.float()).to(latente.dtype)
+                listos.append(normal if latente.ndim == 5 else normal.squeeze(2))
+            real_dataset = listos
+        iniciar(self, *args, real_dataset=real_dataset, **kwargs)
+    return patch.object(nodes_train.TrainSampler, "__init__", con_escala)
+
+
 def modelo(carpetas, tipo, nombre):
     import folder_paths
     ruta = folder_paths.get_full_path(tipo, nombre)
@@ -1358,8 +1495,9 @@ def entrenar(o):
     solo_caras = [m for m in caras if m.stem.startswith("cara-")]
     if solo_caras:
         print(f"{len(solo_caras)} recortes de cara de las imágenes fieles, con peso ×{PESO_CARA}.", flush=True)
-    muestras = con_peso(muestras + caras)
-    textos = [descripcion(m, o.disparador, o.base_texto) for m in muestras]
+    detalle = detalles_fieles(muestras, o)
+    muestras = equilibrar(con_peso(muestras + caras + detalle), o)
+    textos = descripciones(muestras, o)
     sin_descripcion = sum(not m.with_suffix(".txt").is_file() for m in muestras)
     if sin_descripcion:
         print(f"{sin_descripcion} imágenes sin archivo de descripción. Revisá que todas muestren el diseño original: "
@@ -1434,6 +1572,9 @@ def entrenar(o):
             return original(patcher, existente, algoritmo, dtype, rango)
 
     parches = [patch.object(nodes_train, "_setup_lora_adapters_bypass", solo_bloques)]
+    escala = normalizar_dataset(nodes_train, unet)
+    if escala is not None:
+        parches.append(escala)
     try:
         from comfy_kitchen.backends.eager.rope import rms_rope_split_half
         if hasattr(comfy.quant_ops, "ck"):
@@ -1526,7 +1667,7 @@ ROPA = re.compile(r"(^|[_ ])(dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|
                   # el escote es del traje (Miku Lucky Bon Bon): con otra ropa no tiene que quedar
                   r"cleavage|cutout|neckline|plunging|warmers|beanie|breastplate|pauldrons|gauntlets|bracer|armlet|"
                   r"overalls|suspenders|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
-                  r"blazer|loafers|mary_janes|heels|slippers|leggings|stockings|kneehighs|uwabaki)($|[_ ])")
+                  r"headdress|blazer|loafers|mary_janes|heels|slippers|leggings|stockings|kneehighs|uwabaki)($|[_ ])")
 SUJETOS = {"1girl", "1boy", "1other", "girl", "boy", "woman", "man", "adult", "solo"}
 # Escenas de calibración tomadas de las opciones de escena: la LoRA tiene que aguantar el traje propio, otro traje
 # y otro fondo/luz. Si quema en cualquiera, no sirve para las opciones de escena ni para un prompt nuevo.
@@ -1549,7 +1690,7 @@ def rasgos_y_ropa(etiquetas):
     return sin_ojos_repetidos(sin_colores_repetidos(sin_genericas(rasgos)))[:MAXIMO_RASGOS], sin_genericas(ropa)[:MAXIMO_ROPA]
 
 
-MAXIMO_RASGOS, MAXIMO_ROPA = 14, 16   # la ropa prenda por prenda: blazer, moño, medias y calzado incluidos
+MAXIMO_RASGOS, MAXIMO_ROPA = 18, 22   # la ropa prenda por prenda: blazer, moño, medias y calzado incluidos
 
 
 def sin_ojos_repetidos(rasgos):
@@ -1844,6 +1985,7 @@ def generar_muestra(o, destino):
     escenas: por encima, la LoRA sobresatura, borra el lineart o impone el fondo y la ropa del dataset. La referencia
     no es el modelo sin LoRA porque sin ella sale otra chica. Devuelve la fuerza elegida y la tabla (peor escena).
     """
+    import numpy as np
     import torch
     from PIL import Image
     import comfy.model_management as memoria
@@ -1854,7 +1996,11 @@ def generar_muestra(o, destino):
     memoria.unload_all_models()
     gc.collect()
     memoria.soft_empty_cache()
-    turbo = "turbo" in o.modelo_base.lower()
+    # se entrena sobre Base, pero se prueba con el modelo con el que se generan las imágenes
+    import folder_paths
+    instalados = folder_paths.get_filename_list("diffusion_models")
+    prueba = TURBO if TURBO in instalados else next((m for m in instalados if "anima-turbo" in m.lower()), o.modelo_base)
+    turbo = "turbo" in prueba.lower()
     pasos, cfg = (12, 1.0) if turbo else (30, 4.0)
     serie = candidatas(o.fuerza)
     # sin LoRA (todas menos la primera escena) + fuerza mínima + cada fuerza a probar; la prueba corta antes si sirve
@@ -1863,7 +2009,7 @@ def generar_muestra(o, destino):
     print(f"Calibrando la fuerza de la LoRA en {len(ESCENAS)} escenas (traje propio, otro traje, otro fondo)…",
           flush=True)
     with torch.inference_mode():
-        base = nodes.UNETLoader().load_unet(o.modelo_base, "default")[0]
+        base = nodes.UNETLoader().load_unet(prueba, "default")[0]
         lora = comfy.utils.load_torch_file(str(o.salida), safe_load=True)
         clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
         positivos = [nodes.CLIPTextEncode().encode(clip, para_anima(prompt_muestra(o, e)))[0] for e in ESCENAS]
@@ -1912,6 +2058,10 @@ def generar_muestra(o, destino):
         if control:
             print(f"Control de traje: el color {control[0]} ocupa {control[1]:.0%} con el traje oficial.", flush=True)
         o.calibracion_fuga = {}
+        # con el traje propio, los colores del diseño no son una quemadura: el tope es lo saturado del arte oficial
+        propias = [saturacion(np.array(imagen_rgb(m))) for m in getattr(o, "referencias_fieles", [])[:8] if m.is_file()]
+        if propias:
+            saturadas[0] = max(saturadas[0], float(np.median(propias)))
         tabla, elegida, pixeles = {}, serie[-1], minimas[0]
         for fuerza in serie[:-1]:
             peor, primera, colada, quemado, liso = 9.0, None, 0.0, 0.0, 0.0
@@ -1959,7 +2109,7 @@ def generar_muestra(o, destino):
     elif elegida < o.fuerza:
         o.notas.append(f"A {o.fuerza:.2f} la LoRA quemaba alguna escena (trazo, colores saturados o fondo): la ficha usa "
                        f"{elegida:.2f}, que aguanta cambio de traje y de fondo.")
-    print(f"Muestra guardada a fuerza {elegida:.2f} ({o.modelo_base.rsplit('.', 1)[0]}).", flush=True)
+    print(f"Muestra guardada a fuerza {elegida:.2f} ({prueba.rsplit('.', 1)[0]}).", flush=True)
     return elegida, tabla
 
 
@@ -1977,10 +2127,10 @@ def main():
     a.add_argument("--lr", type=float, default=0.00012)
     a.add_argument("--resolucion", type=int, default=448)
     a.add_argument("--semilla", type=int, default=41222)
-    a.add_argument("--modelo-base", default=TURBO)
+    a.add_argument("--modelo-base", default="anima-base-v1.0.safetensors")
     a.add_argument("--bf16", action="store_true")
     a.add_argument("--descarga", action="store_true", help="descarga bloques a RAM (menos VRAM, más lento)")
-    a.add_argument("--fuerza", type=float, default=0.9, help="fuerza máxima: la calibración baja desde acá hasta que la LoRA no queme la imagen")
+    a.add_argument("--fuerza", type=float, default=1.0, help="fuerza máxima: la calibración baja desde acá hasta que la LoRA no queme la imagen")
     a.add_argument("--sin-muestra", action="store_true", help="no generar la imagen de muestra al terminar")
     a.add_argument("--puerto", type=int, default=8188)
     a.add_argument("--marca", default="")
