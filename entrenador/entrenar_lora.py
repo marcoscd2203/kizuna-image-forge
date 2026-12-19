@@ -76,6 +76,7 @@ FUERZA_MINIMA = 0.4  # la calibración no baja de acá
 TRAZO_MINIMO = 0.9  # nitidez mínima respecto de la fuerza más baja para aceptar una fuerza
 SATURACION_MAXIMA = 1.3  # una LoRA quemada de verdad pasa de 1,6 y además pierde trazo; con 1,12 se descartaban
 # fuerzas nítidas y más fieles. Es la saturación de la figura que se tolera por encima de la fuerza más baja (colores quemados)
+VISTAS_POR_IMAGEN, PASOS_DISENO_TOPE = 9.5, 1000
 QUEMADA = 0.6  # por debajo de esto, ya un escalón sobre la mínima, la LoRA está sobreentrenada
 FONDO_CLARO = 0.97  # gris por encima de esto se toma como fondo y no cuenta para la nitidez
 LISO = 0.45  # parte del borde con su color más común para tomar el fondo como liso (la figura tapa el resto)
@@ -295,7 +296,7 @@ CUENTAS = ("1girl", "1boy", "1other")
 # Pelo, ojos y cuerpo: lo que la LoRA tiene que atar al disparador.
 RASGO = re.compile(r"(^|[_ ])(hair|bangs|ponytail|twintails|braids?|bun|sidelocks|ahoge|ears|horns|tail|wings|halo|"
                    r"eyes|pupils|heterochromia|skin|mole|freckles|scar|tattoo|fang|breasts|chest|eyebrows|eyelashes|"
-                   r"hairband|hairclip|headband|hairpin|scrunchie|antenna)($|[_ ])")
+                   r"hairband|hairclip|headband|hairpin|scrunchie|antenna|two_side_up|one_side_up|quad_tails|short_twintails)($|[_ ])")
 MAXIMO_ETIQUETAS = 30
 
 
@@ -738,7 +739,8 @@ def paleta_ropa(pedidas, generales):
         if not m or generales.get(pedida, 0) >= PALETA_VISTA:
             continue
         otras = {t: p for t, p in generales.items() if p >= PALETA_VISTA and PRENDA_COLOR.match(t)
-                 and PRENDA_COLOR.match(t).group(2) == m.group(2) and t != pedida}
+                 and PRENDA_COLOR.match(t).group(2) == m.group(2) and t != pedida
+                 and t not in pedidas}   # el diseño puede llevar los dos: moño rosa y moños blancos
         if otras:
             reforzar.append(pedida)
             negar.append(max(otras, key=otras.get))
@@ -1513,6 +1515,10 @@ def entrenar(o):
     print(f"Dataset: {len(muestras)} imágenes (con el peso de las referencias), resolución {o.resolucion}px, "
           "encuadres conservados.",
           flush=True)
+    # con el diseño del usuario, cada imagen se tiene que ver unas 9,5 veces: con 7,5 el ruedo de corazones de Snow
+    # Miku 2027 se perdía, y los pasos fijos quedaban cortos al sumar referencias
+    if any(del_usuario(m) for m in muestras):
+        o.pasos = max(o.pasos, min(PASOS_DISENO_TOPE, round(VISTAS_POR_IMAGEN * len(muestras) / 50) * 50))
 
     import torch
     from safetensors.torch import save_file
