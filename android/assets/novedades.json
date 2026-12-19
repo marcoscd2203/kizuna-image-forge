@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.65",
+   "codigo": 265,
+   "fecha": "19-12-2026",
+   "cambios": [
+    {
+     "titulo": "Prueba del actualizador",
+     "detalle": "Igual que la 2.64. Sirve para comprobar que la app se actualiza sola desde la PC y que el aviso suena con el tono nuevo."
+    }
+   ]
+  },
+  {
    "version": "2.64",
    "codigo": 264,
    "fecha": "18-12-2026",
