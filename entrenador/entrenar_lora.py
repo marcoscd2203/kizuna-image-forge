@@ -1672,7 +1672,7 @@ SUJETOS = {"1girl", "1boy", "1other", "girl", "boy", "woman", "man", "adult", "s
 # Escenas de calibración tomadas de las opciones de escena: la LoRA tiene que aguantar el traje propio, otro traje
 # y otro fondo/luz. Si quema en cualquiera, no sirve para las opciones de escena ni para un prompt nuevo.
 ESCENAS = (
-    "{ropa}, solo, full body, standing, front view, simple background",
+    "{ropa}, solo, full body, standing, front view, simple background, white background",
     "school_uniform, serafuku, pleated_skirt, solo, cowboy_shot, sitting, classroom, indoors, desk, window, daylight",
     "winter_clothes, coat, scarf, solo, upper_body, walking, from_side, city, street, night, neon_lights",
 )
@@ -1891,12 +1891,26 @@ def enmarcar(pixeles, color, lado=1024):
     return Image.alpha_composite(lienzo, Image.merge("RGBA", (*Image.new("RGB", (lado, lado), claro).split(), fina)))
 
 
+def figura_de(pixeles):
+    """Máscara del dibujo sin el fondo liso, sea del color que sea. Antes solo se descartaba el fondo blanco: con uno
+    negro, todo ese negro contaba como personaje y daba la LoRA por quemada (Snow Miku 2027 quedó a 0,40 cuando a
+    1,0 salía perfecta)."""
+    import numpy as np
+    rgb = pixeles.astype(np.int16)
+    borde = np.concatenate([rgb[:6].reshape(-1, 3), rgb[-6:].reshape(-1, 3), rgb[:, :6].reshape(-1, 3), rgb[:, -6:].reshape(-1, 3)])
+    color = np.median(borde, axis=0)
+    figura = rgb.mean(2) < FONDO_CLARO * 255
+    if (np.abs(borde - color).max(1) < 18).mean() > 0.6:
+        figura &= np.abs(rgb - color).max(2) >= 18
+    return figura
+
+
 def nitidez(pixeles):
     """Energía de trazo (laplaciano) de la figura. Una LoRA pasada de fuerza borra el lineart y la baja."""
     import numpy as np
     gris = pixeles.astype(np.float32).mean(2) / 255
     borde = np.abs(4 * gris[1:-1, 1:-1] - gris[:-2, 1:-1] - gris[2:, 1:-1] - gris[1:-1, :-2] - gris[1:-1, 2:])
-    figura = gris[1:-1, 1:-1] < FONDO_CLARO
+    figura = figura_de(pixeles)[1:-1, 1:-1]
     return float(borde[figura].mean()) if figura.any() else 0.0
 
 
@@ -1905,7 +1919,7 @@ def saturacion(pixeles):
     import numpy as np
     rgb = pixeles.astype(np.float32) / 255
     maximo, minimo = rgb.max(2), rgb.min(2)
-    figura = rgb.mean(2) < FONDO_CLARO
+    figura = figura_de(pixeles)
     valor = (maximo - minimo) / (maximo + 1e-6)
     return float(valor[figura].mean()) if figura.any() else 0.0
 
@@ -1942,7 +1956,7 @@ def fraccion_color(pixeles, color):
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     tono = np.where(maximo == r, (g - b) / delta % 6, np.where(maximo == g, (b - r) / delta + 2, (r - g) / delta + 4))
     tono = tono * 60
-    figura = rgb.mean(2) < FONDO_CLARO
+    figura = figura_de(pixeles)
     vivo = figura & (delta / (maximo + 1e-6) > 0.35) & (maximo > 0.25)
     desde, hasta = TONOS[color]
     dentro = (tono >= desde) | (tono < hasta) if desde > hasta else (tono >= desde) & (tono < hasta)

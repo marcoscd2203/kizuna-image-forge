@@ -5,19 +5,22 @@
  * clave adentro del programa la saca cualquiera. El programa manda su pedido y el Worker lo pasa a Gemini.
  *
  * Como la dirección también es pública, solo acepta los tres pedidos del entrenador (buscar al personaje, etiquetar
- * el diseño, comparar la muestra) y tiene topes por conexión y por día. No guarda nombres, imágenes ni respuestas:
- * en KV quedan solo contadores, con la IP pasada por un hash que cambia cada día.
+ * el diseño, comparar la muestra) y tiene topes por conexión y por día. El Worker no guarda nombres, imágenes ni
+ * respuestas: en KV quedan solo contadores, con la IP pasada por un hash que cambia cada día. Aparte, Cloudflare lleva
+ * su registro de visitas (Observability), sin el contenido de los pedidos.
  *
  * Configuración (panel del Worker, Settings):
  *   GEMINI_API_KEY  secreto, obligatorio
  *   LIMITES         espacio KV, obligatorio: sin contadores no atiende
  *   POR_DIA         opcional, pedidos por día entre todos (400)
  *   POR_PERSONA     opcional, pedidos por día y conexión (40)
- *   MODELO          opcional (gemini-2.5-flash)
+ *   MODELO          opcional, el primero que se prueba (si falla, sigue con MODELOS)
  *   APAGADO         opcional, "1" lo apaga sin borrarlo
  */
 const GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models/";
-const MODELO = "gemini-2.5-flash";
+// En orden: si uno no tiene cupo (429), fue retirado (404), está caído o tarda, sigue el próximo.
+const MODELOS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const ESPERA = 35_000;             // ms por intento; el programa espera 150 s en total
 const MAX_BYTES = 8_000_000;       // 8 imágenes de 1024 px en JPEG entran de sobra
 const MAX_TEXTO = 12_000;
 const MAX_IMAGENES = 9;
@@ -98,16 +101,34 @@ export default {
     // se cuenta antes de llamar a Google: un pedido que falla también gasta
     await Promise.all([env.LIMITES.put(total, String(usados + 1), vence), env.LIMITES.put(propia, String(mios + 1), vence)]);
 
-    let respuesta;
-    try {
-      respuesta = await fetch(`${GOOGLE}${env.MODELO || MODELO}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify(cuerpo),
-      });
-    } catch { return error(502, "Google no responde."); }
-    if (respuesta.status === 429) return error(429, "Se acabó el cupo de Google por hoy.");
-    if (!respuesta.ok) return error(502, `Google respondió ${respuesta.status}.`);   // sin el detalle: puede nombrar la cuenta
+    let respuesta = null;
+    const estados = [];
+    const modelos = [...new Set([env.MODELO, ...MODELOS].filter(Boolean))].slice(0, 4);
+    const intentos = modelos.map((modelo) => ({ modelo, pedido: cuerpo }));
+    // el buscador de Google tiene cupo aparte, que las claves gratuitas no traen: sin él, Gemini contesta con lo que
+    // sabe y la búsqueda en la web la hace el programa
+    if (cuerpo.tools) {
+      const { tools, ...sinBuscador } = cuerpo;
+      intentos.push(...modelos.map((modelo) => ({ modelo, pedido: sinBuscador })));
+    }
+    const limite = Date.now() + 110_000;
+    for (const { modelo, pedido } of intentos) {
+      if (Date.now() > limite) break;
+      try {
+        const r = await fetch(`${GOOGLE}${modelo}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          body: JSON.stringify(pedido),
+          signal: AbortSignal.timeout(ESPERA),
+        });
+        if (r.ok) { respuesta = r; break; }
+        estados.push(r.status);
+        if ([400, 401, 403].includes(r.status)) break;   // la clave o el pedido: otro modelo no lo arregla
+      } catch { estados.push("sin respuesta"); }
+    }
+    // sin el detalle de Google: puede nombrar la cuenta
+    if (!respuesta && estados.includes(429)) return error(429, "Se acabó el cupo de Google por ahora.");
+    if (!respuesta) return error(502, `Google no pudo responder (${estados.join(", ")}).`);
     return new Response(respuesta.body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
   },
 };

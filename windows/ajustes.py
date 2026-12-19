@@ -740,7 +740,7 @@ class SettingsPage(Page):
                     "el diseño oficial y compara la muestra de cada LoRA con él para corregir la ficha. A Google van el "
                     "nombre, las imágenes de referencia del dataset y esa muestra; nunca lo que generás ni tu galería. "
                     "Funciona sin clave por el servicio de Kizuna, con un tope por día; con tu clave (queda en esta PC) "
-                    "va directo a Google y sin ese tope.",
+                    "va directo a Google, con tu propio cupo.",
                     icon="search")
         self.gemini_key = QLineEdit(gemini.clave(), placeholderText="Pegá tu clave de API de Gemini")
         self.gemini_key.setEchoMode(QLineEdit.EchoMode.Password)
