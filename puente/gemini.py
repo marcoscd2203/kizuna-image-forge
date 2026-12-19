@@ -24,6 +24,7 @@ API = "https://generativelanguage.googleapis.com/v1beta"
 MODELO = "gemini-flash-latest"
 MODELO_RESPALDO = "gemini-flash-lite-latest"  # sin cupo, retirado o caído el primero
 TIMEOUT = 60
+ESPERA_PRIMERO = 35  # el Flash a veces queda colgado; pasado esto contesta el Flash-Lite
 ESPERA_SERVIDOR = 150  # el servicio de Kizuna prueba varios modelos, uno tras otro
 # El Worker de Cloudflare que tiene la clave (nube/kizuna-ia): con esta dirección puesta, todas las instalaciones usan
 # Gemini sin cargar nada. Vacía, solo con clave propia. La clave propia, si está, va directo a Google y no lo usa.
@@ -292,12 +293,14 @@ def ver(pedido, imagenes):
 
 
 def _post_propia(cuerpo, llave, espera):
-    """Con la clave del usuario: el Flash elegido y, si no tiene cupo, fue retirado o está caído, el Flash-Lite."""
+    """Con la clave del usuario: el Flash elegido y, si no tiene cupo, fue retirado, está caído o tarda, el Flash-Lite."""
     try:
-        return _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave, espera)
+        return _post(f"models/{_modelo(llave)}:generateContent", cuerpo, llave, min(espera, ESPERA_PRIMERO))
     except HTTPError as error:
         if error.code not in (404, 429, 500, 503):
             raise
+    except TimeoutError:
+        pass
     return _post(f"models/{MODELO_RESPALDO}:generateContent", cuerpo, llave, espera)
 
 
