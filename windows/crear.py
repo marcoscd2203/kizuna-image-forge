@@ -461,7 +461,14 @@ class Create(Page):
         for check, on in ((self.autocheck, True), (self.face_fix, True), (self.sharpen, False)):
             check.setChecked(on)
             check.toggled.connect(lambda _: self.save_session())
-        format_card.add(field("Después de generar", row(self.autocheck, self.face_fix, self.sharpen)))
+        self.gemini_polish = QCheckBox("Pulir con Gemini")
+        self.gemini_polish.setToolTip("Gemini mira una imagen de cada tanda cuando ya está lista y la compara con el "
+                                      "personaje; lo que sale mal seguido va con más peso en las próximas. No suma "
+                                      "espera y funciona sin el autocontrol. Manda esa imagen a Google; las que tienen "
+                                      "desnudez o ropa interior no.")
+        self.gemini_polish.clicked.connect(self.set_gemini_polish)
+        self.show_gemini_polish()
+        format_card.add(field("Después de generar", row(self.autocheck, self.face_fix, self.sharpen, self.gemini_polish)))
         self.sampling = label("", "faint", True)
         configure = button("Configurar", "ajustes", "ghost",
                            "Negativo, calidad, pasos, CFG, sampler y scheduler de este modelo (Ajustes → Motores y modelos)")
@@ -996,6 +1003,21 @@ class Create(Page):
         self.scene_summary.setToolTip("Abrir Escena")
 
     # Refinador -------------------------------------------------------------------
+    def set_gemini_polish(self, checked):
+        from puente import gemini
+        gemini.guardar_pulir(checked)
+        self.show_gemini_polish()
+
+    def show_gemini_polish(self):
+        """Un solo ajuste (gemini.json) para la PC y el celular; sin Gemini activo no se puede prender."""
+        from puente import gemini
+        self.gemini_polish.setEnabled(bool(gemini.activo()))
+        self.gemini_polish.setChecked(gemini.pule())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.show_gemini_polish()   # se pudo cambiar en Ajustes o desde el celular
+
     def refine_prompt(self):
         """Idea escrita → prompt válido para el motor, con los personajes nombrados (puente /api/prompt/refinar)."""
         character = self.combined_character_prompt() if self.selected_characters else ""

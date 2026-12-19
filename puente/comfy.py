@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
-from puente import autocontrol
+from puente import autocontrol, gemini, gemini_pulido
 from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
                            valid_scene)
 from puente.etiquetas import split
@@ -252,6 +252,7 @@ class Comfy:
                     job["fin"][index] = "cancelada" if interrupted else "completada" if images else "error"
                     if images and not interrupted:
                         job["indice"] = index
+                        self.pulir(job, index, images[0])
                 elif identifier in job["quitados"]:
                     job["fin"][index] = "cancelada"
             if all(job["fin"]):
@@ -263,6 +264,19 @@ class Comfy:
                 job["estado"] = "generando" if running & set(job["ids"]) or set(self.retoques) & set(job["ids"]) \
                     else "en_cola"
             return self.public(job)
+
+    def pulir(self, job, index, image):
+        """Gemini revisa una imagen de la tanda en segundo plano; la imagen ya se mostró y nadie lo espera."""
+        datos = (job.get("pulido") or [None] * (index + 1))[index]
+        if not datos or job.get("pulida") or not self.store or not callable(self.salida):
+            return
+        try:
+            base = Path(self.salida()).resolve()
+            path = (base / str(image.get("subfolder") or "") / str(image["filename"])).resolve()
+            if path.is_relative_to(base) and gemini_pulido.lanzar(Path(self.store).parent, path, datos):
+                job["pulida"] = True
+        except Exception:  # noqa: BLE001 — es una ayuda: nunca corta la generación
+            pass
 
     def retoque_listo(self, identifier, image, job=None, index=0):
         """Lanza (una vez) el autocontrol y el retoque de caras chicas de la imagen recién generada y dice si ya
@@ -334,7 +348,8 @@ class Comfy:
     @staticmethod
     def public(job):
         """Lo que ven los clientes: el lote completo y, arriba, los datos de la última imagen lista."""
-        data = {key: value for key, value in job.items() if key not in ("fin", "quitados", "cancelado", "autocontrol")}
+        data = {key: value for key, value in job.items() if key not in ("fin", "quitados", "cancelado", "autocontrol",
+                                                                   "pulido", "pulida")}
         index = job.get("indice")
         data["imagen"] = job["imagenes"][index] if index is not None else None
         data["semilla"] = job["semillas"][index if index is not None else 0]
@@ -419,7 +434,7 @@ class Comfy:
             base = file_name(picked)
             prefix = (f"{GALLERY}/{UNSAVED}/{base}_{time.strftime('%Y%m%d-%H%M%S')}"
                       if parameters.get("temporal") is True else f"{GALLERY}/{base}")
-            ids, seeds, expected = [], [], []
+            ids, seeds, expected, polish = [], [], [], []
             client = str(uuid4())
             # Autocontrol: cada imagen se compara con su ficha al terminar; lo que a una ficha le falla seguido se
             # corrige de entrada (refuerzo en el positivo y, en Turbo, CFG 2 con la falla en el negativo).
@@ -451,12 +466,19 @@ class Comfy:
                     pos = with_personality(pos, picked[0], randbits(31) if fixed else seed + 7, scene=each_scene)
                 pos, neg = no_clones(pos, neg, genders, family == "anima")   # nunca el mismo personaje dos veces en la imagen
                 pos, neg = autocontrol.ojos_vivos(pos, neg)   # ojos con vida: revisados antes de generar
+                boosts, each_polish = [], None
                 if control_on and len(picked) == 1:
                     boosts, extra_negative = autocontrol.aprendido(learned, str(picked[0].get("nombre", "")))
                     if boosts or extra_negative:
                         pos, neg = autocontrol.aplicar(pos, neg, boosts, extra_negative)
                         if extra_negative and each["cfg"] < autocontrol.CFG_APRENDIDO:
                             each = dict(each, cfg=autocontrol.CFG_APRENDIDO)
+                # «Pulir con Gemini», con o sin autocontrol: lo que le falló a esta ficha en las últimas va con más peso.
+                if len(picked) == 1 and self.store and gemini.pule():
+                    each_polish = gemini_pulido.preparar(picked[0], pos)
+                    wrong, spare = gemini_pulido.aprendido(Path(self.store).parent, picked[0])
+                    if wrong or spare:
+                        pos, neg = gemini_pulido.aplicar(pos, neg, wrong, spare, boosts)
                 each_expected = autocontrol.esperado(
                     picked, pos, traje_original=not swapped,
                     retratos=Path(self.store).parent / "retratos" if self.store else None) if control_on else None
@@ -481,6 +503,7 @@ class Comfy:
                 ids.append(str(UUID(identifier)))
                 seeds.append(seed)
                 expected.append(each_expected)
+                polish.append(each_polish)
             if self.job:
                 self.recent[self.job["id"]] = self.job
                 while len(self.recent) > 60:
@@ -494,6 +517,7 @@ class Comfy:
                         # Caras chicas (cuerpo entero, varios personajes): se retocan de cerca con la misma LoRA.
                         "retoque": parameters.get("retoque_cara", True) is not False and not control,
                         "autocontrol": expected if control_on else [],
+                        "pulido": polish,
                         # 1080 (como sale), 2k o 4k: el reescalado con Real-ESRGAN anime va al final de todo
                         "reescalar": reescalar}
             self.save()

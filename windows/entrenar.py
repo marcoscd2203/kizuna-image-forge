@@ -197,6 +197,10 @@ class TrainPage(Page):
         series_button = button("Por serie", "search", None,
                                "Escribí el anime y elegí de la lista de sus personajes a quién crearle la LoRA")
         series_button.clicked.connect(lambda: self.pick_from_series())
+        self.retrain_button = button("Reentrenar", "refresh", None,
+                                     "Volver a hacer la LoRA de un personaje que ya tiene ficha, con el entrenador "
+                                     "actual. La ficha se conserva y la LoRA anterior queda guardada")
+        self.retrain_button.clicked.connect(self.pick_retrain)
         self.video_toggle = button("Desde un video", "play", None,
                                    "Arma el dataset con los fotogramas de un video donde aparece el personaje "
                                    "(ideal para un traje de un video musical)")
@@ -220,7 +224,8 @@ class TrainPage(Page):
                                          "Opcional: las imágenes de cómo es el personaje (arte oficial, ficha con "
                                          "frente y espalda, detalles). Mandan sobre todo lo que se encuentre en internet")
         self.auto_design_button.clicked.connect(self.pick_design)
-        card.add(row(label("O también:", "muted"), from_image, series_button, self.video_toggle, tag_button, None,
+        card.add(row(label("O también:", "muted"), from_image, series_button, self.video_toggle, self.retrain_button,
+                     tag_button, None,
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
         card.add(row(self.auto_design_button, None, self.auto_new_portrait, grow=None))
@@ -348,6 +353,27 @@ class TrainPage(Page):
         if consulta is None:
             consulta = self.auto_name.text()
         SerieDialog(self, " ".join(consulta.split()), encolar, usar_nombre).exec()
+
+    def pick_retrain(self):
+        """«Reentrenar»: se elige entre las fichas con LoRA de este programa. Las imágenes del diseño y el retrato
+        elegidos arriba van con la ficha si es una sola."""
+        from windows.reentrenar import ReentrenarDialog
+        dialog = None
+
+        def reentrenar(ident):
+            sola = len(dialog.lista.selectedItems()) == 1 and not mandadas
+            self.trainer.reentrenar(self.library, ident, self.auto_count.value(), "pc",
+                                    self.auto_portrait if sola else "", retrato_nuevo=self.new_portrait(),
+                                    diseno=self.auto_design if sola else ())
+            mandadas.append(ident)
+            if sola:
+                self.set_portrait("auto", "")
+                self.set_design([])
+        mandadas = []
+        dialog = ReentrenarDialog(self, self.library, self.trainer.reentrenables(self.library), reentrenar)
+        dialog.exec()
+        if mandadas:
+            self.refresh()
 
     def pick_video(self):
         path, _ = QFileDialog.getOpenFileName(self, "Video del personaje", "",

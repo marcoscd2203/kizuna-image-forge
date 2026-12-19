@@ -88,6 +88,17 @@ def ve_imagenes():
     return activo() and _ajustes().get("imagenes", bool(clave()))
 
 
+def pule():
+    """¿Mira lo que se genera para pulir los detalles? (puente/gemini_pulido.py). Hay que prenderlo."""
+    return bool(activo() and _ajustes().get("pulir") is True)
+
+
+def guardar_pulir(valor):
+    datos = _ajustes()
+    datos["pulir"] = bool(valor)
+    _escribir(datos)
+
+
 def guardar_imagenes(valor):
     datos = _ajustes()
     datos["imagenes"] = bool(valor)
@@ -114,7 +125,8 @@ def guardar(clave_nueva, activo_=True):
 
 def estado():
     """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
-    return {"clave": bool(clave()), "servidor": bool(servidor()), "disponible": disponible(), "activo": activo(), "imagenes": ve_imagenes()}
+    return {"clave": bool(clave()), "servidor": bool(servidor()), "disponible": disponible(), "activo": activo(),
+            "imagenes": ve_imagenes(), "pulir": pule()}
 
 
 def probar(llave):

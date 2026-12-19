@@ -178,6 +178,10 @@ final class PantallaEntrenar {
             if (uris != null && !uris.isEmpty()) etiquetarFoto(uris.get(0));
         }));
         caminos.addView(desdeVideo);
+        TextView reentrenar = Estilo.secundarioChico(c, "🔁 Reentrenar");
+        reentrenar.setContentDescription("Volver a entrenar la LoRA de un personaje que ya tiene ficha");
+        reentrenar.setOnClickListener(v -> elegirReentreno());
+        caminos.addView(reentrenar);
         caminos.addView(etiquetarFoto);
         buscador.addView(caminos, Estilo.arriba(c, 10));
         busqueda = Estilo.campo(c, "O escribí su nombre (ej.: Frieren, Yuuki Konno (Sword Art Online))",
@@ -1306,6 +1310,71 @@ final class PantallaEntrenar {
         vistas.add(e.capas.espacio(12));
         vistas.add(crear);
         e.capas.hoja(vistas.toArray(new View[0]));
+    }
+
+    /** Las fichas con LoRA de este programa: se elige una y vuelve a la cola con el entrenador actual. */
+    private void elegirReentreno() {
+        e.api.get("/api/entrenar/reentrenables", (r, b, x) -> {
+            if (x != null) { e.error(x); return; }
+            JSONArray fichas = r.optJSONArray("fichas");
+            int n = fichas == null ? 0 : fichas.length();
+            if (n == 0) { e.tostada("No hay fichas con una LoRA entrenada en la PC."); return; }
+            LinearLayout grilla = Estilo.columna(c);
+            LinearLayout fila = null;
+            for (int i = 0; i < n; i++) {
+                JSONObject f = fichas.optJSONObject(i);
+                if (i % 3 == 0) {
+                    fila = Estilo.fila(c);
+                    grilla.addView(fila, Estilo.arriba(c, i == 0 ? 0 : 8));
+                }
+                fila.addView(celdaReentreno(f), celdaParams(i % 3));
+            }
+            for (int i = n % 3; i > 0 && i < 3; i++) fila.addView(new View(c), celdaParams(i));
+            e.capas.hoja(Estilo.texto(c, "Reentrenar", 18, Estilo.TEXTO, Estilo.NEGRITA),
+                    Estilo.nota(c, "Tocá a quién volver a entrenar. La PC busca imágenes otra vez; la ficha se conserva y la LoRA "
+                            + "anterior queda guardada. Primero, las hechas con el método anterior."),
+                    e.capas.espacio(10), grilla);
+        });
+    }
+
+    private View celdaReentreno(JSONObject f) {
+        LinearLayout celda = Estilo.columna(c);
+        celda.setPadding(dp(4), dp(4), dp(4), dp(6));
+        ImageView foto = new Cuadrada(c);
+        foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        foto.setBackground(Estilo.redondo(Estilo.SUPERFICIE2, dp(12)));
+        foto.setClipToOutline(true);
+        e.img.en(foto, "/api/retrato?id=" + EstudioNativo.enc(f.optString("id")) + "&t=chico&f=webp&v=" + f.optInt("retrato_v"), 240, null);
+        celda.addView(foto, new LinearLayout.LayoutParams(-1, -2));
+        TextView titulo = Estilo.texto(c, f.optString("nombre"), 12, Estilo.TEXTO, Estilo.FUERTE);
+        titulo.setMaxLines(2);
+        titulo.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        celda.addView(titulo, Estilo.arriba(c, 4));
+        TextView detalle = Estilo.texto(c, f.optBoolean("antigua") ? "método anterior" : "método actual", 10, Estilo.SUAVE, Estilo.NORMAL);
+        detalle.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        celda.addView(detalle);
+        Estilo.presionable(celda, 0.96f);
+        celda.setOnClickListener(v -> {
+            e.capas.cerrarHoja();
+            e.capas.confirmar("¿Reentrenar a " + f.optString("nombre") + "?",
+                    "La PC no genera imágenes mientras entrena. La LoRA nueva reemplaza a la actual, que queda guardada.",
+                    "Reentrenar", false, () -> reentrenar(f.optString("id")));
+        });
+        return celda;
+    }
+
+    private void reentrenar(String id) {
+        e.api.post("/api/entrenar/reentrenar", EstudioNativo.obj("id", id, "cantidad", cantidadImagenes, "retrato", retratoAuto,
+                "diseno", new JSONArray(diseno)), (r, b, x) -> {
+            if (x != null) { e.error(x); return; }
+            diseno.clear();
+            pintarDiseno();
+            retratoAuto = "";
+            pintarRetratos();
+            pintarAuto(r);
+            reanudarSondeo();
+            e.tostada("En la cola: la PC la vuelve a entrenar.");
+        });
     }
 
     private View celdaSerie(JSONObject p, List<String> elegidos, TextView crear) {

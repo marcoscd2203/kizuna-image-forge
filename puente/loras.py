@@ -57,6 +57,17 @@ def family_of(folder, name):
     return family
 
 
+def header(path):
+    """Los metadatos de un .safetensors (disparador, modelo base, imágenes…); {} si no tiene o no se puede leer."""
+    try:
+        with open(path, "rb") as file:
+            size = struct.unpack("<Q", file.read(8))[0]
+            meta = json.loads(file.read(size)).get("__metadata__", {}) if size < 50_000_000 else {}
+        return meta if isinstance(meta, dict) else {}
+    except (OSError, ValueError, AttributeError, struct.error):
+        return {}
+
+
 # Etiquetas de presentación que un LoRA entrenado con sprites o fichas de personaje trae en casi todas sus imágenes
 # (fondo gris liso, «character sprite»): con un fondo o lugar de Escena empujan a un sprite de pie sobre gris.
 PRESENTATION = {"simple background", "grey background", "gray background", "white background", "transparent background",

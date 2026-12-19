@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.62",
+   "codigo": 262,
+   "fecha": "18-12-2026",
+   "cambios": [
+    {
+     "titulo": "Reentrenar",
+     "detalle": "En Entrenar elegís un personaje que ya tiene ficha y la PC vuelve a hacer su LoRA con el entrenador actual. La ficha se conserva y la LoRA anterior queda guardada."
+    },
+    {
+     "titulo": "Pulir con Gemini",
+     "detalle": "En Crear, Gemini compara una imagen de cada tanda con el personaje cuando ya está lista, y lo que sale mal seguido se corrige en las próximas. No suma espera. Viene apagado."
+    }
+   ]
+  },
+  {
    "version": "2.61",
    "codigo": 261,
    "fecha": "18-12-2026",

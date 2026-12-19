@@ -74,7 +74,7 @@ final class PantallaCrear {
     private final Selector modelo, tamano, controlModelo, reescalado;
     private final EditText positivo, semilla;
     private final EditText[] controlNumeros = new EditText[5];
-    private final CheckBox semillaAzar, controlActivo, autocontrol, retoqueCaras, nitidez;
+    private final CheckBox semillaAzar, controlActivo, autocontrol, retoqueCaras, nitidez, pulirGemini;
     private final SeekBar cantidad;
     private final TextView loraAgregar;
     private final HorizontalScrollView recientesScroll;
@@ -256,7 +256,22 @@ final class PantallaCrear {
         nitidez = Estilo.interruptor(c, "Nitidez", false);
         nitidez.setOnCheckedChangeListener((b, si) -> guardarSesion());
         col.addView(nitidez, Estilo.arriba(c, 6));
-        col.addView(Estilo.nota(c, "El autocontrol compara la imagen con la ficha y la rehace si salió mal; el retoque redibuja de cerca las caras chicas (unos 10 s por cara); la nitidez hace una segunda pasada para ojos y líneas finas (unos 26 s por imagen)."), Estilo.arriba(c, 6));
+        // un solo ajuste para la PC y el celular: vive en la PC, no en la sesión de Crear
+        pulirGemini = Estilo.interruptor(c, "Pulir con Gemini", false);
+        Estilo.habilitar(pulirGemini, false);
+        java.util.function.Consumer<JSONObject> pintarPulir = r -> {
+            pulirGemini.setChecked(r.optBoolean("pulir"));
+            Estilo.habilitar(pulirGemini, r.has("pulir") && r.optBoolean("activo"));
+        };
+        pulirGemini.setOnClickListener(v -> e.api.post("/api/gemini", EstudioNativo.obj("pulir", pulirGemini.isChecked()), (r, b, x) -> {
+            if (x != null) { pulirGemini.setChecked(!pulirGemini.isChecked()); e.error(x); } else pintarPulir.accept(r);
+        }));
+        pulirGemini.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { e.api.get("/api/gemini", (r, b, x) -> { if (x == null) pintarPulir.accept(r); }); }
+            @Override public void onViewDetachedFromWindow(View v) { }
+        });
+        col.addView(pulirGemini, Estilo.arriba(c, 6));
+        col.addView(Estilo.nota(c, "El autocontrol compara la imagen con la ficha y la rehace si salió mal; el retoque redibuja de cerca las caras chicas (unos 10 s por cara); la nitidez hace una segunda pasada para ojos y líneas finas (unos 26 s por imagen). Gemini mira una imagen de cada tanda cuando ya está lista y corrige las próximas: no suma espera; esa imagen va a Google, salvo las que tienen desnudez o ropa interior."), Estilo.arriba(c, 6));
 
         LinearLayout sf = Estilo.fila(c);
         semillaAzar = Estilo.interruptor(c, "Semilla al azar", true);

@@ -593,7 +593,7 @@ class Entrenador:
             info = {"nombre": nombre, "archivo": filename, "disparador": disparador, "carpeta": carpeta,
                     "ficha": str(o.get("ficha") or ""), "fuerza": fuerza, "pasos": pasos,
                     "rango": rango, "resolucion": resolucion, "inicio": time.time(), "procesado": False, "origen": str(o.get("origen") or "pc"),
-                    "negativo_web": str(o.get("negativo") or "")[:400],
+                    "negativo_web": str(o.get("negativo") or "")[:400], "reemplaza": str(o.get("reemplaza") or ""),
                     "retrato_nuevo": bool(o.get("retrato_nuevo"))}
             retrato = self.retrato(o.get("retrato"))
             if retrato:
@@ -625,7 +625,7 @@ class Entrenador:
             return info
 
     # Automático: del nombre del personaje a la LoRA y la ficha -------------------------------------
-    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=()):
+    def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=(), ficha=None):
         """Suma un personaje a la cola automática: ficha oficial, dataset, entrenamiento y ficha del programa.
         Con video (enlace o archivo), el dataset sale de sus fotogramas y el nombre es opcional.
         cantidad: imágenes del dataset; sin ella, la última elegida (40 la primera vez), y la que llega queda
@@ -657,12 +657,48 @@ class Entrenador:
             self.cola.append({"consulta": consulta, "cantidad": cantidad, "origen": origen, "video": video,
                               "retrato": self.retrato(retrato) and Path(str(retrato)).name or "",
                               "retrato_nuevo": bool(retrato_nuevo),
-                              "diseno": [Path(str(d)).name for d in diseno or () if self.retrato(d)][:MAXIMO_DISENO]})
+                              "diseno": [Path(str(d)).name for d in diseno or () if self.retrato(d)][:MAXIMO_DISENO],
+                              **({"ficha": dict(ficha)} if ficha else {})})
             self._guardar_cola()
             if not (self.hilo and self.hilo.is_alive()):
                 self.hilo = threading.Thread(target=self._trabajar_cola, name="lora-automatica", daemon=True)
                 self.hilo.start()
             return self.estado_auto()
+
+    def reentrenables(self, library):
+        """Las fichas cuya LoRA se entrenó con este programa: {id, nombre, archivo, fuerza, disparador, antigua}.
+        antigua: hecha antes del 18-12-2026, sobre Turbo y con los colores inflados; esas van primero."""
+        from puente.loras import header
+        carpeta = self.carpeta_loras()
+        lista = []
+        for entry in library.characters() if carpeta else ():
+            for lora in entry.get("loras") or []:
+                archivo = str(lora.get("nombre") or "")
+                meta = header(carpeta / archivo) if archivo.endswith(".safetensors") else {}
+                if meta.get("modelspec.architecture") == "anima/lora" and meta.get("trigger_word") and "training_images" in meta:
+                    retrato = library.portrait_path(entry)
+                    lista.append({"id": entry["id"], "nombre": entry["nombre"], "archivo": archivo,
+                                  "fuerza": float(lora.get("fuerza") or 0), "disparador": meta["trigger_word"],
+                                  "antigua": "turbo" in str(meta.get("ss_base_model_version")).lower(),
+                                  "retrato_v": int(retrato.stat().st_mtime) if retrato else 0})
+                    break
+        return sorted(lista, key=lambda f: (not f["antigua"], f["nombre"].lower()))
+
+    def reentrenar(self, library, ident, cantidad=None, origen="pc", retrato="", retrato_nuevo=False, diseno=()):
+        """Manda a la cola la LoRA de una ficha que ya existe. La ficha se conserva: cambian la LoRA y su fuerza."""
+        ficha = next((f for f in self.reentrenables(library) if f["id"] == ident), None)
+        if not ficha:
+            raise ValueError("Esa ficha no tiene una LoRA entrenada con este programa.")
+        entry = library.character(ident)
+        # su etiqueta de Danbooru encabeza el campo «danbooru» y no está entre los rasgos: con ella no se confunde
+        primera = str(entry.get("danbooru") or "").split(",")[0].strip().lower().replace(" ", "_")
+        rasgos = {t.strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")
+                  for t in str(entry.get("positivo") or "").split(",")}
+        consulta = ficha["nombre"]
+        if re.fullmatch(r"[a-z0-9_():'!.-]{3,80}", primera) and primera not in rasgos and primera != ficha["disparador"]:
+            consulta += f" [{primera}]"
+        return self.encolar(consulta, cantidad, origen, retrato, retrato_nuevo=retrato_nuevo, diseno=diseno,
+                            ficha={k: ficha[k] for k in ("id", "nombre", "archivo", "disparador")})
 
     def quitar_de_cola(self, consulta, borrar=False):
         """Saca un personaje de la cola automática. Si es el que se está preparando (o esperando la GPU), corta
@@ -1065,6 +1101,8 @@ class Entrenador:
         else:
             from puente.fuentes_extra import resolve
             nombre = resolve(consulta)["nombre"] or consulta   # «Genesis (Tensei Goblin…)» → «Genesis»
+        if tarea.get("ficha"):
+            nombre = tarea["ficha"]["nombre"]   # reentreno: la misma ficha, aunque Danbooru la llame de otro modo
         carpeta = self.datasets / (re.sub(r"[^\w .()-]+", "", nombre).strip(" .")[:60] or "personaje")
         with self.lock:
             if self.auto is not None:
@@ -1705,8 +1743,10 @@ class Entrenador:
                 if self.pausa:   # pausado justo antes de arrancar: vuelve a esperar
                     continue
                 self._revisar(esperar=False)   # cancelado justo antes de arrancar: no entrena
+                ficha = tarea.get("ficha") or {}
                 self.iniciar({"carpeta": str(carpeta), "nombre": nombre, "base": base,
-                              "ficha": "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
+                              "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
+                              "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
                               "retrato_nuevo": bool(tarea.get("retrato_nuevo"))})
                 break
@@ -2147,8 +2187,10 @@ class Entrenador:
             previa = dict(entry)
             # reentreno de la misma LoRA: la ficha ya está ajustada a mano (ojos, joyas, traje); solo cambia
             # la fuerza calibrada, se suman trajes y el negativo del cuerpo. Rehacer el positivo la desarmaba.
-            reentreno = any(item["nombre"] == lora["nombre"] for item in entry["loras"])
-            loras = [item for item in entry["loras"] if item["nombre"] != lora["nombre"]]
+            # «Karuizawa-Kei-v3» se reentrena como «Karuizawa-Kei»: la nueva ocupa su lugar, no se suman
+            suyas = {lora["nombre"], info.get("reemplaza") or lora["nombre"]}
+            reentreno = any(item["nombre"] in suyas for item in entry["loras"])
+            loras = [item for item in entry["loras"] if item["nombre"] not in suyas]
             entry["loras"] = (loras + [lora])[-4:]
             # misma regla que la ficha nueva: cara y pelo fijos en el positivo, el traje solo en «ropa» (Escena
             # la reemplaza). Sin esto una ficha vieja deja el traje oficial pegado en cualquier escena.

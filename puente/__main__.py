@@ -380,6 +380,8 @@ class Handler(BaseHTTPRequestHandler):
                 gemini.guardar(gemini.clave(), body.get("activo") is True)
             if "imagenes" in body:
                 gemini.guardar_imagenes(body.get("imagenes") is True)
+            if "pulir" in body:
+                gemini.guardar_pulir(body.get("pulir") is True)
             self.respond(200, gemini.estado())
         elif route.startswith("/api/entrenar/"):
             self.training(route, True)
@@ -547,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                     marca = marcas.get(query.get("id", ""))
                     self.respond(200, {**marca, "pasos": list(marca.get("pasos") or [])} if marca
                                  else {"estado": "desconocido"})
+                elif action == "reentrenables":
+                    self.respond(200, {"fichas": trainer.reentrenables(self.server.library)})
                 elif action == "muestras":
                     self.respond(200, {"muestras": trainer.muestras()})
                 elif action == "muestra":
@@ -652,6 +656,12 @@ class Handler(BaseHTTPRequestHandler):
                                                   str(body.get("retrato", "")), video=str(body.get("video", "")),
                                                   retrato_nuevo=bool(body.get("retrato_nuevo")),
                                                   diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
+            elif action == "reentrenar":
+                # otra vez la LoRA de una ficha que ya existe, con el entrenador actual
+                self.respond(200, trainer.reentrenar(
+                    self.server.library, ident, body.get("cantidad"), "celular", str(body.get("retrato", "")),
+                    retrato_nuevo=bool(body.get("retrato_nuevo")),
+                    diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "serie":
                 # los personajes de una obra, para elegir a cuál crearle la LoRA
                 from puente.fuentes_extra import series_characters

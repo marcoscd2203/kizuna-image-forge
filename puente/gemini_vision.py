@@ -2,7 +2,8 @@
 
 Pedido del 18-12-2026 («que busque hacer las imágenes lo más fiel posible y ayude a crear las etiquetas de cada
 personaje»). Manda a Google las imágenes de referencia del diseño (las «referencia-» y «oficial-» del dataset) y la
-muestra que pinta el entrenador; nunca lo que se genera en Crear ni la galería. Se apaga en Ajustes («Mandarle las
+muestra que pinta el entrenador; lo que se genera en Crear va solo con
+«Pulir con Gemini» prendido (puente/gemini_pulido.py) y la galería nunca. Se apaga en Ajustes («Mandarle las
 imágenes de referencia»). Nada entra a ciegas: cada etiqueta tiene que existir en Danbooru como etiqueta general y
 ser de uso común, y las que cambian la edad o son de otra clase (calidad, encuadre, texto) no pasan.
 """

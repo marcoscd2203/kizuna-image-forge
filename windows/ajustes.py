@@ -738,7 +738,8 @@ class SettingsPage(Page):
         from puente import gemini
         card = Card("Gemini, asistente del entrenador", "Busca en Google al personaje exacto, completa sus etiquetas mirando "
                     "el diseño oficial y compara la muestra de cada LoRA con él para corregir la ficha. A Google van el "
-                    "nombre, las imágenes de referencia del dataset y esa muestra; nunca lo que generás ni tu galería. "
+                    "nombre, las imágenes de referencia del dataset y esa muestra; lo que generás, solo si prendés «Pulir "
+                    "con Gemini» en Crear; tu galería, nunca. "
                     "Funciona sin clave por el servicio de Kizuna, con un tope por día; con tu clave (queda en esta PC) "
                     "va directo a Google, con tu propio cupo.",
                     icon="search")
