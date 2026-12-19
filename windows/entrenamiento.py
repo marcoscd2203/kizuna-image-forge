@@ -155,6 +155,9 @@ def limitar_cantidad(cantidad):
         return CANTIDAD_IMAGENES
 
 
+PASOS_DISENO = 700   # con imágenes del usuario: el ruedo y los adornos recién se copian bien con estos pasos
+
+
 def pasos_sugeridos(cantidad):
     return int(round(max(PASOS_MINIMOS, min(1500, cantidad * 13)) / 50) * 50)
 
@@ -350,6 +353,22 @@ def aplicar_medidas(carpeta):
         donde = next((i + 1 for i, t in enumerate(partes) if t.lower() == "solo"), min(len(partes), 2))
         txt.write_text(", ".join(partes[:donde] + positivas + partes[donde:]), encoding="utf-8")
     return negativo
+
+
+COLORES_HOJA = "black|white|grey|gray|silver|brown|blonde|red|orange|yellow|green|aqua|blue|purple|pink"
+ROPA_HOJA_COMPLETA = 6  # prendas que tiene que traer una hoja leída por OCR para reemplazar a la ropa aprendida
+
+
+# Lo que es de este personaje a la vista y tiene que salir de las imágenes del diseño, no de una ficha vieja
+RASGO_VISIBLE = re.compile(r"(_ears|_hair|_eyes|_ornament|_bangs|^bangs|hairclip|hairband|ahoge|twintails|ponytail|braid|"
+                           r"_bun|tail$|horns?$|wings$|halo|fangs?$|^mole|^wand$|^staff$|^holding_|^sidelocks|two_side_up)")
+
+
+def con_diseno(carpeta):
+    """¿El dataset tiene imágenes del diseño que pasó el usuario?"""
+    carpeta = Path(str(carpeta or ""))
+    return bool(str(carpeta) != "." and carpeta.is_dir() and (
+        any(carpeta.glob("referencia-usuario-*")) or any(carpeta.glob("referencia-hoja-*"))))
 
 
 class Cancelado(Exception):
@@ -552,7 +571,8 @@ class Entrenador:
             if self.busy():
                 raise ValueError("Esperá a que termine la generación en curso.")
             try:
-                pasos = int(o.get("pasos") or 0) or pasos_sugeridos(len(imagenes(carpeta)))
+                pasos = int(o.get("pasos") or 0) or max(pasos_sugeridos(len(imagenes(carpeta))),
+                                                        PASOS_DISENO if con_diseno(carpeta) else 0)
                 pasos = max(PASOS_MINIMOS, min(5000, pasos))
                 rango = int(o.get("rango") or 16)
                 lr = max(0.00001, min(0.001, float(o.get("lr") or 0.00012)))
@@ -1944,12 +1964,35 @@ class Entrenador:
         return datos if isinstance(datos, dict) else {}
 
     @staticmethod
+    def completar_hoja(hoja, entry):
+        """Una hoja leída sola por el OCR suma a lo que aprendió el entrenador, no lo reemplaza: de la de Snow Miku 2027
+        leyó «slender, ahoge, ojos rosas» y «falda, mocasines, broche», y eso pisaba todo el diseño. El color de ojos y
+        de pelo que se vio en las referencias vale más que el leído, y la ropa de la hoja reemplaza a la aprendida solo si
+        viene completa. La escrita a mano (sin «hoja leída» en «fuente») manda como siempre."""
+        if not str(hoja.get("fuente") or "").startswith("hoja leída"):
+            return hoja
+        lista = lambda texto: [t.strip() for t in str(texto or "").split(",") if t.strip()]  # noqa: E731
+        limpia = lambda t: t.strip("()").split(":")[0].strip().lower().replace(" ", "_")  # noqa: E731
+        color = lambda t: next((parte for parte in ("eyes", "hair")  # noqa: E731
+                                if re.fullmatch(rf"(?:light_|dark_)?({COLORES_HOJA})_{parte}", limpia(t))), "")
+        salida = dict(hoja)
+        propios, leidos = lista(entry.get("positivo")), lista(hoja.get("positivo"))
+        if propios and leidos:
+            vistos, colores = {limpia(t) for t in propios}, {color(t) for t in propios} - {""}
+            salida["positivo"] = ", ".join(propios + [t for t in leidos if limpia(t) not in vistos and color(t) not in colores])
+        ropa, leida = lista(entry.get("ropa")), lista(hoja.get("ropa"))
+        if ropa and len(leida) < max(ROPA_HOJA_COMPLETA, len(ropa) * 0.6):
+            salida["ropa"] = ""
+        return salida
+
+    @staticmethod
     def aplicar_ficha_usuario(entry, info, trigger):
         """Pasa a la ficha lo que trae la ficha del usuario. El disparador y el ancla de edad quedan siempre
         al principio del positivo."""
         hoja = Entrenador.ficha_usuario(info)
         if not hoja:
             return entry
+        hoja = Entrenador.completar_hoja(hoja, entry)
         if str(hoja.get("positivo") or "").strip():
             tags = [t.strip() for t in str(hoja["positivo"]).split(",") if t.strip()]
             fijos = [t for t in ("1girl", "adult", trigger) if t.lower() not in {x.lower() for x in tags}]
@@ -2108,7 +2151,9 @@ class Entrenador:
             # misma regla que la ficha nueva: cara y pelo fijos en el positivo, el traje solo en «ropa» (Escena
             # la reemplaza). Sin esto una ficha vieja deja el traje oficial pegado en cualquier escena.
             # salvo que nadie la haya tocado: si su ropa es la que escribió un entrenamiento anterior, manda la nueva
-            intacta = reentreno and Entrenador.ficha_intacta(entry, info)
+            # las imágenes del diseño que pasó el usuario mandan sobre la ficha anterior
+            disenada = reentreno and bool(info.get("rasgos")) and con_diseno(info.get("carpeta"))
+            intacta = reentreno and (disenada or Entrenador.ficha_intacta(entry, info))
             del_traje = set() if reentreno else {t.strip().lower() for t in info.get("ropa") or []}
             tags = [t.strip() for t in str(entry.get("positivo") or "").split(",") if t.strip()]
             sacadas = [t for t in tags if t.lower() in del_traje]
@@ -2117,6 +2162,11 @@ class Entrenador:
             reforzadas = {r.strip("()").rsplit(":", 1)[0].lower() for r in info.get("rasgos") or [] if r.startswith("(")}
             if not reentreno:
                 tags = [t for t in tags if t.lower() not in reforzadas]
+            if disenada:
+                # Snow Miku 2027 arrastraba «animal_ears» (el conejo) y «wand» de un entrenamiento viejo
+                nuevos = {r.strip("()").split(":")[0].lower() for r in info["rasgos"]}
+                base = lambda t: t.strip("()").split(":")[0].strip().lower().replace(" ", "_")  # noqa: E731
+                tags = [t for t in tags if base(t) in nuevos or not RASGO_VISIBLE.search(base(t))]
             vistos = {t.lower() for t in tags}
             if trigger.lower() not in vistos:
                 tags.insert(0, trigger)

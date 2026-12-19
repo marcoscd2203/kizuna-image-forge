@@ -74,7 +74,8 @@ RESOLUCIONES = (384, 448, 512, 640)
 VRAM_JUSTA = 7.5  # GiB: por debajo, «Ahorrar VRAM» se activa solo
 FUERZA_MINIMA = 0.4  # la calibración no baja de acá
 TRAZO_MINIMO = 0.9  # nitidez mínima respecto de la fuerza más baja para aceptar una fuerza
-SATURACION_MAXIMA = 1.12  # saturación de la figura que se tolera por encima de la fuerza más baja (colores quemados)
+SATURACION_MAXIMA = 1.3  # una LoRA quemada de verdad pasa de 1,6 y además pierde trazo; con 1,12 se descartaban
+# fuerzas nítidas y más fieles. Es la saturación de la figura que se tolera por encima de la fuerza más baja (colores quemados)
 QUEMADA = 0.6  # por debajo de esto, ya un escalón sobre la mínima, la LoRA está sobreentrenada
 FONDO_CLARO = 0.97  # gris por encima de esto se toma como fondo y no cuenta para la nitidez
 LISO = 0.45  # parte del borde con su color más común para tomar el fondo como liso (la figura tapa el resto)
@@ -1337,7 +1338,14 @@ def ropa_del_diseno(o, muestras):
     if not fuente:
         return []
     textos = [descripcion(m, o.disparador, o.base_texto) for m in fuente]
-    return [t for t in _mayoria(textos, o.disparador) if es_prenda(t)][:MAXIMO_ROPA]
+    ropa = [t for t in _mayoria(textos, o.disparador) if es_prenda(t)]
+    # lo que el etiquetador pierde en algunas imágenes del diseño, pero ve en un tercio de ellas y en buena parte del
+    # dataset, también es del traje: la diadema de Snow Miku 2027 estaba en 3 de 7 y en 15 de 18, y quedaba afuera
+    veces = Counter(t for texto in textos for t in {x.strip().lower() for x in texto.split(",")} if t)
+    todas = [{x.strip().lower() for x in descripcion(m, o.disparador, o.base_texto).split(",")} for m in muestras]
+    ropa += [t for t, n in veces.most_common() if t not in ropa and es_prenda(t) and n >= 2 and n * 3 >= len(textos)
+             and sum(t in e for e in todas) * 5 >= len(todas) * 2]
+    return ropa[:MAXIMO_ROPA]
 
 
 def ficha_fiel(o, muestras):
