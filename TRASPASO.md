@@ -1,10 +1,27 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **18/12/2026, 19:35**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **18/12/2026, 22:15**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (18/12/2026, 19:33): 1.6.184 + APK 2.60 instaladas y en `main` de GitHub (release sin publicar)
+## 0. ÚLTIMO (18/12/2026, noche): 1.6.185 a 1.6.187 + APK 2.61, sin subir a GitHub
+
+- **Causa raíz de las LoRA quemadas:** `TrainLoraNode` de ComfyUI 0.47, en multirresolución, entrena con los latentes
+  crudos del VAE, sin `process_latent_in`. Corregido en `normalizar_dataset` (`entrenador/entrenar_lora.py`). Las LoRA
+  propias anteriores (unas 32) salieron con ese error; reentrenarlas es decisión del usuario.
+- Se entrena sobre `anima-base-v1.0` y se prueba con Turbo v1.1. El usuario eligió las imágenes de Base como las más
+  fieles. Con imágenes del diseño pasadas por él: 700 pasos, y la ficha se rehace según ellas.
+- **Imágenes del diseño** en Entrenar → Automático (PC y APK), hasta 12. Entran como `referencia-usuario-…`.
+- La calibración mide solo la figura (`figura_de`): un fondo negro contaba como personaje y bajaba la fuerza.
+- Una hoja leída por OCR completa la ficha, no la reemplaza (`completar_hoja`).
+- **Gemini para todos:** Worker de Cloudflare `kizuna-ia` (código en `nube/kizuna-ia/`, dirección en
+  `puente/gemini.py`). La clave es el secreto `GEMINI_API_KEY`, cargado por el usuario; los topes diarios van en el KV
+  `kizuna-limites`. Se despliega pegando `worker.js` en el editor de Cloudflare. No tocar `alerta-redsos-ia`.
+- Las claves gratuitas no tienen cupo del buscador de Google: el programa busca en DuckDuckGo y le pasa los resultados.
+  El modelo Flash a veces queda colgado; a los 35 s contesta Flash-Lite.
+- La dirección del Worker muestra «davidconde36»: avisarle al usuario antes de subir al repo público.
+
+## 0. Anterior (18/12/2026, 19:33): 1.6.184 + APK 2.60, en `main` y con release publicada
 
 - Gemini asiste a todo el entrenador: búsquedas por ronda, etiquetas mirando el diseño oficial y comparación de la
   muestra con ese diseño para corregir la ficha (`puente/gemini.py`, `puente/gemini_vision.py`).
