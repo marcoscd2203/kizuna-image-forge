@@ -2094,3 +2094,4 @@ A las 16:15 el teléfono mostró «No se pudo actualizar — INSTALL_FAILED_ABOR
   - Lo que se manda a la cola desde la hoja queda anotado en `pendiente.json` (`Identificacion.encolado`): reabrir Entrenar no lo vuelve a mandar.
   - Instalada en la PC el 9-12 a las 18:45 (setup /VERYSILENT como administrador, GPU libre y sin cola): exe 1.6.125, puente andando, la PC sirve la APK 2.47. Falta probar en el celular: mandar una foto, salir con Atrás o minimizar, volver → Entrenar abierta con la identificación (en curso o con el resultado).
 
+- [ ] 18-12-2026: Marcos prueba la PC 1.6.189 y la APK 2.64; después, con su OK, publicar (hay un borrador v1.6.187 para borrar).

@@ -1,13 +1,13 @@
 {
  "versiones": [
   {
-   "version": "2.63",
-   "codigo": 263,
+   "version": "2.64",
+   "codigo": 264,
    "fecha": "18-12-2026",
    "cambios": [
     {
      "titulo": "Tono nuevo en las notificaciones",
-     "detalle": "Los avisos de imágenes listas, LoRA entrenadas, conexión y actualizaciones suenan con otro tono, más fuerte."
+     "detalle": "Los avisos de imágenes listas, LoRA entrenadas, conexión y actualizaciones suenan con otro tono, un poco más fuerte y sin saturar."
     }
    ]
   },

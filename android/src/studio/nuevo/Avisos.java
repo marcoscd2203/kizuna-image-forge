@@ -14,16 +14,17 @@ final class Avisos {
     // Canal mínimo: sin ícono en la barra ni sonido; Android exige una notificación para el servicio,
     // pero queda plegada al fondo. El de antes (importancia baja) se borra.
     static final String CANAL_SEGUIMIENTO = "seguimiento_oculto";
-    // Canales con el tono propio (aviso_studio). El sonido de un canal no se puede cambiar después de crearlo,
+    // Canales con el tono propio (aviso_kizuna). El sonido de un canal no se puede cambiar después de crearlo,
     // por eso llevan sufijo y se borran los anteriores.
-    static final String CANAL_RESULTADOS = "resultados_tono3";
-    static final String CANAL_CONEXION = "conexion_tono3";
-    static final String CANAL_ACTUALIZACIONES = "actualizaciones_tono3";
-    static final String CANAL_ENTRENOS = "entrenos_tono3";
+    static final String CANAL_RESULTADOS = "resultados_tono4";
+    static final String CANAL_CONEXION = "conexion_tono4";
+    static final String CANAL_ACTUALIZACIONES = "actualizaciones_tono4";
+    static final String CANAL_ENTRENOS = "entrenos_tono4";
     static final String CANAL_PROGRESO = "progreso_pc";
     private static final String[] CANALES_VIEJOS = {"resultados", "conexion", "actualizaciones",
             "resultados_tono", "conexion_tono", "actualizaciones_tono", "seguimiento", "progreso",
-            "resultados_tono2", "conexion_tono2", "actualizaciones_tono2", "entrenos_tono2"};
+            "resultados_tono2", "conexion_tono2", "actualizaciones_tono2", "entrenos_tono2",
+            "resultados_tono3", "conexion_tono3", "actualizaciones_tono3", "entrenos_tono3"};
     static final int ID_SERVICIO = 1;
     static final int ID_RESULTADO = 2;
     static final int ID_CONEXION = 3;

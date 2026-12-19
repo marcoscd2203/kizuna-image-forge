@@ -23,6 +23,15 @@ y la historia por versión, la más nueva arriba).
   otras tres. La ficha se ajustó a mano: `(two_side_up:1.3), (short_twintails:1.2)` para las coletas cortas y sin
   `animal_ears`. Los pasos nuevos (9,5 vistas por imagen, tope 1000) no se probaron en un entrenamiento completo.
   Más pasos con pocas imágenes (800 con 50) salió peor. Sobre fondo blanco puede aparecer un copyright falso.
+- **18-12-2026 (noche), sin publicar**: PC 1.6.189 instalada y APK 2.64 en `datos/movil`. «Reentrenar» en Entrenar
+  (`windows/reentrenar.py`, `Entrenador.reentrenar`, rutas `/api/entrenar/reentrenables` y `reentrenar`), «Pulir con
+  Gemini» en Crear (`puente/gemini_pulido.py`: compara después de mostrar la imagen y refuerza en las siguientes; no
+  depende del autocontrol) y tono nuevo de avisos (`raw/aviso_kizuna.wav`, +4 dB, canales `_tono4`).
+- **GitHub**: la release v1.6.187 quedó en BORRADOR (Latest sigue siendo la 1.6.184) y `main` llega a `7eb34e2`. Marcos
+  pidió no subir nada más hasta probar las dos apps.
+- Reentreno automático completo probado con Shirai Kuroko (900 pasos, fuerza 1,0, 35 min, 16 de ellos buscando imágenes):
+  pelo y pose con más carácter, pero piel más oscura y brazalete sin emblema. La anterior está en
+  `datos/entrenamientos/respaldos`; las fichas de antes en `datos/personajes.json.antes-reentreno`.
 - La dirección del Worker muestra «davidconde36»: avisarle al usuario antes de subir al repo público.
 
 ## 0. Anterior (18/12/2026, 19:33): 1.6.184 + APK 2.60, en `main` y con release publicada
