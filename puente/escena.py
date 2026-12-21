@@ -1395,12 +1395,16 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if family == "anima":
                 frame.append("viewpoint just above the mattress looking gently upward")
         if not fixed_size:
+            # La toma pedida (21-12-2026): baja desde los pies de la cama, las plantas descalzas grandes en primer
+            # plano y el cuerpo entero hasta la cabeza. El «cowboy shot» cortaba en las rodillas y perdía los pies.
             if family == "anima":
-                frame.append("medium full shot with the figure filling the frame from head to knees")
-            frame.append("cowboy shot")
+                low = "" if framing & VERTICAL_ANGLES else "low "
+                frame.append(f"{low}viewpoint close behind her feet with the soles of her bare feet large in the "
+                             "foreground and her whole body visible up to her head")
+            frame.extend(("full body", "(soles:1.2)", "(foreshortening:1.1)", "(ass focus:1.1)"))
         gaze = tag_set(selected.get("expresion", "")) | user
         if not any(GAZE_TAG.match(t) for t in gaze):
-            frame.append("looking away")
+            frame.append("(looking back:1.2)")
         selected["camara"] = ", ".join(frame)
         camera = tag_set(selected["camara"])
         pose_parts = []
@@ -1408,7 +1412,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             pose_parts.append("facing away from the viewer on hands and knees toward the pillows")
         for part in split(selected["pose"]):
             tag = to_tag(part)
-            if tag in {"full_body", "looking_slightly_sideways_with_her_head_and_eyes", "looking_to_the_side"}:
+            if tag in {"full_body", "looking_slightly_sideways_with_her_head_and_eyes", "looking_to_the_side", "soles"}:
                 continue
             pose_parts.append("(all fours:1.4)" if tag == "all_fours" else part)
         selected["pose"] = ", ".join(pose_parts)
