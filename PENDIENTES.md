@@ -13,9 +13,9 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.210 instalada, sin subir; publicada la 1.6.209 (main + release v1.6.209) |
-| APK | 2.69, publicada en `datos\movil` |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con tres commits más que `main` en GitHub |
+| PC | 1.6.212 instalada (21-12, 13:46), sin subir; publicada la 1.6.209 (main + release v1.6.209) |
+| APK | 2.70, publicada en `datos\movil` |
+| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Ninguno en curso y la cola vacía |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
