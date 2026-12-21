@@ -22,7 +22,18 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.211 + APK 2.70: programada y probada, SIN compilar ni instalar (21-12-2026)
+## 1.6.212: INSTALADA (21-12-2026, 13:46; APK 2.70 publicada para el celular, sin subir a GitHub)
+
+- [x] El entrenador compara la muestra con el arte oficial de cuerpo entero: detalles, colores del traje y proporciones (`MedidorDiseno`). Decide la fuerza y el segundo intento.
+- [x] Prendas falsas del diseño fuera (`ropa_falsa`) y color a las que no lo tienen (`colores_prendas`), sin Gemini.
+- [x] Separa al personaje de cualquier arte oficial: letras, marco, escenario u otras personas (`sobre_blanco`, `elector`).
+- [x] Trajes alternativos vistos en las imágenes bajadas (`outfits_in_dataset`).
+- [x] Gemini solo si responde: un reintento a los 6 s y pausa de 10 minutos (`gemini.responde`). Revisa el traje prenda por prenda (`revisar_traje`).
+- [x] Lululee Ashford corregida: ficha, LoRA de Anima nueva (900 pasos, fuerza 1,0) y LoRA de WAI (500 pasos, 1,0). La anterior está en su carpeta de `entrenamientos` como `Lululee-Ashford.anterior.safetensors`.
+- [ ] Los cortes (detalles 0,90; colores 6,2; proporciones 15 %) se ajustaron solo con Lululee: revisarlos con los próximos personajes.
+- [ ] En Anima, el traje de Lululee todavía no es exacto (cinturón y pecho); en WAI sí.
+
+## 1.6.211 + APK 2.70: instalada y reemplazada por la 1.6.212 (21-12-2026)
 
 - [x] **LoRA para Anima, para WAI o las dos en el mismo entrenamiento**: desplegable «Entrenar para» en la PC y el celular (`Entrenador.destino`, se guarda en `entrenamientos\ajustes.json`; sin elegir nada, las dos si WAI está instalado). `entrenar_lora.py --familia anima|checkpoint|ambas`; la de WAI se llama `<Nombre>-WAI.safetensors`.
 - [x] WAI entra en 8 GB: 768 px, fp8, sin descarga, 5,6 GB, 1,65 s por paso. Pérdida con peso min-SNR (el nodo de ComfyUI compara la imagen limpia).
@@ -30,10 +41,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] «Anima + WAI» en un solo trabajo, corto (20 pasos cada una): salen las dos. Si WAI falla o se corta, la de Anima y su ficha se guardan.
 - [x] Ficha: las dos LoRA juntas; lo que solo WAI necesita va en `illustrious_ajuste` (`puente/para_illustrious.py`). Sumar la de WAI a una ficha que ya existe no le cambia nada más.
 - [x] Gemini mira la muestra de WAI (`gemini_vision.revisar_wai`) y corrige solo ese ajuste. Probado con Gemini real. Lo que aprenden el autocontrol y «Pulir con Gemini» con WAI va aparte.
-- [ ] Compilar e instalar (falta el OK del usuario).
+- [x] Compilada e instalada con el OK del usuario.
 - [ ] Un «Anima + WAI» completo desde el programa instalado, y ver el desplegable en pantalla (se probó sin ventana y con javac).
-- [ ] La LoRA de WAI de Lululee quedó hecha en la carpeta temporal; falta el OK para sumarla a su ficha.
-- [ ] El etiquetador puso `bow` en el arte oficial de Lululee, que no lleva moño: la ficha y la LoRA de Anima lo dibujan.
+- [x] La LoRA de WAI de Lululee está en su ficha.
+- [x] El `bow` falso de Lululee: corregido en la ficha, en la LoRA y en el entrenador.
 
 ## 1.6.210 + APK 2.69: instalada en la PC (21-12-2026), sin subir a GitHub
 

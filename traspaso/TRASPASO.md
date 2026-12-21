@@ -4,7 +4,15 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): el entrenador y Gemini hacen fichas para Anima y para WAI (1.6.211 + APK 2.70, SIN compilar ni instalar)
+## 0. ÚLTIMO (21/12/2026): fidelidad contra el arte oficial, 1.6.212 INSTALADA (APK 2.70; nada subido a GitHub)
+
+- `entrenador/entrenar_lora.py`: `MedidorDiseno` mide detalles (WD por partes), colores (Lab por tramos) y proporciones (alto en
+  caras) contra el arte oficial de cuerpo entero, separando antes al personaje. `alcanza` y `puntaje_fiel` lo usan.
+- El control viejo (CCIP + ropa de WD) daba por fiel una LoRA de 20 pasos con otro traje; el nuevo la rechaza.
+- `ropa_falsa`, `colores_prendas`, `sobre_blanco` y `elector` funcionan sin Gemini. `puente/gemini.py`: `responde()`.
+- ComfyUI deja abierto el archivo de la última LoRA usada: para reemplazarla, antes `POST /free`.
+
+## 0. Anterior (21/12/2026): el entrenador y Gemini hacen fichas para Anima y para WAI (1.6.211 + APK 2.70)
 
 - `entrenador/entrenar_lora.py --familia anima|checkpoint|ambas`. «ambas» son dos vueltas en el mismo proceso: la de Anima
   deja `resultado-anima.json` por si se corta la segunda; la de WAI va en `resultado["wai"]` y su muestra en `wai/`.
