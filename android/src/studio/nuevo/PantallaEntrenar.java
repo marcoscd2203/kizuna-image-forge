@@ -46,6 +46,8 @@ final class PantallaEntrenar {
     private TextView botonDiseno;
     private CheckBox conGemini;
     private boolean subiendoDiseno;
+    /** El próximo pedido parte de la ficha de diseño elegida (y no solo la suma). */
+    private boolean desdeFicha;
     private static final int MAXIMO_DISENO = 12;
 
     private LinearLayout raiz, tarjetaEstado, listaDatasets, grilla, resultados, avanzados, identificado;
@@ -179,6 +181,14 @@ final class PantallaEntrenar {
             if (uris != null && !uris.isEmpty()) etiquetarFoto(uris.get(0));
         }));
         caminos.addView(desdeVideo);
+        TextView desdeFichaBoton = Estilo.secundarioChico(c, "📋 Desde una ficha de diseño");
+        desdeFichaBoton.setContentDescription("Crear la LoRA a partir de la lámina del personaje, con sus vistas y sus textos");
+        desdeFichaBoton.setOnClickListener(v -> {
+            if (subiendoDiseno) return;
+            desdeFicha = true;
+            sumarDiseno();
+        });
+        caminos.addView(desdeFichaBoton);
         TextView reentrenar = Estilo.secundarioChico(c, "🔁 Reentrenar");
         reentrenar.setContentDescription("Volver a entrenar la LoRA de un personaje que ya tiene ficha");
         reentrenar.setOnClickListener(v -> elegirReentreno());
@@ -1165,9 +1175,10 @@ final class PantallaEntrenar {
         consulta = consulta == null ? "" : consulta.trim();
         if (consulta.isEmpty()) return;
         e.api.post("/api/entrenar/auto", EstudioNativo.obj("consulta", consulta, "cantidad", cantidadImagenes, "retrato", retratoAuto,
-                "diseno", new org.json.JSONArray(diseno)), (r, b, x) -> {
+                "desde_hoja", desdeFicha && !diseno.isEmpty(), "diseno", new org.json.JSONArray(diseno)), (r, b, x) -> {
             if (x != null) { e.error(x); return; }
             diseno.clear();
+            desdeFicha = false;
             pintarDiseno();
             retratoAuto = "";   // cada personaje de la cola lleva el suyo
             pintarRetratos();
@@ -1504,13 +1515,14 @@ final class PantallaEntrenar {
         if (diseno.isEmpty()) { sumarDiseno(); return; }
         e.capas.confirmar("Imágenes del diseño", "Hay " + diseno.size() + " elegidas para el próximo personaje. ¿Quitarlas?", "Quitar", true, () -> {
             diseno.clear();
+            desdeFicha = false;
             pintarDiseno();
         });
     }
 
     private void sumarDiseno() {
         e.inicio.elegirImagenesNativas(uris -> {
-            if (uris == null || uris.isEmpty()) return;
+            if (uris == null || uris.isEmpty()) { if (diseno.isEmpty()) desdeFicha = false; return; }
             subiendoDiseno = true;
             subirDiseno(uris, 0);
         });
@@ -1519,7 +1531,12 @@ final class PantallaEntrenar {
     private void subirDiseno(List<Uri> uris, int i) {
         if (i >= uris.size() || diseno.size() >= MAXIMO_DISENO) {
             subiendoDiseno = false;
+            if (diseno.isEmpty()) desdeFicha = false;
             pintarDiseno();
+            if (desdeFicha) {
+                busqueda.requestFocus();
+                e.tostada("Ficha lista. Escribí el nombre del personaje y crealo: sale de la ficha y se compara con el arte oficial.");
+            }
             return;
         }
         if (botonDiseno != null) botonDiseno.setText("Subiendo " + (i + 1) + " de " + uris.size() + "…");
@@ -1535,7 +1552,7 @@ final class PantallaEntrenar {
 
     private void pintarDiseno() {
         if (botonDiseno != null) botonDiseno.setText(diseno.isEmpty()
-                ? "🎨 Imágenes del diseño (opcional)" : "🎨 " + diseno.size() + " del diseño ✓ · tocá para quitarlas");
+                ? "🎨 Imágenes del diseño (opcional)" : desdeFicha ? "📋 Desde tu ficha de diseño ✓ · tocá para quitarla" : "🎨 " + diseno.size() + " del diseño ✓ · tocá para quitarlas");
     }
 
     private void elegirRetrato(boolean auto) {

@@ -2175,19 +2175,19 @@
  {
   "id": "052eaeea4c72",
   "nombre": "Azuma Yachiho",
-  "positivo": "1girl, adult, azumayachiho, medium_breasts, long_hair, twintails, hair_ribbon, (yellow_eyes:1.3), (deep yellow eyes:1.2), blue_hair, light_smile, closed_mouth",
-  "ropa": "white_ribbon, long_sleeves, uniform, white_gloves",
-  "danbooru": "azuma yachiho, adult, azumayachiho, medium breasts, long hair, twintails, hair ribbon, (yellow eyes:1.3), (deep yellow eyes:1.2), blue hair, light smile, closed mouth, white ribbon, long sleeves, uniform, white gloves",
-  "negativo": "large_breasts, huge_breasts, gigantic_breasts, signature, watermark, artist_name, text",
+  "positivo": "anime_coloring, (anime_screencap:0.8), 1girl, adult, azumayachiho, medium_breasts, long_hair, (high_twintails:1.1), (tress_ribbon:1.4), (white ribbon wrapped around twintails:1.2), dark_green_hair, (yellow_eyes:1.3), hair_between_eyes, sidelocks, white_pupils, light_smile",
+  "ropa": "anti-demon_corps_uniform, military_uniform, black_jacket, double-breasted, gold_buttons, red_trim, high_collar, white_collar, juliet_sleeves, puffy_sleeves, long_sleeves, brown_belt, gold_buckle, black_skirt, long_skirt, frilled_skirt, white_frills, white_gloves, frilled_cuffs, black_boots",
+  "danbooru": "azuma yachiho, anime coloring, (anime screencap:0.8), adult, azumayachiho, medium breasts, long hair, (high twintails:1.1), (tress ribbon:1.4), (white ribbon wrapped around twintails:1.2), dark green hair, (yellow eyes:1.3), hair between eyes, sidelocks, white pupils, light smile, anti-demon corps uniform, military uniform, black jacket, double-breasted, gold buttons, red trim, high collar, white collar, juliet sleeves, puffy sleeves, long sleeves, brown belt, gold buckle, black skirt, long skirt, frilled skirt, white frills, white gloves, frilled cuffs, black boots",
+  "negativo": "signature, watermark, artist_name, text, large_breasts, huge_breasts, gigantic_breasts, wide_hips, thick_thighs, plump, pointy_ears, elf, sharp_teeth",
   "ropa_negativo": "",
   "trajes": "Casual con chaqueta: anti-demon_corps_uniform, black_jacket, jacket, military_uniform, ribbon, tress_ribbon, white_ribbon\nVestido: black_dress, dress, green_ribbon, juliet_sleeves, long_sleeves, maid, maid_headdress, neck_ribbon, puffy_sleeves, ribbon\nCasual con shorts: black_gloves, black_shorts, fingerless_gloves, gloves, shorts",
   "loras": [
    {
     "nombre": "Azuma-Yachiho.safetensors",
-    "fuerza": 0.45
+    "fuerza": 0.8
    }
   ],
-  "notas": "LoRA de Anima entrenada en esta PC. Activación · azumayachiho. Etiquetas del dataset · adult, long_hair, twintails, hair_ribbon, yellow_eyes, white_ribbon, long_sleeves, uniform, blue_hair, white_gloves.\n\nPersonalidad · Orgullosa, juguetona e impulsiva. Pícara, le gusta picar a los demás y presumir.\nExpresiones · smug, grin, :d, pout, one_eye_closed, v, salute, hand_on_own_hip\nRutina · holding katana, katana | holding phone, smartphone | eating, sweets | salute",
+  "notas": "LoRA de Anima entrenada en esta PC. Activación · azumayachiho. Etiquetas del dataset · adult, long_hair, twintails, hair_ribbon, yellow_eyes, white_ribbon, long_sleeves, uniform, blue_hair, white_gloves.\n\nPersonalidad · Orgullosa, juguetona e impulsiva. Pícara, le gusta picar a los demás y presumir; Segura; elegante.\nExpresiones · smug, grin, :d, pout, one_eye_closed, v, salute, hand_on_own_hip\nRutina · holding katana, katana | holding phone, smartphone | eating, sweets | salute; fighting stance; serious | eating; holding food; cake.\nDiseño del anime (12-12-2026): estilo del anime: anime_coloring, (anime_screencap:0.8).\nCorregida el 21-12-2026 contra la web oficial (temporadas 1 y 2): es humana; fuerza 0,80 medida con CCIP.",
   "retrato": "052eaeea4c72.png"
  },
  {

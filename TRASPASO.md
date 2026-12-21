@@ -1,8 +1,20 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **19/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
+
+## 000. Commit local, sin subir (21/12/2026): 1.6.194 + APK 2.67
+
+**1.6.194 + APK 2.67 (21-12-2026), commit local, sin subir a GitHub**: Yachiho salía elfa y con poco parecido.
+- Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).
+- Calibración: el trazo plano del anime pasaba por quemado y la dejaba en 0,40; ahora también decide CCIP contra lo oficial (`medidor_parecido`).
+- «Desde una ficha de diseño» (`desde_hoja`, `_version` sin versión): `detalles.paneles` separa láminas con paneles, sin las vistas en ropa interior; `leer_hoja` lee la letra chica y contrasta con lo oficial.
+- Estilo del anime en la muestra, el retrato y la calibración (`--estilo`).
+- Ficha viva de Yachiho corregida contra mabotai.jp (temporadas 1 y 2), fuerza 0,80 y retrato nuevo; respaldo `personajes.json.antes-orejas-yachiho`. Sin reentrenar.
+- Falta: Falta un entrenamiento real completo con la 1.6.194: la calibración nueva, la opción desde la ficha y Gemini se probaron por partes.
+- Falta: De la ficha de Yachiho salen 3 vistas (frente, perfil y busto): la espalda y las expresiones todavía no.
+- Falta: El usuario: probar el botón en la PC y en el celular.
 
 ## 00. Commit local, sin subir (19/12/2026): 1.6.193 instalada + APK 2.66, la versión pedida y «Entrenar con Gemini»
 

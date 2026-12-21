@@ -553,6 +553,36 @@ class Entrenador:
         info = leer_json(job / "trabajo.json") if job else None
         return bool(info and not (job / "resultado.json").exists() and vivo(int(info.get("pid") or 0)))
 
+    @staticmethod
+    def _comprobar_personaje(carpeta, nombre, espera=12):
+        """Antes de cada entrenamiento, nuevo o repetido: los rasgos no humanos que el etiquetador vio por error
+        (puente/anatomia.py) y el estilo del anime de origen, el mismo que lleva la ficha, para que la muestra, el retrato
+        y la fuerza se prueben con él. Lo que no llega a tiempo queda vacío y se entrena como antes."""
+        hallado = {"rasgos_falsos": [], "rasgos_confirmados": [], "estilo": ""}
+
+        def rasgos():
+            from puente import anatomia
+            falsos, confirmados = anatomia.revisar(carpeta, nombre)
+            hallado.update(rasgos_falsos=falsos, rasgos_confirmados=confirmados)
+
+        def estilo():
+            from puente.diseno_anime import ESTILO, es_de_anime
+            if es_de_anime(nombre):
+                hallado["estilo"] = ", ".join(ESTILO)
+
+        def seguro(tarea):
+            try:
+                tarea()
+            except Exception:  # noqa: BLE001 — sin conexión o con un dataset raro se entrena igual
+                pass
+        hilos = [threading.Thread(target=seguro, args=(t,), daemon=True) for t in (rasgos, estilo)]
+        limite = time.time() + espera
+        for hilo in hilos:
+            hilo.start()
+        for hilo in hilos:
+            hilo.join(max(0.0, limite - time.time()))
+        return dict(hallado)
+
     def iniciar(self, o):
         """o: carpeta, nombre, disparador, base, pasos, rango, lr, resolucion, descarga, ficha, fuerza,
         reemplazar, origen. Devuelve la info del trabajo; ValueError con el motivo si no se puede."""
@@ -601,6 +631,7 @@ class Entrenador:
             retrato = self.retrato(o.get("retrato"))
             if retrato:
                 info["retrato"] = str(retrato)   # el retrato que eligió el usuario para la ficha
+            info.update(self._comprobar_personaje(carpeta, nombre))
             escribir_json(job / "trabajo.json", info)
             python, main = self.paths()
             comfy = str(Path(main).parent)
@@ -611,6 +642,10 @@ class Entrenador:
                     "--pasos", str(pasos), "--rango", str(rango), "--lr", f"{lr:.6f}",
                     "--resolucion", str(resolucion), "--fuerza", str(fuerza),
                     "--marca", str(marca_entrenamiento()), "--log", str(log), "--modelo-base", BASE]
+            if info["estilo"]:
+                args += ["--estilo", info["estilo"]]
+            if info["rasgos_falsos"]:
+                args += ["--rasgos-falsos", ",".join(info["rasgos_falsos"])]
             if o.get("descarga"):
                 args.append("--descarga")
             env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
@@ -629,12 +664,14 @@ class Entrenador:
 
     # Automático: del nombre del personaje a la LoRA y la ficha -------------------------------------
     def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=(), ficha=None,
-                gemini=None):
+                gemini=None, desde_hoja=False):
         """Suma un personaje a la cola automática: ficha oficial, dataset, entrenamiento y ficha del programa.
         Con video (enlace o archivo), el dataset sale de sus fotogramas y el nombre es opcional.
         cantidad: imágenes del dataset; sin ella, la última elegida (40 la primera vez), y la que llega queda
         recordada para el próximo pedido. Un video siempre saca 60 fotogramas y no cambia la recordada.
         gemini: «Entrenar con Gemini» para este personaje; None, la opción guardada en Entrenar.
+        desde_hoja: parte de la ficha de diseño del usuario (en «diseno»): de ahí salen las vistas, los rasgos y la ropa, y
+        el arte oficial la corrige.
         Devuelve el estado automático; ValueError con el motivo si no se puede."""
         from puente import gemini as servicio
         from puente.refinador import chosen_tag
@@ -648,6 +685,8 @@ class Entrenador:
             consulta = "Video " + time.strftime("%H:%M:%S")   # el nombre sale del personaje que reconozca
         if len(consulta) < 2:
             raise ValueError("Escribí el nombre del personaje.")
+        if desde_hoja and not any(self.retrato(d) for d in diseno or ()):
+            raise ValueError("Elegí la imagen de la ficha de diseño del personaje.")
         problema = self.problema_motor()
         if problema and not problema.startswith("Falta " + BASE):   # ese modelo lo descarga asegurar_modelo
             raise ValueError(problema)
@@ -666,6 +705,7 @@ class Entrenador:
                               "retrato_nuevo": bool(retrato_nuevo), "gemini": gemini,
                               "fotos": self._fotos_de(consulta),
                               "diseno": [Path(str(d)).name for d in diseno or () if self.retrato(d)][:MAXIMO_DISENO],
+                              **({"desde_hoja": True} if desde_hoja else {}),
                               **({"ficha": dict(ficha)} if ficha else {})})
             self._guardar_cola()
             if not (self.hilo and self.hilo.is_alive()):
@@ -1139,6 +1179,8 @@ class Entrenador:
             con_hoja = con_diseno(self.datasets / self._carpeta_de(pedido))   # el reentreno de una versión ya hecha
         if version and con_hoja:
             return self._version(tarea, pedido, etiqueta, version)
+        if tarea.get("desde_hoja"):
+            return self._version(tarea, pedido, etiqueta, [], consulta, info.get("serie") or "")
         if version and not chosen_tag(tarea["consulta"])[1]:
             raise ValueError(self._sin_version(pedido, etiqueta, version))
         if elegida or (info.get("descripcion") and year_of(info.get("personaje"))):
@@ -1240,23 +1282,30 @@ class Entrenador:
         return (f"No entrené «{pedido}»: en internet solo aparece {nombre_personaje(etiqueta)} en general, sin la versión "
                 f"«{' '.join(version)}». Pasá su hoja o sus imágenes en «Imágenes del diseño» y pedila otra vez.")
 
-    def _version(self, tarea, nombre, etiqueta, version):
+    def _version(self, tarea, nombre, etiqueta, version, consulta="", serie=""):
         """Una versión que Danbooru no conoce, con la hoja o las imágenes que pasó el usuario (pedido del 19-12-2026:
         con «Hatsune Miku Candy Cookie Chocolate» entrenó a la Miku original). El diseño es solo el del usuario: lo de
         internet entra si lleva ese mismo traje (entrenador/capturas_oficiales.MismoTraje y, con Gemini, su ojo), y
-        la ficha y la LoRA son propias: la del personaje general no se toca."""
+        la ficha y la LoRA son propias: la del personaje general no se toca.
+        Sin version es «Desde una ficha de diseño» (21-12-2026): el mismo camino para el personaje de siempre, sumando su
+        arte oficial y las escenas del anime, que corrigen a la ficha donde no coinciden."""
         from puente import fuentes_extra
         from puente.refinador import chosen_tag
         nombre = chosen_tag(nombre)[0]
-        self._etapa(f"«{nombre}» es una versión de {nombre_personaje(etiqueta)} que Danbooru no tiene: mandan tus imágenes "
-                    "del diseño.", nombre=nombre)
+        if version:
+            consulta, etiqueta_oficial = nombre, ""
+            self._etapa(f"«{nombre}» es una versión de {nombre_personaje(etiqueta)} que Danbooru no tiene: mandan tus "
+                        "imágenes del diseño.", nombre=nombre)
+        else:
+            consulta, etiqueta_oficial = consulta or nombre, etiqueta
+            self._etapa(f"«{nombre}» se arma desde tu ficha de diseño, comparada con su arte oficial.", nombre=nombre)
         carpeta = self._abrir_carpeta(nombre)
         if not tarea.get("diseno") and tarea.get("fotos"):
             self._etapa("Uso como diseño la foto con la que identificaste al personaje.", nombre=nombre)
         self._sumar_diseno({**tarea, "diseno": tarea.get("diseno") or tarea.get("fotos")}, carpeta)
         if not con_diseno(carpeta):
             raise ValueError(self._sin_version(nombre, etiqueta, version))
-        self._diseno_oficial(carpeta, nombre, nombre, "")
+        self._diseno_oficial(carpeta, nombre, consulta, etiqueta_oficial)
         try:
             filas, _usadas = fuentes_extra.image_urls(nombre, "", "", 40)
             self.paginas_diseno = list(dict.fromkeys(
@@ -1264,8 +1313,8 @@ class Entrenador:
         except (OSError, ValueError, KeyError, TypeError, HTTPException):
             pass
         self._revisar()
-        self._capturas_oficiales(carpeta, nombre, nombre, "", "")
-        self._buscar_medidas(carpeta, nombre, "", "")
+        self._capturas_oficiales(carpeta, nombre, consulta, etiqueta_oficial, serie)
+        self._buscar_medidas(carpeta, nombre, serie, etiqueta_oficial)
         self._filtrar_gemini(carpeta, nombre, True)
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
@@ -2256,7 +2305,8 @@ class Entrenador:
                 with gemini.para_entrenar(info.get("gemini")):
                     mirar = entry and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir")
                     if mirar:
-                        revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"])
+                        revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"],
+                                                                             info.get("rasgos_confirmados") or ())
                 if mirar:
                     actual = library.character(ident)   # tarda: si la ficha se editó mientras tanto, manda esa edición
                     if actual == entry and revisada != entry:
@@ -2422,7 +2472,16 @@ class Entrenador:
             entry["notas"] = Entrenador.notas_con_perfil(entry.get("notas"), info)
             entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
             entry = Entrenador.trajes_de_ficha(entry, info)
+            # reentreno: la ficha vieja los puede traer de un entrenamiento anterior; lo que escribió el usuario queda
+            from puente.anatomia import clave, sin_falsos
+            escritos = {clave(t) for t in str((Entrenador.ficha_usuario(info) or {}).get("positivo") or "").split(",")}
+            falsos = [t for t in info.get("rasgos_falsos") or [] if t not in escritos]
+            if falsos:
+                entry["positivo"] = sin_falsos(entry["positivo"], falsos)
+                entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
             entry["danbooru"] = prompt_danbooru(entry, previa)
+            if falsos:
+                entry["danbooru"] = sin_falsos(entry["danbooru"], falsos)
             library.save_character(entry)
             Entrenador.diseno_del_anime(library, entry["id"], info)
             # el que elegiste antes de entrenar; si no, el que pintó el entrenador cuando la ficha no tenía retrato o

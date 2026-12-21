@@ -197,6 +197,10 @@ class TrainPage(Page):
         series_button = button("Por serie", "search", None,
                                "Escribí el anime y elegí de la lista de sus personajes a quién crearle la LoRA")
         series_button.clicked.connect(lambda: self.pick_from_series())
+        sheet_button = button("Desde una ficha de diseño", "image", None,
+                              "Escribí el nombre y elegí la lámina del personaje (vistas, expresiones, uniforme, textos): "
+                              "se separan sus vistas, se lee lo que dice y se compara todo con el arte oficial")
+        sheet_button.clicked.connect(self.start_sheet)
         self.retrain_button = button("Reentrenar", "refresh", None,
                                      "Volver a hacer la LoRA de un personaje que ya tiene ficha, con el entrenador "
                                      "actual. La ficha se conserva y la LoRA anterior queda guardada")
@@ -224,7 +228,7 @@ class TrainPage(Page):
                                          "Opcional: las imágenes de cómo es el personaje (arte oficial, ficha con "
                                          "frente y espalda, detalles). Mandan sobre todo lo que se encuentre en internet")
         self.auto_design_button.clicked.connect(self.pick_design)
-        card.add(row(label("O también:", "muted"), from_image, series_button, self.video_toggle, self.retrain_button,
+        card.add(row(label("O también:", "muted"), from_image, sheet_button, series_button, self.video_toggle, self.retrain_button,
                      tag_button, None,
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
@@ -338,6 +342,30 @@ class TrainPage(Page):
             return
         self.auto_name.clear()
         self.set_portrait("auto", "")  # cada personaje de la cola lleva el suyo
+        self.refresh()
+
+    def start_sheet(self):
+        """«Desde una ficha de diseño»: el nombre de arriba y la lámina; la ficha y la LoRA salen de ella."""
+        name = " ".join(self.auto_name.text().split())
+        if not name:
+            QMessageBox.information(self, "Desde una ficha de diseño", "Escribí arriba el nombre del personaje de la ficha.")
+            self.auto_name.setFocus()
+            return
+        if not self.auto_design:
+            self.pick_design()
+        if not self.auto_design:
+            return
+        try:
+            if not self.elegir_nombre(name, lambda consulta: self.trainer.encolar(
+                    consulta, self.auto_count.value(), "pc", self.auto_portrait, retrato_nuevo=self.new_portrait(),
+                    diseno=self.auto_design, desde_hoja=True)):
+                return
+        except ValueError as error:
+            QMessageBox.warning(self, "Desde una ficha de diseño", str(error))
+            return
+        self.auto_name.clear()
+        self.set_portrait("auto", "")
+        self.set_design([])
         self.refresh()
 
     def pick_from_series(self, consulta=None):

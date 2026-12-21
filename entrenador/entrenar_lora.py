@@ -73,6 +73,8 @@ LADO_MINIMO = 192
 RESOLUCIONES = (384, 448, 512, 640)
 VRAM_JUSTA = 7.5  # GiB: por debajo, «Ahorrar VRAM» se activa solo
 FUERZA_MINIMA = 0.4  # la calibración no baja de acá
+TRAZO_ACEPTABLE = 0.75  # con menos trazo que TRAZO_MINIMO se acepta igual si se parece claramente más al diseño oficial
+MEJORA_PARECIDO = 0.85  # «claramente»: la distancia CCIP baja al menos un 15 % respecto de la fuerza más baja
 TRAZO_MINIMO = 0.9  # nitidez mínima respecto de la fuerza más baja para aceptar una fuerza
 SATURACION_MAXIMA = 1.3  # una LoRA quemada de verdad pasa de 1,6 y además pierde trazo; con 1,12 se descartaban
 # fuerzas nítidas y más fieles. Es la saturación de la figura que se tolera por encima de la fuerza más baja (colores quemados)
@@ -273,7 +275,8 @@ def descripcion(imagen, disparador, base):
     archivo = imagen.with_suffix(".txt")
     texto = archivo.read_text(encoding="utf-8-sig").strip() if archivo.is_file() else ""
     texto = " ".join(texto.replace("\n", ", ").split()) or base
-    etiquetas = [t.strip() for t in texto.split(",") if t.strip()]
+    etiquetas = [t.strip() for t in texto.split(",") if t.strip()
+                 and re.sub(r":[\d.]+$", "", clave(t).strip("()")) not in RASGOS_FALSOS]
     if COLOR_OJOS["valor"]:
         # el fan art tiñe los ojos a gusto: con el color del anime en todas, la LoRA lo ata al disparador
         etiquetas = [COLOR_OJOS["valor"] if clave(t).endswith("_eyes") and color_de(clave(t))
@@ -284,6 +287,9 @@ def descripcion(imagen, disparador, base):
     return ", ".join([*ordenar(etiquetas, disparador), *CON_TEXTO.get(imagen, ())])
 
 
+# Rasgos no humanos que el etiquetador vio y el personaje no tiene (puente/anatomia.py): fuera de toda descripción, así
+# no llegan a la LoRA, a sus recortes, a la muestra ni a la ficha.
+RASGOS_FALSOS = set()
 CON_TEXTO = {}  # imagen -> etiquetas de texto o marco que se le dejaron nombradas (ver sin_texto)
 PISO_TEXTO = 8  # sin_texto no deja el dataset por debajo de esto: antes nombra el texto en las que quedan
 
@@ -662,6 +668,25 @@ def fan_art_parecido(muestras, o):
         o.notas.append(nota)
         print(nota, flush=True)
     return [m for m in muestras if m not in fuera]
+
+
+def medidor_parecido(o):
+    """Función imagen → distancia CCIP media al diseño oficial, o None sin referencias o sin modelo. El dibujo plano del
+    anime tiene menos «nitidez» sin estar quemado: Azuma Yachiho quedó a 0,40 por eso (21-12-2026), y a 0,80 se
+    parecía mucho más."""
+    refs = [m for m in dict.fromkeys([*getattr(o, "referencias_fieles", []), *getattr(o, "referencias_oficiales", [])])
+            if m.is_file()][:12]
+    if not refs:
+        return None
+    try:
+        import galeria_ccip
+        from PIL import Image
+        ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas(o)))
+        vr = ccip.vectores([imagen_rgb(m) for m in refs])
+        return lambda pixeles: float(((1 - ccip.vectores([Image.fromarray(pixeles)]) @ vr.T) / 2).mean())
+    except Exception as error:  # noqa: BLE001 — sin CCIP decide solo el trazo
+        print(f"Sin el reconocedor CCIP ({error}): la fuerza se calibra solo por el trazo.", flush=True)
+        return None
 
 
 def fidelidad(o, trabajo):
@@ -1480,6 +1505,11 @@ def entrenar(o):
     sys.path.insert(0, str(carpeta))
     os.chdir(carpeta)
     fase("preparar")
+    RASGOS_FALSOS.update(clave(t) for t in o.rasgos_falsos.split(",") if t.strip())
+    if RASGOS_FALSOS:
+        nota = f"Rasgos que el personaje no tiene, errores del etiquetador: {', '.join(sorted(RASGOS_FALSOS))}."
+        o.notas.append(nota)
+        print(nota, flush=True)
     muestras = jerarquia(sin_texto(depurar(imagenes(o.dataset)), o), o)
     muestras = una_figura(muestras, o)
     # Las dos fuentes del diseño juntas: lo del anime o el video y lo oficial (hojas, arte oficial, web oficial).
@@ -1832,7 +1862,8 @@ def prompt_muestra(o, escena=ESCENAS[0]):
     sujeto = [t for t in base if t.lower() in SUJETOS - {"solo"}]
     # el disparador solo no alcanza: la LoRA aprende al personaje junto con sus etiquetas Danbooru
     rasgos, ropa = rasgos_y_ropa(o.etiquetas)
-    partes = ["masterpiece, best quality, score_7, safe", *sujeto, "adult", o.disparador, *con_refuerzo(rasgos),
+    # con el estilo del anime, como lo va a usar la ficha: calibrar y comparar sin él medía otro dibujo
+    partes = ["masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador, *con_refuerzo(rasgos),
               *getattr(o, "expresion", EXPRESION_POR_DEFECTO), escena.replace("{ropa}", ", ".join(ropa))]
     return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
 
@@ -1858,6 +1889,9 @@ POSES_RETRATO = (
 )
 ESTILO_RETRATO = ("close-up, portrait, upper_body, face_focus, detailed_background, blurry_background, "
                   "depth_of_field, vibrant_colors, shiny_hair, sparkling_eyes, detailed_eyes, anime_coloring")
+# El personaje de un anime se pinta como en su anime: los brillos de ilustración (shiny_hair, sparkling_eyes, colores
+# vivos, fondo desenfocado) le daban otro dibujo (pedido del 21-12-2026: «que respete el estilo de su anime»).
+ESTILO_RETRATO_ANIME = "close-up, portrait, upper_body, face_focus, detailed_background"
 NEGATIVO_RETRATO = ("border, frame, multiple_views, from_behind, full_body, lowres, blurry_face, bad_eyes, "
                     "extra_fingers, simple_background")
 CALIDOS = {"red", "pink", "orange", "yellow"}
@@ -1875,8 +1909,9 @@ def prompt_retrato(o, variante=None):
     rasgos, ropa = rasgos_y_ropa(o.etiquetas)
     if variante is None:   # la misma pose para el mismo personaje: reentrenar no le cambia la cara del retrato
         variante = sum(map(ord, o.disparador)) % len(POSES_RETRATO)
-    partes = ["masterpiece, best quality, score_7, safe, newest", *sujeto, "adult", o.disparador,
-              *con_refuerzo(rasgos), *ropa, POSES_RETRATO[variante], ESTILO_RETRATO, fondo_retrato(ropa)]
+    partes = ["masterpiece, best quality, score_7, safe, newest", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador,
+              *con_refuerzo(rasgos), *ropa, POSES_RETRATO[variante],
+              ESTILO_RETRATO_ANIME if getattr(o, "estilo", "") else ESTILO_RETRATO, fondo_retrato(ropa)]
     return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
 
 
@@ -2094,6 +2129,8 @@ def generar_muestra(o, destino):
         if propias:
             saturadas[0] = max(saturadas[0], float(np.median(propias)))
         tabla, elegida, pixeles = {}, serie[-1], minimas[0]
+        parecido = medidor_parecido(o)
+        lejos = parecido(minimas[0]) if parecido else 0.0
         for fuerza in serie[:-1]:
             peor, primera, colada, quemado, liso = 9.0, None, 0.0, 0.0, 0.0
             for e in range(len(ESCENAS)):
@@ -2104,7 +2141,10 @@ def generar_muestra(o, destino):
                 liso = max(liso, fondo_impuesto(e, actual) - fondo_impuesto(e, minimas[e]))
                 if control and e:
                     colada = max(colada, fuga(control, e, actual))
-                if peor < TRAZO_MINIMO or colada > 0 or quemado > SATURACION_MAXIMA or liso > 0:
+                if e == 0:
+                    cerca = parecido(actual) if parecido else 9.0
+                    piso = TRAZO_ACEPTABLE if cerca <= MEJORA_PARECIDO * lejos else TRAZO_MINIMO
+                if peor < piso or colada > 0 or quemado > SATURACION_MAXIMA or liso > 0:
                     break
             tabla[f"{fuerza:.2f}"] = round(peor, 2)
             if control:
@@ -2114,7 +2154,9 @@ def generar_muestra(o, destino):
                   + ("; borra el fondo de la escena" if liso > 0 else "")
                   + (f"; el traje oficial se cuela en otra escena (+{colada:.0%} de {control[0]})." if colada else "."),
                   flush=True)
-            if peor >= TRAZO_MINIMO and not colada and quemado <= SATURACION_MAXIMA and not liso:
+            if parecido:
+                print(f"  Distancia al diseño oficial: {cerca:.3f} (a {serie[-1]:.2f}: {lejos:.3f}).", flush=True)
+            if peor >= piso and not colada and quemado <= SATURACION_MAXIMA and not liso:
                 elegida, pixeles = fuerza, primera
                 break
         tabla[f"{serie[-1]:.2f}"] = 1.0
@@ -2153,6 +2195,8 @@ def main():
     a.add_argument("--nombre", default="LoRA")
     a.add_argument("--disparador", default="")
     a.add_argument("--base-texto", default="1girl, solo")
+    a.add_argument("--estilo", default="", help="etiquetas de estilo del anime de origen, para la muestra y el retrato")
+    a.add_argument("--rasgos-falsos", default="", help="etiquetas que el personaje no tiene, separadas por comas")
     a.add_argument("--pasos", type=int, default=600)
     a.add_argument("--rango", type=int, default=16)
     a.add_argument("--lr", type=float, default=0.00012)

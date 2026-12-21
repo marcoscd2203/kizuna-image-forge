@@ -658,6 +658,7 @@ class Handler(BaseHTTPRequestHandler):
                                                   str(body.get("retrato", "")), video=str(body.get("video", "")),
                                                   retrato_nuevo=bool(body.get("retrato_nuevo")),
                                                   gemini=body.get("gemini") if isinstance(body.get("gemini"), bool) else None,
+                                                  desde_hoja=body.get("desde_hoja") is True,
                                                   diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "reentrenar":
                 # otra vez la LoRA de una ficha que ya existe, con el entrenador actual

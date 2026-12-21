@@ -103,6 +103,105 @@ def vistas(rgb, segmentador, ccip=None, vectores=None, umbral=0.178):
     return [r for r, d in zip(figuras, distancias) if d <= OTRA_VISTA]
 
 
+PANELES_ENTEROS, PANELES_BUSTOS = 6, 6
+CARA_MINIMA = 26   # píxeles: una cara más chica no enseña nada ni agrandada
+
+
+def marcos(rgb, parte_ancho, parte_alto):
+    """(horizontales, verticales): máscaras con los bordes rectos que miden al menos esa parte de la lámina."""
+    import cv2
+    import numpy as np
+    alto, ancho = rgb.shape[:2]
+    gris = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    salida = []
+    for eje, largo in ((0, int(ancho * parte_ancho)), (1, int(alto * parte_alto))):
+        borde = np.abs(np.diff(gris, axis=eje, append=gris.take([-1], axis=eje))) > 22
+        nucleo = np.ones((1, largo) if eje == 0 else (largo, 1), np.uint8)
+        # un píxel de tolerancia: la compresión de la imagen mueve el borde
+        borde = cv2.dilate(borde.astype(np.uint8), np.ones((3, 1) if eje == 0 else (1, 3), np.uint8))
+        salida.append(cv2.morphologyEx(borde, cv2.MORPH_OPEN, nucleo))
+    return salida
+
+
+def paneles(rgb, segmentador, detector):
+    """Las vistas de una lámina con paneles (ficha gráfica con perfil, expresiones, paleta y textos sobre un fondo
+    cualquiera), donde «vistas» no encuentra figuras sueltas: cada cara lleva a su figura. Devuelve [(tipo, recorte)],
+    «entero» o «busto», sobre blanco: los rótulos y los marcos quedan afuera con el fondo. La ficha de Azuma Yachiho
+    (21-12-2026) daba cero vistas y se habría entrenado la lámina entera, con los textos."""
+    import numpy as np
+    import segmentar
+    alto, ancho = rgb.shape[:2]
+    caras = []
+    # la lámina entera y en cuartos encimados: las caras de las expresiones son chicas
+    zonas = [(0, 0, ancho, alto)] + [(x, y, min(ancho, x + int(ancho * .55)), min(alto, y + int(alto * .55)))
+                                     for x in (0, int(ancho * .45)) for y in (0, int(alto * .45))]
+    for zx, zy, zx1, zy1 in zonas:
+        for x, y, w, h in detector.caras(rgb[zy:zy1, zx:zx1]):
+            c = (int(x) + zx, int(y) + zy, int(w), int(h))
+            if min(c[2:]) >= CARA_MINIMA and not any(abs(c[0] + c[2] / 2 - o[0] - o[2] / 2) < 0.6 * max(c[2], o[2])
+                                                     and abs(c[1] + c[3] / 2 - o[1] - o[3] / 2) < 0.6 * max(c[3], o[3])
+                                                     for o in caras):
+                caras.append(c)
+
+    def figura(caja, cara):
+        x0, y0, x1, y1 = caja
+        zona = rgb[y0:y1, x0:x1]
+        mascara = segmentador.mascara(zona)
+        cx, cy = cara[0] + cara[2] / 2 - x0, cara[1] + cara[3] / 2 - y0
+        for f in segmentar.figuras(mascara):
+            a0, b0, a1, b1 = f["caja"]
+            if a0 <= cx <= a1 and b0 <= cy <= b1:
+                # la vista de al lado, pegada por el pelo: se corta donde casi no hay figura
+                llenas = (mascara[b0:b1, a0:a1] > 0.5).mean(axis=0)
+                vacias = np.where(llenas < 0.09)[0] + a0
+                a0 = max([int(c) for c in vacias if c < cx - .6 * cara[2]] + [a0])
+                a1 = min([int(c) for c in vacias if c > cx + .6 * cara[2]] + [a1])
+                m = np.clip(mascara[b0:b1, a0:a1, None], 0, 1)
+                return (a1 - a0, b1 - b0), (zona[b0:b1, a0:a1] * m + 255 * (1 - m)).astype(np.uint8)
+        return None, None
+
+    # los de los paneles son largos: con el largo de las viñetas de expresiones, el ruedo de la falda y los mechones
+    # rectos pasaban por marcos y cortaban la figura
+    largos, cortos = marcos(rgb, .15, .13), marcos(rgb, .055, .06)
+
+    def panel(cara, lineas):
+        """El recuadro de la cara: hasta el marco más cercano a cada lado."""
+        x, y, w, h = cara
+        horizontales, verticales = lineas
+        filas_ = np.where(horizontales[:, x + w // 4:x + w - w // 4].mean(axis=1) > .9)[0]
+        columnas = np.where(verticales[y + h // 4:y + h - h // 4].mean(axis=0) > .9)[0]
+        aire = 4
+        return (max([c + aire for c in columnas if c < x - .3 * w] + [0]), max([f + aire for f in filas_ if f < y - .1 * h] + [0]),
+                min([c - aire for c in columnas if c > x + 1.3 * w] + [ancho]),
+                min([f - aire for f in filas_ if f > y + 1.1 * h] + [alto]))
+
+    enteros, bustos = [], []
+    for cara in sorted(caras, key=lambda c: -c[2]):
+        x, y, w, h = cara
+        lado = max(w, h)
+        centro = x + w / 2
+        px0, py0, px1, py1 = panel(cara, largos)
+        # hasta la mitad del camino a la cara de al lado: la figura vecina no entra
+        vecinas = [o for o in caras if o is not cara and abs(o[1] - y) < 2.5 * lado]
+        izq = max([(o[0] + o[2] / 2 + centro) / 2 for o in vecinas if o[0] < x] + [centro - 3.2 * lado, px0])
+        der = min([(o[0] + o[2] / 2 + centro) / 2 for o in vecinas if o[0] > x] + [centro + 3.2 * lado, px1])
+        debajo = [o[1] - 0.8 * o[3] for o in caras if o[1] > y + 1.5 * lado and izq < o[0] + o[2] / 2 < der]
+        arriba, abajo = max(py0, y - 1.3 * lado), min(debajo + [y + 10 * lado, py1])
+        if abajo - arriba > 5.5 * lado and len(enteros) < PANELES_ENTEROS:
+            medida, recorte = figura(tuple(map(int, (izq, arriba, der, abajo))), cara)
+            if medida and medida[0] >= 1.3 * lado and medida[1] >= 5 * lado and medida[1] > 1.4 * medida[0]:
+                enteros.append(("entero", recorte))
+                continue
+        if len(bustos) < PANELES_BUSTOS:
+            cx0, cy0, cx1, cy1 = panel(cara, cortos)
+            izq, der, py0, py1 = max(izq, cx0), min(der, cx1), max(py0, cy0), min(py1, cy1)
+            medida, recorte = figura(tuple(map(int, (max(izq, centro - 1.6 * lado), max(py0, y - 0.9 * lado),
+                                                     min(der, centro + 1.6 * lado), min(py1, y + 2.1 * lado)))), cara)
+            if medida and min(medida) >= 1.2 * lado:
+                bustos.append(("busto", recorte))
+    return enteros + bustos
+
+
 def ventanas(mascara, caja_cara=None):
     """Cuadrados de detalle sobre la figura: la cabeza con sus adornos y las zonas con más personaje, repartidas."""
     import numpy as np

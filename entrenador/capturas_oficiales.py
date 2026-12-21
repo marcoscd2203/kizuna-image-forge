@@ -12,6 +12,7 @@ Uso: python capturas_oficiales.py --herramientas H --carpeta DATASET --urls list
 import argparse
 import hashlib
 import json
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -119,6 +120,32 @@ class MismoTraje:
                 c >= 0.985 and g >= 0.985)
 
 
+LAMINA = {"reference_sheet", "character_profile", "character_sheet", "multiple_views", "expression_chart", "color_guide"}
+# el panel de proporciones de una ficha: no enseña el diseño y le dejaba «underwear» y «bikini» al personaje
+SIN_TRAJE = re.compile(r"(^|_)(underwear|bra|panties|bikini|swimsuit|lingerie|nude|topless|bottomless|naked|nipples)($|_)")
+
+
+def de_paneles(herramientas, hoja, datos, segmentador):
+    """[(tipo, rgb)] de una lámina con paneles, o None si la imagen no es una lámina."""
+    import detalles
+    import video_dataset as vd
+    from identificar_imagen import CarasYolo
+    modelos = herramientas / "modelos"
+    wd = vd.Etiquetador(modelos / "wd-vit-tagger-v3.onnx", modelos / "wd-vit-tagger-v3.csv")
+    rgb = imagen_de(datos)
+    if not LAMINA & set(wd(rgb)[0]):
+        return None
+    if not (modelos / "caras_yolo" / "model.onnx").is_file():
+        return []
+    salida = []
+    for tipo, vista in detalles.paneles(rgb, segmentador, CarasYolo(modelos / "caras_yolo")):
+        ve = wd(vista)[0]
+        # tampoco la que arrastra a la vista de al lado
+        if not any(SIN_TRAJE.search(t) for t in ve) and not {"multiple_views", "2girls", "multiple_girls"} & set(ve):
+            salida.append((tipo, vista))
+    return salida
+
+
 def separar_hojas(herramientas, carpeta, refs):
     """Las hojas de personaje que pasó el usuario («hojas/», salvo las «web-»): cada vista de cuerpo entero, limpia y
     agrandada, entra al dataset como «referencia-hoja-…». Devuelve las nuevas."""
@@ -146,8 +173,11 @@ def separar_hojas(herramientas, carpeta, refs):
                     ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas))
                     vectores = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
             vistas = detalles.vistas(imagen_de(datos), segmentador, ccip, vectores)
-            if suelta and len(vistas) < 2:
-                continue
+            if len(vistas) < 2:
+                de_lamina = de_paneles(herramientas, hoja, datos, segmentador)
+                if de_lamina is None and suelta:
+                    continue   # una ilustración común: se entrena tal cual
+                vistas = [v for _, v in de_lamina] if de_lamina else vistas
             if suelta:
                 (carpeta / "hojas").mkdir(exist_ok=True)
                 hoja.replace(carpeta / "hojas" / hoja.name)

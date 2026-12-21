@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.67",
+   "codigo": 267,
+   "fecha": "21-12-2026",
+   "cambios": [
+    {
+     "titulo": "Desde una ficha de diseño",
+     "detalle": "En Entrenar elegís la lámina del personaje: la PC separa sus vistas, lee lo que dice y compara todo con el arte oficial antes de entrenar."
+    },
+    {
+     "titulo": "Más fiel al anime",
+     "detalle": "Ya no aparecen orejas de elfa, cuernos o colas que el personaje no tiene, y la muestra, el retrato y la fuerza se prueban con el estilo de su anime."
+    }
+   ]
+  },
+  {
    "version": "2.66",
    "codigo": 266,
    "fecha": "19-12-2026",
