@@ -120,8 +120,18 @@ def guardar_entrenar(valor):
     _escribir(datos)
 
 
+def responde():
+    """False un rato después de una falla: preparar un personaje no se frena por un servicio saturado o sin cupo."""
+    return time.time() >= _caido["hasta"]
+
+
 def ve_imagenes():
     """¿Se le mandan las imágenes de referencia y la muestra de cada LoRA? (puente/gemini_vision.py)"""
+    return responde() and manda_imagenes()
+
+
+def manda_imagenes():
+    """El ajuste del usuario, responda o no el servicio en este momento."""
     # con el servicio compartido hay que pedirlo: nadie cargó una clave, así que nadie aceptó mandar sus imágenes
     if getattr(_este_hilo, "usar", None):
         return activo()   # «Entrenar con Gemini» avisa que le manda las imágenes del diseño
@@ -166,7 +176,7 @@ def guardar(clave_nueva, activo_=True):
 def estado():
     """Para las pantallas: si hay clave y si está en uso. La clave nunca sale de la PC."""
     return {"clave": bool(clave()), "servidor": bool(servidor()), "disponible": disponible(), "activo": activo(),
-            "imagenes": ve_imagenes(), "pulir": pule(), "entrenar": entrena()}
+            "imagenes": manda_imagenes(), "pulir": pule(), "entrenar": entrena()}
 
 
 def probar(llave):
@@ -230,7 +240,9 @@ def _lista(valor, maximo):
 
 
 _hallados = {}
-ESPERAS_OCUPADO = (15, 40, 80)   # segundos entre intentos cuando Google responde que está saturado
+ESPERAS_OCUPADO = (6,)   # segundos entre intentos cuando Google responde que está saturado
+PAUSA_CAIDO = 600     # si no respondió, el entrenador sigue con sus controles locales y no lo vuelve a esperar
+_caido = {"hasta": 0.0}
 _fallos = {}          # nombre → (hora, motivo): tras un error no se insiste en cada búsqueda del mismo personaje
 ESPERA_FALLO = 600
 
@@ -340,14 +352,18 @@ def ver(pedido, imagenes):
         partes += [{"text": f"Imagen {i + 1}:"}, imagen]
     cuerpo = {"contents": [{"role": "user", "parts": [*partes, {"text": pedido}]}],
               "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}}
+    if not responde():
+        raise GeminiError("Gemini no está disponible por ahora.")
     for intento in range(len(ESPERAS_OCUPADO) + 1):
         try:
-            candidato = _pedir(cuerpo, llave, 150)
+            candidato = _pedir(cuerpo, llave, 90)
+            _caido["hasta"] = 0.0
             break
         except GeminiError as error:
             # preparando un personaje hay tiempo: con Google saturado se espera y se prueba otra vez
             if getattr(error, "codigo", 0) not in (500, 503) or not getattr(_este_hilo, "usar", None) \
                     or intento == len(ESPERAS_OCUPADO):
+                _caido["hasta"] = time.time() + PAUSA_CAIDO
                 raise
             time.sleep(ESPERAS_OCUPADO[intento])
     hallado = _json_de(_texto(candidato))

@@ -298,6 +298,8 @@ def descripcion(imagen, disparador, base):
         # el fan art tiñe los ojos a gusto: con el color del anime en todas, la LoRA lo ata al disparador
         etiquetas = [COLOR_OJOS["valor"] if clave(t).endswith("_eyes") and color_de(clave(t))
                      and not clave(t).startswith(("closed", "half", "one_")) else t for t in etiquetas]
+    tiene = {clave(t) for t in etiquetas}
+    etiquetas += [t for t in COLOR_ROPA.get(imagen, ()) if t not in tiene]
     if not any(FONDO.search(t.lower()) for t in etiquetas):
         etiquetas += fondo_de(imagen)
     # la que quedó con texto lo nombra al final, sin recortar: así el texto no se ata al disparador
@@ -307,6 +309,7 @@ def descripcion(imagen, disparador, base):
 # Rasgos no humanos que el etiquetador vio y el personaje no tiene (puente/anatomia.py): fuera de toda descripción, así
 # no llegan a la LoRA, a sus recortes, a la muestra ni a la ficha.
 RASGOS_FALSOS = set()
+COLOR_ROPA = {}  # imagen del diseño -> prendas con el color medido (ver colores_prendas)
 CON_TEXTO = {}  # imagen -> etiquetas de texto o marco que se le dejaron nombradas (ver sin_texto)
 PISO_TEXTO = 8  # sin_texto no deja el dataset por debajo de esto: antes nombra el texto en las que quedan
 
@@ -790,6 +793,130 @@ def cobertura_ropa(o, trabajo):
     return round(sum(1 for t in pedidas if clave(t) in vistas) / len(pedidas), 2)
 
 
+TRAMOS_FIGURA, PUNTOS_TRAMO = 10, 1500
+# Lululee Ashford (21-12-2026): con el traje bien, de 4,1 a 6,1; con otro abrigo, de 6,6 a 11,7
+TRAJE_FIEL = 6.2
+
+
+def firma_traje(pixeles):
+    """La paleta del diseño de la cabeza a los pies: los colores (Lab) de cada tramo de la figura, resumidos en cuantiles
+    sobre direcciones fijas. No depende de la pose ni de etiquetas. None si no es un cuerpo entero sobre fondo liso."""
+    import numpy as np
+    figura = figura_de(pixeles)
+    filas = np.flatnonzero(figura.sum(1) > max(2, pixeles.shape[1] * 0.01))
+    if len(filas) < 300 or not 0.05 < figura.mean() < 0.65:
+        return None
+    lineal = pixeles.astype(np.float32) / 255
+    lineal = np.where(lineal > 0.04045, ((lineal + 0.055) / 1.055) ** 2.4, lineal / 12.92)
+    xyz = lineal @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]], np.float32)
+    xyz = np.cbrt(np.maximum(xyz / np.array([0.9505, 1.0, 1.089], np.float32), 0.0089))
+    lab = np.stack([116 * xyz[..., 1] - 16, 500 * (xyz[..., 0] - xyz[..., 1]), 200 * (xyz[..., 1] - xyz[..., 2])], -1)
+    azar = np.random.default_rng(7)
+    rumbos = azar.normal(size=(3, 16))
+    rumbos /= np.linalg.norm(rumbos, axis=0)
+    cortes = np.linspace(filas[0], filas[-1] + 1, TRAMOS_FIGURA + 1).astype(int)
+    firma = []
+    for a, b in zip(cortes, cortes[1:]):
+        puntos = lab[a:b][figura[a:b]]
+        if len(puntos) < 30:
+            return None
+        puntos = puntos[azar.integers(0, len(puntos), PUNTOS_TRAMO)]
+        firma.append(np.quantile(puntos @ rumbos, np.linspace(0.03, 0.97, 24), axis=0))
+    return np.stack(firma)
+
+
+DETALLES_FIEL = 0.9       # de 0 a 1; el mismo personaje: 0,94 o más con su diseño, 0,89 o menos con otra ropa
+PROPORCION_FIEL = 0.15    # cuánto puede cambiar el alto del cuerpo medido en caras
+
+
+class MedidorDiseno:
+    """Compara una imagen de cuerpo entero con el arte oficial en lo que CCIP (la cara) no ve, todo local:
+    los colores del traje por tramos, los detalles (lo que el etiquetador ve en la cabeza, el torso, las piernas y el
+    conjunto) y las proporciones (alto del cuerpo en caras). Vale para cualquier personaje con una imagen oficial de
+    cuerpo entero sobre fondo liso."""
+
+    def __init__(self, o):
+        import numpy as np
+        from identificar_imagen import CarasYolo
+        self.wd = etiquetador_wd(o)
+        self.caras = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+        color = re.compile("^(" + "|".join(COLORES_ROPA) + ")_")
+        self.utiles = [i for i, (n, c) in enumerate(zip(self.wd.nombres, self.wd.categorias)) if c == 0
+                       and "background" not in n and (es_prenda(n) or RASGO.search(n) or color.match(n))]
+        self.oficiales = []
+        for m in dict.fromkeys(getattr(o, "referencias_oficiales", [])):
+            archivo = m.with_suffix(".txt")
+            texto = archivo.read_text(encoding="utf-8-sig") if archivo.is_file() else ""
+            tiene = {clave(t) for t in texto.split(",")}
+            if "full_body" not in tiene or tiene & {"from_behind", "multiple_views", "2girls", "sitting", "chibi"}:
+                continue
+            medida = self.medir(np.array(imagen_rgb(m)))
+            if medida:
+                self.oficiales.append(medida)
+            if len(self.oficiales) == 4:
+                break
+
+    def medir(self, pixeles):
+        import numpy as np
+        firma = firma_traje(pixeles)
+        if firma is None:
+            return None
+        figura = figura_de(pixeles)
+        filas, columnas = np.flatnonzero(figura.any(1)), np.flatnonzero(figura.any(0))
+        recorte = pixeles[filas[0]:filas[-1] + 1, columnas[0]:columnas[-1] + 1]
+        alto = len(recorte)
+        partes = (recorte, recorte[:int(alto * .35)], recorte[int(alto * .2):int(alto * .7)], recorte[alto // 2:])
+        vistas = [np.sqrt(self.wd.probabilidades(np.ascontiguousarray(q))[self.utiles]) for q in partes]
+        cara = caja_cara(pixeles, self.caras)
+        return firma, [v / max(1e-6, float(np.linalg.norm(v))) for v in vistas], alto / cara[2] if cara else None
+
+    def __call__(self, pixeles):
+        """{"traje", "detalles", "proporcion", "puntaje"} contra la oficial más parecida, o None. Puntaje: menor, mejor."""
+        import numpy as np
+        suya = self.medir(pixeles) if self.oficiales else None
+        if suya is None:
+            return None
+        hechas = []
+        for firma, vistas, cuerpo in self.oficiales:
+            traje = float(np.abs(firma - suya[0]).mean())
+            detalles = float(np.mean([a @ b for a, b in zip(vistas, suya[1])]))
+            proporcion = suya[2] / cuerpo - 1 if cuerpo and suya[2] else None
+            hechas.append({"traje": round(traje, 1), "detalles": round(detalles, 3),
+                           "proporcion": None if proporcion is None else round(proporcion, 2),
+                           "puntaje": round(0.02 * traje + 2 * (1 - detalles) + 0.3 * abs(proporcion or 0), 3)})
+        return min(hechas, key=lambda h: h["puntaje"])
+
+
+def medidor_diseno(o):
+    """Un MedidorDiseno con al menos una imagen oficial, o None: sin él deciden las otras medidas."""
+    try:
+        medidor = MedidorDiseno(o)
+        return medidor if medidor.oficiales else None
+    except Exception as error:  # noqa: BLE001 — es una medida más
+        print(f"Sin comparar traje, detalles y proporciones: {error}", flush=True)
+        return None
+
+
+def diseno_muestra(o, trabajo):
+    import numpy as np
+    muestra = trabajo / "muestra.png"
+    medidor = medidor_diseno(o) if muestra.is_file() else None
+    try:
+        hecho = medidor(np.array(imagen_rgb(muestra))) if medidor else None
+    except Exception as error:  # noqa: BLE001
+        print(f"Sin comparar traje, detalles y proporciones: {error}", flush=True)
+        hecho = None
+    del medidor
+    gc.collect()
+    return hecho
+
+
+def en_palabras(diseno):
+    return (f"detalles {diseno['detalles']:.0%} (fiel desde {DETALLES_FIEL:.0%}), colores a {diseno['traje']} "
+            f"(fiel hasta {TRAJE_FIEL})" + (f", proporciones {diseno['proporcion']:+.0%}"
+                                            if diseno["proporcion"] is not None else ""))
+
+
 PRENDA_COLOR = re.compile(r"^(black|white|red|blue|green|yellow|orange|pink|purple|brown|grey|gray|aqua|navy|beige)_"
                           r"(jacket|blazer|skirt|bow|bowtie|ribbon|neckerchief|necktie|footwear|shirt|dress|vest|"
                           r"cardigan|coat|thighhighs|kneehighs|socks|pantyhose|headwear|hairband|gloves)$")
@@ -814,9 +941,20 @@ def paleta_ropa(pedidas, generales):
     return {"reforzar": reforzar, "negar": negar}
 
 
-def puntaje_fiel(distancia, ropa):
-    """Menor es mejor: la distancia CCIP más lo que falta de la ropa del diseño."""
-    return distancia + (0.15 * (1 - ropa) if ropa is not None else 0)
+def puntaje_fiel(distancia, ropa, diseno=None):
+    """Menor es mejor: la distancia CCIP, lo que falta de la ropa y lo que se aparta del diseño (MedidorDiseno)."""
+    return distancia + (0.15 * (1 - ropa) if ropa is not None else 0) + (diseno["puntaje"] if diseno else 0)
+
+
+def alcanza(o, distancia, ropa, diseno):
+    """¿La LoRA quedó fiel? Con el diseño medido manda él: WD contaba como acierto el moño y el abrigo de otro color, y
+    daba el 43 % a un traje calcado (Lululee Ashford, 21-12-2026)."""
+    if distancia > FIDELIDAD:
+        return False
+    if diseno:
+        return (diseno["detalles"] >= DETALLES_FIEL and diseno["traje"] <= TRAJE_FIEL
+                and abs(diseno["proporcion"] or 0) <= PROPORCION_FIEL)
+    return ropa is None or ropa >= COBERTURA_ROPA or es_wai(o) and distancia <= FIEL_DE_SOBRA
 
 
 def muestra_y_retrato(o, trabajo, resultado):
@@ -910,18 +1048,19 @@ def autocontrol(o, trabajo, resultado):
     if primera is None:
         anotar_cuerpo(o, trabajo, resultado)
         return
-    ropa1 = cobertura_ropa(o, trabajo)
+    ropa1, diseno1 = cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
     anotar_paleta(o, resultado)
     anotar_cuerpo(o, trabajo, resultado)
     resultado["fidelidad"] = primera
     if ropa1 is not None:
         resultado["ropa_fiel"] = ropa1
+    if diseno1:
+        resultado["diseno_fiel"] = diseno1
+        print(f"La muestra contra el arte oficial: {en_palabras(diseno1)}.", flush=True)
     print(f"Fidelidad al diseño original: {primera} (fiel hasta {FIDELIDAD})"
           + (f", ropa del diseño en la muestra: {round(ropa1 * 100)} %." if ropa1 is not None else "."), flush=True)
-    if (primera <= FIDELIDAD and (ropa1 is None or ropa1 >= COBERTURA_ROPA)) or o.sin_muestra or o.pasos >= PASOS_TOPE:
+    if alcanza(o, primera, ropa1, diseno1) or o.sin_muestra or o.pasos >= PASOS_TOPE:
         return
-    if es_wai(o) and primera <= FIEL_DE_SOBRA:
-        return   # Lululee Ashford (21-12-2026): traje calcado y 0,015, pero WD veía el 43 % de la ropa y rehacía 28 minutos
     import shutil
     respaldo = trabajo / "intento-1"
     respaldo.mkdir(exist_ok=True)
@@ -931,6 +1070,7 @@ def autocontrol(o, trabajo, resultado):
             shutil.copy2(trabajo / nombre, respaldo / nombre)
     anterior = dict(resultado)
     nota = (f"Fidelidad {primera}" + (f", ropa {round(ropa1 * 100)} %" if ropa1 is not None else "")
+            + (f", {en_palabras(diseno1)}" if diseno1 else "")
             + f": no alcanza ({FIDELIDAD}, ropa {round(COBERTURA_ROPA * 100)} %). Segundo intento solo, con más "
             "pasos, las referencias con más peso y el fan art más estricto.")
     o.notas.append(nota)
@@ -942,16 +1082,19 @@ def autocontrol(o, trabajo, resultado):
         completar(o, resultado)
         muestra_y_retrato(o, trabajo, resultado)
         segunda = fidelidad(o, trabajo)
-        ropa2 = cobertura_ropa(o, trabajo)
+        ropa2, diseno2 = cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
         anotar_paleta(o, resultado)
         anotar_cuerpo(o, trabajo, resultado)
     except Exception:  # noqa: BLE001 — si el segundo intento falla, queda el primero
         logging.exception("Falló el segundo intento")
-        segunda, ropa2 = None, None
-    if segunda is not None and puntaje_fiel(segunda, ropa2) < puntaje_fiel(primera, ropa1):
+        segunda, ropa2, diseno2 = None, None, None
+    if segunda is not None and puntaje_fiel(segunda, ropa2, diseno2 if diseno1 else None) \
+            < puntaje_fiel(primera, ropa1, diseno1 if diseno2 else None):
         resultado["fidelidad"], resultado["fidelidad_primer_intento"] = segunda, primera
         if ropa2 is not None:
             resultado["ropa_fiel"] = ropa2
+        if diseno2:
+            resultado["diseno_fiel"] = diseno2
         o.notas.append(f"Segundo intento más fiel: {segunda} (antes {primera}).")
         print(o.notas[-1], flush=True)
         return
@@ -1419,6 +1562,132 @@ def ropa_del_diseno(o, muestras):
     return ropa[:MAXIMO_ROPA]
 
 
+CALZADO_RGB = {"black": (38, 36, 40), "brown": (98, 72, 58), "white": (232, 232, 236), "red": (170, 40, 45),
+               "blue": (55, 80, 160), "pink": (232, 160, 185), "grey": (135, 135, 142)}
+LAZOS = re.compile(r"^(?:(?:black|white|red|pink|blue|purple|yellow|green)_)?(?:neck_)?(bow|bowtie|ribbon)$")
+
+
+def color_calzado(pixeles, colores):
+    """De los colores que el etiquetador le puso al calzado, el que de verdad tiene: la parte baja de la figura, de
+    cuerpo entero, contra cada color. "" si no se puede decir."""
+    import numpy as np
+    figura = figura_de(pixeles)
+    filas = np.flatnonzero(figura.sum(1) > 2)
+    if len(filas) < 200:
+        return ""
+    alto = filas[-1] - filas[0]
+    zona = slice(filas[-1] - int(alto * 0.10), filas[-1] + 1)
+    puntos = pixeles[zona][figura[zona]].astype(np.float32)
+    if len(puntos) < 100:
+        return ""
+    centro = np.median(puntos, axis=0)
+    # el brillo cambia con la sombra; el tono (la diferencia entre canales) es lo que separa un marrón de un negro
+    def lejos(color):
+        ideal = np.array(CALZADO_RGB[color], dtype=np.float32)
+        tono = (centro - centro.mean()) - (ideal - ideal.mean())
+        return float(np.abs(tono).sum() * 2 + abs(centro.mean() - ideal.mean()) * 0.5)
+    return min(colores, key=lejos)
+
+
+def ropa_falsa(muestras):
+    """Prendas que el etiquetador (o Gemini) le puso al diseño original y no son: dos colores para el mismo calzado, y
+    un moño que ninguna otra imagen del personaje tiene. Lululee Ashford (21-12-2026): botas marrones también como
+    «black_footwear» y «bow» por los cordones del pecho; la ficha y la LoRA le dibujaban un moño rojo."""
+    import numpy as np
+
+    def etiquetas(m):
+        archivo = m.with_suffix(".txt")
+        texto = archivo.read_text(encoding="utf-8-sig") if archivo.is_file() else ""
+        return {clave(t) for t in texto.replace("\n", ",").split(",") if t.strip()}
+    unicas = list(dict.fromkeys(muestras))
+    disenos = [m for m in unicas if m.name.lower().startswith(("oficial-web-", "oficial-anime-", "referencia-"))
+               and m not in DEGRADADAS]
+    if not disenos:
+        return []
+    de_diseno, falsas = {m: etiquetas(m) for m in disenos}, []
+    votos, colores = Counter(), set()
+    for m, suyas in de_diseno.items():
+        propios = {t[:-9] for t in suyas if t.endswith("_footwear") and t[:-9] in CALZADO_RGB}
+        if len(propios) < 2 or "multiple_views" in suyas:
+            continue
+        colores |= propios
+        gana = color_calzado(np.asarray(imagen_rgb(m)), sorted(propios)) if "full_body" in suyas else ""
+        if gana:
+            votos[gana] += 1
+    if votos:
+        falsas += [f"{c}_footwear" for c in sorted(colores) if c != votos.most_common(1)[0][0]]
+    resto = [etiquetas(m) for m in unicas if m not in disenos]
+    if len(resto) >= 10:
+        for t in sorted({t for suyas in de_diseno.values() for t in suyas if LAZOS.match(t)}):
+            palabra = LAZOS.match(t).group(1)
+            if sum(any(palabra in x.split("_") for x in e) for e in resto) * 10 < len(resto):
+                falsas.append(t)
+    return falsas
+
+
+PISO_COLOR, VENTAJA_COLOR, PARTE_COLOR = 0.08, 2.0, 0.03
+
+
+def parte_de_color(pixeles, color):
+    """Qué parte de la figura es de ese color, comparada con la paleta de CALZADO_RGB."""
+    import numpy as np
+    puntos = pixeles[figura_de(pixeles)][::7].astype(np.float32)
+    nombres = list(CALZADO_RGB)
+    if color not in nombres or not len(puntos):
+        return 0.0
+    ideales = np.array([CALZADO_RGB[c] for c in nombres], np.float32)
+    media, medias = puntos.mean(1, keepdims=True), ideales.mean(1, keepdims=True)
+    lejos = np.abs((puntos - media)[:, None] - (ideales - medias)[None]).sum(2) * 2 + np.abs(media - medias.T) * 0.5
+    return float((lejos.argmin(1) == nombres.index(color)).mean())
+
+
+def colores_prendas(o, muestras):
+    """El color de cada prenda del diseño que quedó sin él: «belt» → brown_belt. El etiquetador mira el cuerpo entero y
+    por partes, y los píxeles confirman que ese color está. Es lo que aporta Gemini cuando responde; esto anda siempre."""
+    import numpy as np
+    COLOR_ROPA.clear()
+    disenos = [m for m in dict.fromkeys(muestras) if m not in DEGRADADAS
+               and m.name.lower().startswith(("oficial-web-", "oficial-anime-", "referencia-"))
+               and "full_body" in {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")}][:6]
+    if not disenos:
+        return []
+    try:
+        wd = etiquetador_wd(o)
+        for m in disenos:
+            tiene = {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")}
+            pixeles = np.asarray(imagen_rgb(m))
+            figura = figura_de(pixeles)
+            filas, columnas = np.flatnonzero(figura.any(1)), np.flatnonzero(figura.any(0))
+            if len(filas) < 300:
+                continue
+            recorte = pixeles[filas[0]:filas[-1] + 1, columnas[0]:columnas[-1] + 1]
+            alto = len(recorte)
+            partes = [recorte, recorte[:int(alto * .55)], recorte[int(alto * .2):int(alto * .75)], recorte[alto // 2:]]
+            probs = np.max([wd.probabilidades(np.ascontiguousarray(p)) for p in partes], axis=0)
+            halladas = {}
+            for nombre, categoria, p in zip(wd.nombres, wd.categorias, probs):
+                color = color_prenda(nombre) if categoria == 0 and p >= PISO_COLOR / VENTAJA_COLOR else ""
+                prenda = nombre[len(color) + 1:] if color else ""
+                if prenda in tiene and es_prenda(prenda) and nombre not in RASGOS_FALSOS:
+                    halladas.setdefault(prenda, []).append((float(p), nombre, color))
+            nuevas = []
+            for prenda, lista in halladas.items():
+                lista.sort(reverse=True)
+                if any(nombre in tiene for _, nombre, _ in lista) or lista[0][0] < PISO_COLOR:
+                    continue
+                if len(lista) > 1 and lista[0][0] < VENTAJA_COLOR * lista[1][0]:
+                    continue   # dos colores parejos: no se adivina
+                if parte_de_color(recorte, lista[0][2]) >= PARTE_COLOR:
+                    nuevas.append(lista[0][1])
+            if nuevas:
+                COLOR_ROPA[m] = nuevas
+        del wd
+        gc.collect()
+    except Exception as error:  # noqa: BLE001 — sin el etiquetador quedan las etiquetas que ya había
+        print(f"Sin medir los colores de las prendas: {error}", flush=True)
+    return list(dict.fromkeys(t for lista in COLOR_ROPA.values() for t in lista))
+
+
 def ficha_fiel(o, muestras):
     """Corrige la ficha contra las referencias del diseño original (las del anime si hay): saca de las etiquetas la
     ropa del fan art que el diseño contradice y la deja en o.ropa_negativo; los colores de ojos del fan art que no son
@@ -1466,7 +1735,13 @@ def ficha_fiel(o, muestras):
             o.ropa_negativo.append(t)
     if COLOR_OJOS["valor"]:
         ojos = Counter(t for etiquetas in crudas for t in etiquetas if t.endswith("_eyes") and color_de(t))
-        o.negativo_extra = [t for t, n in ojos.most_common() if t != COLOR_OJOS["valor"]
+        # si el arte oficial también los tiene (rosa violáceo: pink_eyes y purple_eyes), negarlo los aleja del diseño
+        del_oficial = set()
+        for m in refs:
+            archivo = m.with_suffix(".txt")
+            if archivo.is_file():
+                del_oficial |= {clave(t) for t in archivo.read_text(encoding="utf-8-sig").replace("\n", ",").split(",")}
+        o.negativo_extra = [t for t, n in ojos.most_common() if t != COLOR_OJOS["valor"] and t not in del_oficial
                             and n >= PARTE_FAN_CONTRADICE * len(fan)][:2]
     if o.ropa_negativo:
         fuera = set(o.ropa_negativo)
@@ -1589,6 +1864,15 @@ def entrenar(o):
     minimo = 1 if any(del_usuario(m) for m in muestras) else MINIMO
     if len(muestras) < minimo:
         raise RuntimeError(f"La carpeta tiene {len(muestras)} imágenes útiles; hacen falta al menos {minimo}.")
+    falsas = ropa_falsa(muestras)
+    if falsas:
+        RASGOS_FALSOS.update(falsas)   # tampoco a las descripciones: la LoRA ataría la palabra a otra prenda
+        nota = f"Ropa mal etiquetada en el diseño original, no va: {', '.join(falsas)}."
+        o.notas.append(nota)
+        print(nota, flush=True)
+    pintadas = colores_prendas(o, muestras)
+    if pintadas:
+        print(f"Colores de prendas medidos en el diseño original: {', '.join(pintadas)}.", flush=True)
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
                                     [descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
     ficha_fiel(o, muestras)
@@ -2226,6 +2510,8 @@ def generar_muestra(o, destino):
         tabla, elegida, pixeles = {}, serie[-1], minimas[0]
         parecido = medidor_parecido(o)
         lejos = parecido(minimas[0]) if parecido else 0.0
+        medidor = medidor_diseno(o)
+        flojo = medidor(minimas[0]) if medidor else None
         for fuerza in serie[:-1]:
             peor, primera, colada, quemado, liso = 9.0, None, 0.0, 0.0, 0.0
             for e in range(len(ESCENAS)):
@@ -2238,7 +2524,10 @@ def generar_muestra(o, destino):
                     colada = max(colada, fuga(control, e, actual))
                 if e == 0:
                     cerca = parecido(actual) if parecido else 9.0
-                    piso = TRAZO_ACEPTABLE if cerca <= MEJORA_PARECIDO * lejos else TRAZO_MINIMO
+                    # más fiel de cara, o en traje, detalles y proporciones sin perder la cara: se tolera menos trazo
+                    diseno = medidor(actual) if flojo else None
+                    gana = diseno and diseno["puntaje"] <= MEJORA_PARECIDO * flojo["puntaje"] and cerca <= 1.2 * lejos
+                    piso = TRAZO_ACEPTABLE if cerca <= MEJORA_PARECIDO * lejos or gana else TRAZO_MINIMO
                 if peor < piso or colada > 0 or quemado > SATURACION_MAXIMA or liso > 0:
                     break
             tabla[f"{fuerza:.2f}"] = round(peor, 2)
@@ -2251,6 +2540,8 @@ def generar_muestra(o, destino):
                   flush=True)
             if parecido:
                 print(f"  Distancia al diseño oficial: {cerca:.3f} (a {serie[-1]:.2f}: {lejos:.3f}).", flush=True)
+            if diseno:
+                print(f"  Diseño: {en_palabras(diseno)}.", flush=True)
             if peor >= piso and not colada and quemado <= SATURACION_MAXIMA and not liso:
                 elegida, pixeles = fuerza, primera
                 break

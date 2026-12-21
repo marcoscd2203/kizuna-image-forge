@@ -287,6 +287,54 @@ def etiquetar(carpeta, nombre):
     return resumen
 
 
+PEDIDO_TRAJE = """Estas imágenes son el diseño oficial de «{nombre}», el que manda. Un etiquetador automático les puso estas
+etiquetas de ropa y puede haberse equivocado: {ropa}
+
+Revisá una por una mirando las imágenes. Respondé SOLO un objeto JSON:
+{{"prendas": [{{"tag": "", "donde": "", "color": "", "se_ve": true}}], "faltan": []}}
+- "prendas": una fila por cada etiqueta de la lista. "donde": en qué parte del cuerpo está y cómo es, en pocas palabras.
+  "color": el color real de esa prenda. "se_ve": false si no podés señalarla o si es de otro color. Un cuello, un cordón
+  cruzado o un broche no son un moño; un moño tiene dos lazos.
+- "faltan": etiquetas de Danbooru de prendas, colores y detalles del traje que se ven y no están en la lista, de la más
+  notoria a la menos: forma y color del abrigo, puños, cuello, cinturón, medias, calzado, cordones. Máximo 8.
+Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos."""
+
+
+def revisar_traje(carpeta, nombre):
+    """Segunda mirada, más estricta, a la ropa del diseño original: cada prenda hay que señalarla. Al etiquetar, Gemini
+    confirmaba lo que ya estaba escrito (el moño que Lululee Ashford no lleva, 21-12-2026). Corrige el .txt de las
+    imágenes oficiales. Devuelve {'sumadas', 'sacadas'}; vacío si ya estaba hecho."""
+    from puente.imagenes_web import ROPA_TAG
+    carpeta, resumen = Path(carpeta), {"sumadas": [], "sacadas": []}
+    registro = carpeta / "traje.json"
+    fotos = [p for p in para_comparar(carpeta, 4) if p.with_suffix(".txt").is_file()]
+    if not fotos or registro.is_file():
+        return resumen
+    textos = {p: partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig")) for p in fieles(carpeta, 200)
+              if p.with_suffix(".txt").is_file()}
+    cuenta = Counter(t for p in textos for t in {clave(t) for t in textos[p]} if ROPA_TAG.search(t))
+    ropa = [t for t, _ in cuenta.most_common(30)]
+    if not ropa:
+        return resumen
+    datos = gemini.ver(PEDIDO_TRAJE.format(nombre=nombre, ropa=", ".join(ropa)), [_parte(p) for p in fotos])
+    prendas = [f for f in datos.get("prendas") or [] if isinstance(f, dict)]
+    malas = {clave(f.get("tag")) for f in prendas if f.get("se_ve") is False} & set(ropa)
+    if len(malas) * 2 > len(ropa):   # más de la mitad mal es que no miró este personaje
+        return resumen
+    sirven = validas([datos.get("faltan")])
+    faltan = [t for t in dict.fromkeys(map(clave, datos.get("faltan") if isinstance(datos.get("faltan"), list) else []))
+              if t in sirven and t not in ropa and t not in malas and ROPA_TAG.search(t)][:8]
+    for foto, texto in textos.items():
+        quedan = [t for t in texto if clave(t) not in malas]
+        entera = "full_body" in {clave(t) for t in texto}   # en un retrato no se ven las botas ni el ruedo
+        nuevo = quedan + ([t for t in faltan if t not in {clave(x) for x in quedan}] if entera else [])
+        if nuevo != texto:
+            foto.with_suffix(".txt").write_text(", ".join(nuevo), encoding="utf-8")
+    resumen = {"sumadas": faltan, "sacadas": sorted(malas)}
+    registro.write_text(json.dumps(dict(resumen, prendas=prendas), ensure_ascii=False, indent=1), encoding="utf-8")
+    return resumen
+
+
 DEL_CUERPO = re.compile(r"(hair|eyes|pupils|ears|tail|horns?|wings|halo|fangs?|bangs|ahoge|braids?|twintails|ponytail|side_up|"
                         r"bun|sidelocks|breasts|chest|skin|mole|freckles|tattoo|scar|elf|teeth)(?:$|_)")
 

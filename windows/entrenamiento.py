@@ -1732,6 +1732,14 @@ class Entrenador:
             self._etapa(f"Gemini revisó {hecho['imagenes']} imágenes del diseño: sumó {len(hecho['sumadas'])} etiquetas"
                         + (f" ({', '.join(hecho['sumadas'][:8])})" if hecho["sumadas"] else "")
                         + (f" y sacó {', '.join(hecho['sacadas'][:5])}" if hecho["sacadas"] else "") + ".", nombre=nombre)
+        try:
+            traje = gemini_vision.revisar_traje(carpeta, nombre)
+        except (gemini.GeminiError, OSError, ValueError, TypeError, AttributeError):
+            return   # el entrenador igual controla el calzado y los moños por su cuenta
+        if traje["sumadas"] or traje["sacadas"]:
+            self._etapa("Traje revisado contra el arte oficial: " + "; ".join(
+                f"{que} {', '.join(traje[campo][:6])}" for que, campo in (("sumó", "sumadas"), ("sacó", "sacadas"))
+                if traje[campo]) + ".", nombre=nombre)
 
     def _aprender(self, carpeta, etiqueta, nombre, serie):
         """Cada dataset armado le enseña al identificador cómo se ve ese personaje (galería «aprendidos» de
