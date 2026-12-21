@@ -4,7 +4,11 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 0000. ÚLTIMO (21/12/2026): 1.6.206 + APK 2.68, commit local sin subir
+## 00000. ÚLTIMO (21/12/2026): 1.6.208 + APK 2.68
+
+«En 4 sobre la cama» con la toma de referencia del usuario (baja desde los pies, plantas al frente, cuerpo entero, mirando sobre el hombro) y adaptada a Escena y Crear (calzado, medias, fondo sin cama, postura y mirada escritas). Detalle en PENDIENTES. Falta verla en imágenes.
+
+## 0000. Anterior (21/12/2026): 1.6.206 + APK 2.68, publicada
 
 Integra en `claude/vigilant-swirles-9f87c3` lo que se había compilado sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205): poses «Posando para la foto» editoriales y casuales al azar, «En 4 sobre la cama» corregida y la vista «Toma desde atrás». Compilar siempre desde esta rama (worktree `wizardly-satoshi-635f22`), no desde `build/codex-poses-194`. Falta: verlas en imágenes, push de la rama y main con el OK del usuario.
 

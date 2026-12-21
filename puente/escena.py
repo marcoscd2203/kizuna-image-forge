@@ -1033,6 +1033,14 @@ FOOTWEAR = re.compile(r"(^|_)(?:shoes|footwear|boots|heels|high_heels|sandals|sn
                       r"geta|zouri|okobo|mary_janes)$")
 # Medias que no llegan al muslo: con el encuadre cortado arriba de la rodilla no se ven.
 LOWER_LEGWEAR = re.compile(r"(^|_)(?:leg_warmers|socks|kneehighs|loose_socks|ankle_socks|tabi)$")
+# Cualquier media o calza que cubra el pie: con ella «barefoot» y las plantas desnudas no van.
+LEGWEAR = re.compile(r"(^|_)(?:leg_warmers|socks|kneehighs|loose_socks|ankle_socks|tabi|thighhighs|pantyhose|"
+                     r"stockings|tights|legwear|over-kneehighs|fishnets)$")
+# Lugares con cama: «En 4 sobre la cama» queda en la cama; en cualquier otro va sobre el suelo del lugar.
+BED_PLACE = re.compile(r"bed|futon|hotel_room|love_hotel")
+# Posturas escritas en Crear que no son «en cuatro»: lo escrito manda y la pose en la cama sale.
+REAR_BED_CLASH = {"standing", "sitting", "walking", "running", "jumping", "kneeling", "squatting", "on_back",
+                  "on_stomach", "lying", "seiza", "wariza", "indian_style", "bent_over", "leaning_forward"}
 # Encuadres que cortan antes de los pies y los que muestran el cuerpo entero.
 CROPPED_SHOT = re.compile(r"close-up|portrait|upper_body|bust|chest-up|waist-up|shoulders-up|medium_shot|"
                           r"cowboy_shot|mid-thigh|knee-up|eye_focus|face_focus|headshot")
@@ -1292,6 +1300,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     current = ", ".join(raw.values())
     positive = drop_stale_scene(positive, f"{current}, {to_danbooru(current, family)}", character_text)
     pose_name = choices.get("pose")
+    rear_bed_barefoot = False
     rear_bed = pose_name in BED_OPTIONS and pose_name not in CUSTOM_STATE["data"].get("pose", {})
     bed_angle = None
     if rear_bed:
@@ -1347,6 +1356,10 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if beaten:
                 gone |= {to_tag(phrase) for phrase in phrases}
         selected[key] = ", ".join(part for part in split(selected[key]) if to_tag(part) not in gone)
+    if rear_bed and user & REAR_BED_CLASH:
+        # Escribiste otra postura en Crear («sitting», «standing»…): manda lo escrito y la pose en cuatro sale.
+        rear_bed = False
+        selected.pop("pose", None)
     if rear_bed and "contexto" in selected:
         incompatible = LYING | {"standing", "sitting", "walking", "running", "jumping", "twisted_torso",
                                 "arched_back", "on_back", "on_stomach", "straight-on", "from_side"}
@@ -1416,6 +1429,44 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 continue
             pose_parts.append("(all fours:1.4)" if tag == "all_fours" else part)
         selected["pose"] = ", ".join(pose_parts)
+        # La toma de los pies (21-12-2026) se adapta a la Escena y a lo escrito en Crear: con calzado elegido no hay
+        # plantas a la vista, con medias no está descalza y fuera de un lugar con cama va sobre el suelo del lugar.
+        chosen = tag_set(selected.get("ropa", "")) | user
+        outfit = chosen if "ropa" in selected else chosen | tag_set(character_text) | tag_set(original_outfit)
+        shod = any(FOOTWEAR.search(tag) for tag in chosen)
+        covered = shod or any(LEGWEAR.search(tag) for tag in outfit)
+        place = tag_set(to_danbooru(raw.get("fondo", ""), "illustrious")) if "fondo" in selected else set()
+        off_bed = bool(place) and not any(BED_PLACE.search(tag) for tag in place | {to_tag(raw.get("fondo", ""))})
+        ground = surface or "the floor"
+
+        def adapt(text):
+            out = []
+            for part in split(text):
+                tag = to_tag(part)
+                if (covered and tag == "barefoot") or (shod and tag == "soles") or (off_bed and tag == "on_bed"):
+                    continue
+                if covered:
+                    part = part.replace("soles of her bare feet", "soles of her feet")
+                if shod:
+                    part = (part.replace("with the soles of her feet large in the foreground and", "with her feet in "
+                                         "the foreground and").replace("the soles of her feet", "her feet"))
+                if off_bed:
+                    part = (part.replace("on hands and knees on the bed", f"on hands and knees on {ground}")
+                            .replace(" toward the pillows", "").replace("from the foot of the bed", "from behind her feet")
+                            .replace("level with the mattress", "level with the ground")
+                            .replace("just above the mattress", "just above the ground")
+                            .replace("showing the entire bed", "showing the whole place")
+                            .replace("along the bed", "along her body"))
+                out.append(part)
+            return ", ".join(out)
+        selected["pose"] = adapt(selected["pose"])
+        selected["camara"] = adapt(selected["camara"])
+        if any(GAZE_TAG.match(tag) for tag in gaze):  # la mirada de Expresión o de Crear manda sobre la de la pose
+            selected["pose"] = ", ".join(part for part in split(selected["pose"])
+                                         if not GAZE_TAG.match(to_tag(part)) and "looking" not in to_tag(part))
+        camera = tag_set(selected["camara"])
+        if not shod:  # descalza en la cama: el calzado de la ficha que no escribiste sale
+            rear_bed_barefoot = True
     if camera & ({"from_side", "profile", "from_behind", "pov", "straight-on"} | ALL_FOURS_TAGS):
         # La toma de lado / de frente elegida en Cámara manda sobre el «from behind» de la pose («En 4 sobre la
         # cama»), y lo que la cámara ya trae no se repite en la pose.
@@ -1737,6 +1788,9 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             return tag in written or not (FOOTWEAR.search(tag) or LOWER_LEGWEAR.search(tag))
         base = [part for part in base if kept(part)]
         scene_parts = [part for part in scene_parts if kept(part)]
+    if rear_bed_barefoot:
+        base = [part for part in base if to_tag(part) in written or not FOOTWEAR.search(to_tag(part))]
+        scene_parts = [part for part in scene_parts if to_tag(part) in written or not FOOTWEAR.search(to_tag(part))]
     if nadir_away and not lying:
         # Cámara justo debajo: «looking ahead» / «gazing ahead» ponían la cara de frente al lente (Anima Turbo, con
         # cfg 1, no usa el negativo). Mirar al frente a lo lejos, visto desde abajo, es la cabeza atrás y la mirada

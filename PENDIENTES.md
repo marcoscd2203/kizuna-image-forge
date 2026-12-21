@@ -13,7 +13,11 @@
 
 Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se actualiza sobre la marcha, en cada paso.
 
-**1.6.206 + APK 2.68 (21-12-2026), compilada e instalándose en la PC, commit local en `claude/vigilant-swirles-9f87c3`, sin subir a GitHub**: integra lo que se compiló sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205, la 1.6.204 llegó a instalarse).
+**1.6.207 y 1.6.208 (21-12-2026): «En 4 sobre la cama» con la toma que pidió el usuario** (imagen de referencia: toma baja desde los pies de la cama, plantas descalzas grandes al frente, cuerpo entero, cola al frente y mirando sobre el hombro). La 1.6.206 la había dejado de costado y cortada en las rodillas (`cowboy shot`, `looking away`).
+- 1.6.207: `full body, soles, foreshortening, ass focus, looking back`; la frase de cámara baja solo sin ángulo de la cama elegido.
+- 1.6.208: se adapta a Escena y a Crear: calzado elegido o escrito → sin plantas ni descalza; medias (también de la ficha) → sin `barefoot`; calzado de la ficha sale; fondo sin cama → sobre el suelo del lugar (`floor_surface`); postura escrita (`REAR_BED_CLASH`) → la pose sale; mirada de Expresión o Crear → manda sobre la de la pose. Probado armando prompts; falta verlo en imágenes.
+
+**1.6.206 + APK 2.68 (21-12-2026), instalada y publicada (main + release v1.6.206)**: integra lo que se compiló sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205, la 1.6.204 llegó a instalarse).
 - Escena: «Posando para la foto (editorial aleatoria)» y «(casual aleatoria)» con 10 y 10 variantes; «En 4 sobre la cama» ya no pide `ass, looking back` (columna recta, cabeza de costado); vista «Toma desde atrás» (`from behind:1.5`); `bath_body_trait` y más en `escena.py`/`escena_danbooru.py`. Probado armando los prompts (variantes por semilla); falta verlo en imágenes.
 - APK 2.68: mismo código que la publicada (solo cambia el número), el celular no necesita actualizar.
 - El worktree `build/codex-poses-194` queda igual; ya no hace falta compilar desde ahí.
