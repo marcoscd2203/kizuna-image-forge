@@ -50,6 +50,22 @@ LEGACY_OPTIONS = {
     }),
 }
 
+REAR_BED_POSE = "En 4 sobre la cama"
+BED_RANDOM = REAR_BED_POSE + " (ángulo aleatorio)"
+BED_ANGLES = {
+    "Tres cuartos desde la izquierda": ("rear three-quarter view from the left foot of the bed", "three-quarter view, from left"),
+    "Tres cuartos desde la derecha": ("rear three-quarter view from the right foot of the bed", "three-quarter view, from right"),
+    "Picado suave": ("slightly elevated rear view from the foot of the bed", "from above"),
+    "Desde arriba": ("high overhead rear view along the bed", "from above, high angle"),
+    "A nivel del colchón": ("low rear view level with the mattress", "from below, low angle"),
+    "Plano general desde los pies": ("distant centered rear view showing the entire bed", "wide shot, full body"),
+}
+BED_VIEWS = {f"{REAR_BED_POSE} · {label}": view for label, view in BED_ANGLES.items()}
+BED_OPTIONS = {REAR_BED_POSE, BED_RANDOM, *BED_VIEWS}
+for _name, (_view, _tags) in BED_VIEWS.items():
+    CATALOG["pose"][1][_name] = f"{CATALOG['pose'][1][REAR_BED_POSE]}, {_view}"
+CATALOG["pose"][1][BED_RANDOM] = CATALOG["pose"][1][REAR_BED_POSE]
+
 SCENE_OPTIONS = {
     key: (title, {**options, **{name: value for name, value in LEGACY_OPTIONS.get(key, ("", {}))[1].items()
                               if name not in options}})
@@ -67,6 +83,18 @@ CUSTOM_KEY = "ropa_personalizada"
 # Frases de un escenario que son pose, cámara o expresión (variantes de «Bañándose»): si eliges o escribes
 # esa categoría en Escena, la frase entera sale y queda la tuya; el lugar, el desnudo y el agua siguen.
 SCENE_PART_ROLES = {
+    "eye-level upper body shot": "camara",
+    "eye-level three-quarter view in a cowboy shot": "camara",
+    "sitting upright against the back of the bathtub with one forearm on the rim": "pose",
+    "sitting sideways in the bathtub with both forearms resting side by side on the rim": "pose",
+    "reclining lengthwise in the bathtub with her head resting against the rolled rim": "pose",
+    "sitting near the middle of the bathtub and trailing her fingertips across the water": "pose",
+    "sitting sideways in the bathtub with one elbow propped on the rim and her temple resting lightly on her knuckles": "pose",
+    "sitting upright in the bathtub with her knees together and one palm resting on each side of the rim": "pose",
+    "sitting in the bathtub and sweeping wet hair off her cheek with one hand": "pose",
+    "leaning one shoulder against the end of the bathtub and looking down at the ripples": "pose",
+    "eye-level full body shot": "camara",
+    "slightly low three-quarter view in a cowboy shot": "camara",
     "sitting on the shower floor hugging her knees": "pose",
     "seen from above in full body": "camara",
     "looking up at the viewer with parted lips": "expresion",
@@ -96,6 +124,48 @@ SCENE_PART_ROLES = {
     "tilted dutch angle in full body": "camara",
     "leaning forward and wringing the water out of her hair": "pose",
     "standing sideways with a hand on her hip and one knee bent": "pose",
+    "standing at a three-quarter angle with both palms resting against the shower screen at different heights": "pose",
+    "standing with her ankles crossed and one shoulder resting against the tiles": "pose",
+    "tilting her head and brushing a wet strand off her cheek with one hand while her other arm stays lowered": "pose",
+    "standing upright facing the shower wall with her shoulders and hips aligned and one palm resting against the tiles": "pose",
+    "standing sideways with one hand on the back of her neck and her other arm relaxed": "pose",
+    "cupping her hands beneath the falling water with her elbows close to her sides": "pose",
+    "standing on tiptoe with both palms pressed against the glass": "pose",
+    "sweeping her wet hair back with one arm raised and her other hand on her waist": "pose",
+    "leaning one forearm against the tiles with her head resting on it": "pose",
+    "holding a lock of wet hair beside her cheek with her chin lowered": "pose",
+    "standing with both hands behind her head and her elbows spread": "pose",
+    "standing at a diagonal with one arm overhead and her palm flat against the tiles": "pose",
+    "standing with one foot crossed in front of the other and both hands clasped behind her back": "pose",
+    "standing upright with her shoulders over her hips and both open palms under the falling water": "pose",
+    "standing with her feet apart and both hands resting on her hips": "pose",
+    "standing with her back toward the viewer and one hand resting at the small of her back": "pose",
+    "looking down as she rinses the soap from one forearm with her other hand": "pose",
+    "rubbing water off the side of her neck with one hand and letting her other arm hang": "pose",
+    "tucking wet hair behind one ear with her little finger": "pose",
+    "shaking water from her hair with her head turned sharply to one side": "pose",
+    "gathering her wet hair at the nape with both hands and her elbows drawn inward": "pose",
+    "lifting her wet hair away from her neck with both hands and tipping her chin upward": "pose",
+    "standing with her chin resting on her knuckles and her other arm supporting the elbow": "pose",
+    "standing with her fingertips touching her temple and one elbow pointed sideways": "pose",
+    "drawing one shoulder up toward her cheek with both arms at her sides": "pose",
+    "turning her face into the water while keeping one hand flat against the tiles at shoulder height": "pose",
+    "standing upright with both elbows out and one hand holding her other wrist behind her head": "pose",
+    "standing with one foot forward and both wrists relaxed against the tiles behind her": "pose",
+    "standing sideways with her front knee softly bent and her weight on the back foot": "pose",
+    "standing upright with her feet flat and her fingers loosely interlaced above her head": "pose",
+    "balancing on one leg with the other heel drawn back and one hand braced on the wall": "pose",
+    "taking a long step across the shower with her arms softly extended for balance": "pose",
+    "holding a bar of soap in one palm and tracing its edge with her other hand": "pose",
+    "standing with her head turned toward her reflection and both hands on the edge of the shower glass": "pose",
+    "resting the side of her head against her raised forearm with her other hand on her hip": "pose",
+    "reaching sideways into the stream with one open hand while keeping her other elbow bent": "pose",
+    "wiping a drop of water from her cheek with the back of her hand": "pose",
+    "standing in profile and gathering her wet hair against the nearer shoulder": "pose",
+    "resting her knuckles against the glass above shoulder height and bending her front knee": "pose",
+    "standing on tiptoe with one arm stretched overhead and her head tilted to the side": "pose",
+    "calm face looking away": "expresion",
+    "looking down at her hands": "expresion",
     "in profile in full body": "camara",
     "warm bathroom light glowing through the steam": "luz",
     "lathering shampoo with one hand in her hair and the other hand on the wall": "pose",
@@ -104,6 +174,7 @@ SCENE_PART_ROLES = {
     "seen from behind in full body": "camara",
     "tilting her head back under the stream with water on her lips": "pose",
     "extreme close-up of her face": "camara",
+    "waist-up portrait framed around her face and raised hand": "camara",
     "leaning forward into the stream squeezing the water out of her hair with droplets flying": "pose",
     "backlit volumetric steam with soft bokeh": "luz",
     "standing under the running water": "pose",
@@ -132,8 +203,8 @@ SCENE_PART_ROLES = {
 # «Bañándose» (ducha) y «Bañándose en bañera» sortean por imagen UNA toma coherente (pose + ángulo + mirada): todas juntas se contradicen
 # (from above + from below + back view + close-up). La Pose / Cámara / Expresión elegida reemplaza su parte.
 SCENE_SHOTS = {"Bañándose": (
-    "lathering shampoo with one hand in her hair and the other hand on the wall, worm's eye view from below in full body, relaxed with half-closed eyes and parted lips in a soft smile",
-    "lathering shampoo with one hand in her hair, dynamic low angle from below with foreshortening in a cowboy shot, relaxed with half-closed eyes and parted lips in a soft smile",
+    "lathering shampoo with one hand in her hair and the other hand on the wall, eye-level full body shot, relaxed with half-closed eyes and parted lips in a soft smile",
+    "lathering shampoo with one hand in her hair, slightly low three-quarter view in a cowboy shot, relaxed with half-closed eyes and parted lips in a soft smile",
     "leaning back against the tiles with her head tilted back under the stream, seen from below in a cowboy shot, eyes closed with flushed cheeks",
     "leaning back against the tiles arching her back, seen from below in full body, relaxed with half-closed eyes and a soft smile",
     "standing with her back turned and her hair over one shoulder, over-the-shoulder view from behind in a cowboy shot, looking back over her shoulder",
@@ -145,8 +216,48 @@ SCENE_SHOTS = {"Bañándose": (
     "leaning forward into the stream squeezing the water out of her hair with droplets flying, seen from the side in a cowboy shot, eyes closed with flushed cheeks",
     "leaning forward and wringing the water out of her hair, close-up of her face and bare shoulders, relaxed with half-closed eyes and parted lips in a soft smile",
     "standing sideways with a hand on her hip and one knee bent, in profile in full body, relaxed with half-closed eyes and a soft smile",
+    "standing at a three-quarter angle with both palms resting against the shower screen at different heights, seen from the side in a cowboy shot, relaxed with half-closed eyes and a soft smile",
+    "standing with her ankles crossed and one shoulder resting against the tiles, seen from the side in full body, calm face looking away",
+    "tilting her head and brushing a wet strand off her cheek with one hand while her other arm stays lowered, waist-up portrait framed around her face and raised hand, serene expression looking at the viewer",
+    "standing upright facing the shower wall with her shoulders and hips aligned and one palm resting against the tiles, seen from behind in full body, calm face looking away",
+    "standing sideways with one hand on the back of her neck and her other arm relaxed, in profile in full body, calm face looking away",
+    "cupping her hands beneath the falling water with her elbows close to her sides, seen from above in an upper body shot, looking down at her hands",
+    "standing on tiptoe with both palms pressed against the glass, seen from behind in full body, looking back over her shoulder",
+    "sweeping her wet hair back with one arm raised and her other hand on her waist, eye-level three-quarter view in a cowboy shot, serene expression looking at the viewer",
+    "leaning one forearm against the tiles with her head resting on it, seen from the side in a cowboy shot, calm face looking away",
+    "holding a lock of wet hair beside her cheek with her chin lowered, extreme close-up of her face, serene expression looking at the viewer",
+    "standing with both hands behind her head and her elbows spread, eye-level three-quarter view in a cowboy shot, serene expression looking at the viewer",
+    "standing at a diagonal with one arm overhead and her palm flat against the tiles, seen from the side in full body, calm face looking away",
+    "standing with one foot crossed in front of the other and both hands clasped behind her back, seen from the side in full body, serene expression looking at the viewer",
+    "standing upright with her shoulders over her hips and both open palms under the falling water, eye-level full body shot, relaxed with half-closed eyes and a soft smile",
+    "standing with her feet apart and both hands resting on her hips, eye-level full body shot, serene expression looking at the viewer",
+    "standing with her back toward the viewer and one hand resting at the small of her back, seen from behind in a cowboy shot, calm face looking away",
+    "looking down as she rinses the soap from one forearm with her other hand, seen from above in an upper body shot, looking down at her hands",
+    "rubbing water off the side of her neck with one hand and letting her other arm hang, close-up of her face and bare shoulders, calm face looking away",
+    "tucking wet hair behind one ear with her little finger, close-up of her face and bare shoulders, serene expression looking at the viewer",
+    "shaking water from her hair with her head turned sharply to one side, close-up of her face and bare shoulders, eyes closed with flushed cheeks",
+    "gathering her wet hair at the nape with both hands and her elbows drawn inward, seen from behind in a cowboy shot, calm face looking away",
+    "lifting her wet hair away from her neck with both hands and tipping her chin upward, seen from the side in a cowboy shot, eyes closed with flushed cheeks",
+    "standing with her chin resting on her knuckles and her other arm supporting the elbow, seen from the side in a cowboy shot, calm face looking away",
+    "standing with her fingertips touching her temple and one elbow pointed sideways, close-up of her face and bare shoulders, serene expression looking at the viewer",
+    "drawing one shoulder up toward her cheek with both arms at her sides, eye-level upper body shot, relaxed with half-closed eyes and a soft smile",
+    "turning her face into the water while keeping one hand flat against the tiles at shoulder height, seen from the side in a cowboy shot, eyes closed with flushed cheeks",
+    "standing upright with both elbows out and one hand holding her other wrist behind her head, seen from the side in a cowboy shot, serene expression looking at the viewer",
+    "standing with one foot forward and both wrists relaxed against the tiles behind her, seen from the side in full body, calm face looking away",
+    "standing sideways with her front knee softly bent and her weight on the back foot, in profile in full body, serene expression looking at the viewer",
+    "standing upright with her feet flat and her fingers loosely interlaced above her head, in profile in full body, eyes closed with flushed cheeks",
+    "balancing on one leg with the other heel drawn back and one hand braced on the wall, seen from the side in full body, calm face looking away",
+    "taking a long step across the shower with her arms softly extended for balance, seen from the side in full body, calm face looking away",
+    "holding a bar of soap in one palm and tracing its edge with her other hand, seen from above in an upper body shot, looking down at her hands",
+    "standing with her head turned toward her reflection and both hands on the edge of the shower glass, seen from behind in full body, calm face looking away",
+    "resting the side of her head against her raised forearm with her other hand on her hip, seen from the side in a cowboy shot, eyes closed with flushed cheeks",
+    "reaching sideways into the stream with one open hand while keeping her other elbow bent, seen from above in an upper body shot, looking down at her hands",
+    "wiping a drop of water from her cheek with the back of her hand, extreme close-up of her face, serene expression looking at the viewer",
+    "standing in profile and gathering her wet hair against the nearer shoulder, seen from the side in a cowboy shot, calm face looking away",
+    "resting her knuckles against the glass above shoulder height and bending her front knee, seen from the side in full body, calm face looking away",
+    "standing on tiptoe with one arm stretched overhead and her head tilted to the side, eye-level full body shot, serene expression looking at the viewer",
 ), "Bañándose en bañera": (
-    "sitting in the tub with her knees up and her arms resting on the bathtub edge, dynamic low angle from below with foreshortening in a cowboy shot, serene expression looking at the viewer",
+    "sitting in the tub with her knees up and her arms resting on the bathtub edge, slightly low three-quarter view in a cowboy shot, serene expression looking at the viewer",
     "lying back in the tub under the clear water, seen from above in full body, relaxed with half-closed eyes and parted lips in a soft smile",
     "sitting sideways with one knee raised out of the water, in profile in a cowboy shot, eyes closed with flushed cheeks",
     "pouring water over her shoulders with her head tilted back, close-up of her face and bare shoulders, eyes closed with flushed cheeks",
@@ -157,6 +268,14 @@ SCENE_SHOTS = {"Bañándose": (
     "kneeling in the tub with her back to the viewer, over-the-shoulder view from behind in a cowboy shot, looking back over her shoulder",
     "resting her cheek on her folded arms over the bathtub edge, close-up of her face and bare shoulders, relaxed with half-closed eyes and a soft smile",
     "leaning back with her arms spread on the bathtub edge, seen from above in full body, serene expression looking at the viewer",
+    "sitting upright against the back of the bathtub with one forearm on the rim, seen from the side in a cowboy shot, calm face looking away",
+    "sitting sideways in the bathtub with both forearms resting side by side on the rim, in profile in a cowboy shot, serene expression looking at the viewer",
+    "reclining lengthwise in the bathtub with her head resting against the rolled rim, seen from the side in full body, eyes closed with flushed cheeks",
+    "sitting near the middle of the bathtub and trailing her fingertips across the water, seen from above in an upper body shot, looking down at her hands",
+    "sitting sideways in the bathtub with one elbow propped on the rim and her temple resting lightly on her knuckles, in profile in a cowboy shot, calm face looking away",
+    "sitting upright in the bathtub with her knees together and one palm resting on each side of the rim, eye-level full body shot, serene expression looking at the viewer",
+    "sitting in the bathtub and sweeping wet hair off her cheek with one hand, waist-up portrait framed around her face and raised hand, relaxed with half-closed eyes and a soft smile",
+    "leaning one shoulder against the end of the bathtub and looking down at the ripples, seen from the side in a cowboy shot, looking down at her hands",
 )}
 # Con una Vestimenta en «Bañándose» o «Bañándose en bañera»: desnuda con esa prenda a medio sacar, una de estas por imagen.
 HALF_OFF = ("clothes pull", "off shoulder", "clothes around waist")
@@ -293,8 +412,10 @@ NUDE_CLOTHES_NEGATIVE = ("(clothes:1.3)", "(dress:1.2)", "(skirt:1.2)", "(shirt:
 # porque las ~40 etiquetas de la escena con peso lo tapaban y el modelo dibujaba su cuerpo genérico.
 BODY_TAG = re.compile(r"(^|_)(breasts?|flat_chest|chest|hips|thighs|waist|abs|skin|tan|tanlines|curvy|plump|petite|slim|"
                       r"tall|short|muscular(_female|_male)?|toned|legs|slender|skinny|fangs?|ears|tail|wings|horns|freckles|mole|moles|scar|scars|"
-                      r"tattoo|piercing|navel_piercing|body_markings|birthmark|stomach|ass|shoulders)($|_)")
+                      r"tattoos?|piercing|navel_piercing|body_markings|birthmarks?|stomach|ass|shoulders|torso|build|frame|"
+                      r"arms|hands|calves|neck|scales|claws|hooves|digitigrade|fins?|limbs)($|_)")
 BODY_WEIGHT = 1.2
+BATH_BODY_WEIGHT = 1.4
 # Figura de la ficha (tamaño de pecho, menuda, curvas, músculos): con otra vestimenta el LoRA baja de fuerza y el
 # modelo dibujaba el cuerpo que sugiere la ropa nueva (bikini → pecho grande). Va reforzada y los tamaños de pecho
 # lejanos al de la ficha van al negativo.
@@ -369,6 +490,10 @@ for _group in SCENE_GROUPS:
 POSE_GROUPS = ("De pie", "Sentada", "En movimiento", "Tierna", "Viaje y aire libre", "Posando para la foto")
 for _group in POSE_GROUPS:
     RANDOM_CHOICES[f"{_group} (aleatoria)"] = tuple(name for name in CATALOG["pose"][1] if name.startswith(f"{_group} · "))
+for _label in ("Editorial", "Casual"):
+    RANDOM_CHOICES[f"Posando para la foto ({_label.lower()} aleatoria)"] = tuple(
+        name for name in CATALOG["pose"][1] if name.startswith(f"Posando para la foto · {_label}: "))
+
 
 # Una opción que cambia de prenda en cada imagen: el catálogo trae la versión genérica (vista previa) y al generar
 # se sortea una de estas. La ropa de práctica de baile de μ's: una por chica, en el color de cada una (la de Nico
@@ -594,6 +719,8 @@ def candid_moment(rng, routine=()):
     parts.append(f"{rng.choice(CANDID_GAZES)}, looking away")
     return ", ".join(parts)
 
+
+RANDOM_CHOICES[BED_RANDOM] = tuple(BED_VIEWS)
 
 # Los rangos se toman del orden del catálogo (las prendas de un nivel van seguidas) y quedan como listas: después
 # las opciones se muestran en orden alfabético y el rango ya no depende de dónde cae cada una.
@@ -1018,8 +1145,9 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
         choice = choices.get(key)
         if not choice:
             continue
-        if key == "contexto" and str(choice).startswith(PHOTO_POSE) and str(choices.get("pose") or "").startswith(PHOTO_POSE):
-            continue   # la foto ya está en Pose: dos poses de foto distintas en la misma imagen se pisaban
+        if key == "contexto" and str(choice).startswith(PHOTO_POSE):
+            if str(choices.get("pose") or "").startswith(PHOTO_POSE) or choices.get("pose") in BED_OPTIONS:
+                continue  # la pose elegida ya define la postura de la toma
         if choice == RANDOM_ANY:
             if rng is None or not RANDOM_POOL[key]:
                 continue        # vista previa: se sortea al generar
@@ -1036,7 +1164,8 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
                          else candid_moment(rng, routine) if rng is not None and name == CANDID and name not in mine
                          else routine_moment(rng, routine) if rng is not None and name == ROUTINE and name not in mine
                          else options[name])
-        if rng is not None and key == "fondo" and choice in SCENE_SHOTS and choice not in mine:
+        # Las escenas de baño conservan su prompt personalizado como base para la toma sorteada.
+        if rng is not None and key == "fondo" and choice in SCENE_SHOTS:
             tags[key] = f"{tags[key]}, {rng.choice(SCENE_SHOTS[choice])}"
     return tags
 
@@ -1162,6 +1291,15 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     raw = scene_tags(choices, rng, routine, figure)
     current = ", ".join(raw.values())
     positive = drop_stale_scene(positive, f"{current}, {to_danbooru(current, family)}", character_text)
+    pose_name = choices.get("pose")
+    rear_bed = pose_name in BED_OPTIONS and pose_name not in CUSTOM_STATE["data"].get("pose", {})
+    bed_angle = None
+    if rear_bed:
+        for view, tags in BED_VIEWS.values():
+            if raw["pose"].endswith(", " + view):
+                raw["pose"] = raw["pose"].removesuffix(", " + view)
+                bed_angle = (view, tags)
+                break
     selected = {key: value if (key, choices.get(key)) in VERBATIM else to_danbooru(value, family) for key, value in raw.items()}
     if "clima" in selected and indoor_scene(choices) and OUTDOOR.search(_scene_text("clima", choices.get("clima"))):
         selected["clima"] = f"{selected['clima']}, {THROUGH_WINDOW}"
@@ -1209,6 +1347,11 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if beaten:
                 gone |= {to_tag(phrase) for phrase in phrases}
         selected[key] = ", ".join(part for part in split(selected[key]) if to_tag(part) not in gone)
+    if rear_bed and "contexto" in selected:
+        incompatible = LYING | {"standing", "sitting", "walking", "running", "jumping", "twisted_torso",
+                                "arched_back", "on_back", "on_stomach", "straight-on", "from_side"}
+        if tag_set(selected["contexto"]) & incompatible:
+            del selected["contexto"]
     camera = tag_set(selected["camara"]) if "camara" in selected else set()
     lying = bool(LYING & ({tag for key in ("pose", "contexto") for tag in tag_set(selected.get(key, ""))} | user))
     # «Cámara a ras del suelo» sí va con alguien acostado: la toma ya es a la altura del cuerpo.
@@ -1229,6 +1372,46 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         view = ALL_FOURS_CROTCH_VIEW if "crotch_focus" in camera else ALL_FOURS_VIEW
         selected["camara"] = view
         camera = tag_set(view)
+    if rear_bed:
+        # La cámara manual sustituye a la variante. La orientación trasera define esta pose.
+        frame = ["(from behind:1.55)"]
+        if family == "anima":
+            frame.append("rear view from the foot of the bed showing her back and the soles of her feet")
+        if "worm's_eye_view" in camera or "extremo" in str(choices.get("camara", "")).lower():
+            selected["camara"] = "from above" if "from_above" in camera else "low angle"
+        if camera:
+            compatible = {"from_above", "from_below", "high_angle", "low_angle", "dutch_angle",
+                          "wide_shot", "upper_body", "full_body", "cowboy_shot", "close-up", "portrait"}
+            frame.extend(part for part in split(selected["camara"]) if to_tag(part) in compatible)
+        elif bed_angle:
+            view, tags = bed_angle
+            if family == "anima":
+                frame.append(view)
+            frame.extend(split(tags))
+        framing = tag_set(", ".join(frame))
+        fixed_size = framing & {"close-up", "portrait", "upper_body", "cowboy_shot", "full_body", "wide_shot"}
+        if not framing & VERTICAL_ANGLES and not fixed_size:
+            frame.append("(from below:1.15)")
+            if family == "anima":
+                frame.append("viewpoint just above the mattress looking gently upward")
+        if not fixed_size:
+            if family == "anima":
+                frame.append("medium full shot with the figure filling the frame from head to knees")
+            frame.append("cowboy shot")
+        gaze = tag_set(selected.get("expresion", "")) | user
+        if not any(GAZE_TAG.match(t) for t in gaze):
+            frame.append("looking away")
+        selected["camara"] = ", ".join(frame)
+        camera = tag_set(selected["camara"])
+        pose_parts = []
+        if family == "anima":
+            pose_parts.append("facing away from the viewer on hands and knees toward the pillows")
+        for part in split(selected["pose"]):
+            tag = to_tag(part)
+            if tag in {"full_body", "looking_slightly_sideways_with_her_head_and_eyes", "looking_to_the_side"}:
+                continue
+            pose_parts.append("(all fours:1.4)" if tag == "all_fours" else part)
+        selected["pose"] = ", ".join(pose_parts)
     if camera & ({"from_side", "profile", "from_behind", "pov", "straight-on"} | ALL_FOURS_TAGS):
         # La toma de lado / de frente elegida en Cámara manda sobre el «from behind» de la pose («En 4 sobre la
         # cama»), y lo que la cámara ya trae no se repite en la pose.
@@ -1322,12 +1505,16 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         chosen = {"pose": posed, "expresion": faced,
                   "camara": "camara" in selected or angled or bool(OPTION_TAGS["camara"] & user),
                   "luz": "luz" in selected or bool(OPTION_TAGS["luz"] & user)}
+        # Turbo recortaba la pose acostada sorteando un plano de pie para la ducha.
+        shower_floor_pose = (choices.get("fondo") == "Bañándose" and lying and posed
+                             and family == "anima" and guidance is not None and guidance <= 1)
+        default_floor_view = shower_floor_pose and not chosen["camara"]
         drop, kept = set(), set()
         for phrase in split(raw["fondo"]):
             role = SCENE_PART_ROLES.get(phrase)
             phrase_tags = {to_tag(t) for t in split(DANBOORU.get(to_tag(phrase), ""))}
             if role:  # la frase entera es pose / cámara / expresión: cede completa ante la elegida
-                if chosen[role]:
+                if chosen[role] or (role == "camara" and default_floor_view):
                     drop |= phrase_tags | {to_tag(phrase)}
                 continue
             action = SCENE_ACTIONS.get(phrase, set())
@@ -1338,6 +1525,12 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         drop -= kept  # lo que también trae el lugar («in bathtub», «partially submerged») no se va con la toma
         if drop:
             selected["fondo"] = ", ".join(part for part in split(selected["fondo"]) if to_tag(part) not in drop)
+        if shower_floor_pose:
+            floor_pose = "(lying fully horizontal on the tiled shower floor:1.6)"
+            selected["pose"] = ", ".join(filter(None, (selected.get("pose"), floor_pose)))
+        if default_floor_view:
+            floor_view = "(full body:1.45), (from directly above:1.45)"
+            selected["camara"] = floor_view
     # Una prenda escrita cambia el traje (un accesorio suelto no). Pero si ya es del traje de la ficha («skirt» con
     # su falda de dos tonos) o Escena pide «Diseño oficial» / «Uniforme original», se suma al traje y no lo quita.
     user_garments = {_garment(tag) for tag in user} - {None}
@@ -1377,8 +1570,18 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     props = props_allowed(choices)
     dropped_props = []
     base = []
+    bath_body = {}
+    if choices.get("fondo", "").split(":", 1)[0] in SCENE_SHOTS:
+        # Las proporciones y marcas de la ficha tienen prioridad sobre el recorte por vestimenta.
+        for part in (*split(character_text), *split(positive)):
+            tag = to_tag(part)
+            if bath_body_trait(tag):
+                bath_body.setdefault(tag, part)
     for part in split(positive):
         tag = to_tag(part)
+        if tag in bath_body:
+            bath_body[tag] = part
+            continue
         if tag in required:
             continue  # va con la escena, reforzado
         if tag not in written:  # solo se recorta lo que vino de la ficha
@@ -1422,6 +1625,10 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         negative_tags += [tag for tag in MIRROR_NEGATIVE if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
     if gaze_away:
         negative_tags += [tag for tag in GAZE_NEGATIVE if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
+    if rear_bed:
+        mismatches = ("arched back", "twisted torso", "front view", "facing viewer", "straight-on")
+        have = asked | {to_tag(part) for part in negative_tags}
+        negative_tags += [part for part in mismatches if to_tag(part) not in have]
     if "camara" in selected and not asked & CAMERA_OBJECT:
         negative_tags += [tag for tag in CAMERA_NEGATIVE if to_tag(tag) not in map(to_tag, negative_tags)]
     if lying:
@@ -1440,11 +1647,22 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         negative_tags += [tag for tag in SKIRT_NEGATIVE if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
     if hair_down:
         negative_tags += [tag for tag in TIED_NEGATIVE if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
+    if bath_body:
+        for tag, part in bath_body.items():
+            explicit_weight = re.fullmatch(r"\(.*:\s*(-?\d+(?:\.\d+)?)\)", part)
+            base.append(part if explicit_weight and float(explicit_weight[1]) >= BATH_BODY_WEIGHT
+                        else f"({tag.replace('_', ' ')}:{BATH_BODY_WEIGHT})")
     if undress_scene:  # desnudo de «Bañándose»: cuerpo adulto y anatomía correcta, también con la prenda a medio sacar
         negative_tags += [tag for tag in ADULT_NEGATIVE + ANATOMY_NEGATIVE if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
         base = [f"({to_tag(part).replace('_', ' ')}:{BODY_WEIGHT})"
                 if "(" not in part and BODY_TAG.search(to_tag(part)) and not to_tag(part).endswith("_hair") else part
                 for part in base]
+    if bath_body:
+        negative_tags = [part for part in negative_tags if to_tag(part) not in bath_body]
+        sizes = bath_body.keys() & set(BREAST_SIZES)
+        if len(sizes) == 1:
+            have = {to_tag(part) for part in negative_tags} | asked | sizes
+            negative_tags += [tag.replace("_", " ") for tag in BREAST_SIZES if tag not in have]
     if replace_outfit and character_text:
         figure = {to_tag(part) for part in base if FIGURE_TAG.match(to_tag(part))}
         base = [f"({to_tag(part).replace('_', ' ')}:{FIGURE_WEIGHT})"
@@ -1569,6 +1787,14 @@ def _clothing(tag):
 
 # Por categoría: qué etiquetas de la ficha reemplaza una elección de Escena. Una pose o cámara que
 # nombra una prenda («skirt flaring out») no le quita la falda a la ficha: eso solo lo hace «ropa».
+def bath_body_trait(tag):
+    return bool((BODY_TAG.search(tag) or FIGURE_TAG.fullmatch(tag))
+                and not _clothing(tag)
+                and not TIED_HAIR.search(tag) and tag not in HAIR_TIES
+                and tag not in OPTION_TAGS["pose"]
+                and not re.search(r"(?:^|_)(?:hair|ornament|fake)(?:_|$)", tag))
+
+
 def _option_tags(key, options):
     tags = {tag for value in options.values() for part in split(to_danbooru(value))
             if (tag := to_tag(part)) and (key == "ropa" or not _clothing(tag))}
