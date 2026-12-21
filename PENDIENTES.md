@@ -13,16 +13,16 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.209 instalada; en GitHub, main y release v1.6.208 |
+| PC | 1.6.209 instalada y publicada (main + release v1.6.209) |
 | APK | 2.68, publicada en `datos\movil` |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con la 1.6.209 en commits locales, sin subir |
+| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), igual a `main` en GitHub |
 | Fichas vivas | 138 |
 | Entrenamientos | Ninguno en curso y la cola vacía |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.209: instalada en la PC (21-12-2026, 05:25); publicando en GitHub con OK del usuario
+## 1.6.209: instalada en la PC (21-12-2026, 05:25) y publicada (main + release v1.6.209)
 
 - [x] **Real-ESRGAN en la instalación** (`windows/instalacion.py`): el asistente baja `RealESRGAN_x4plus_anime_6B.pth` (17,9 MB, GitHub de xinntao, SHA-256 comprobado) con los demás modelos. Si falla, la instalación sigue y lo vuelve a intentar después. Probado en carpetas temporales: descarga real, copia desde otra instalación, archivo dañado, dirección caída y cancelación.
 - [x] **«Posando para la foto · Editorial»**: «for an editorial portrait» dibujaba una cara gigante o vistas repetidas al lado del cuerpo (3 de las 10 poses; en esas tres, 9 de 9 imágenes). Ahora dice «for a fashion photoshoot», como las poses de Sesión: 12 de 12 imágenes sin repetición, con tres semillas. Las 10 casuales salieron bien. Probado en Anima Turbo con una mujer adulta sin ficha ni LoRA.
@@ -32,7 +32,6 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 ## Lo que falta
 
 ### Para decidir (el usuario)
-- [ ] Publicar la 1.6.209 en GitHub (main y release).
 - [ ] Reentrenar o no las ~32 LoRA propias anteriores a la 1.6.185, que se entrenaron con el error de los latentes. Incluye a Alina Clover (aprendió texto) y a Suou Yuki.
 - [ ] Poner al día la carpeta principal: su `main` quedó en la 1.6.108, con 20 archivos cambiados. Su `.gitignore` viejo no excluye `datos/`: no usar `git add -A` ahí.
 - [ ] Borrar o no el borrador de release v1.6.187, los 0,5 GB de `datos\entrenamientos\respaldos` y las compilaciones viejas de `dist\windows` (5,9 GB con todas).
@@ -63,6 +62,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Hoja de referencia de Kyouka en alta resolución.
 
 ### Para mirar a la vista (el usuario)
+- [ ] Una pose «Posando para la foto · Editorial» con un personaje propio y su LoRA (se probó sin ficha).
 - [ ] Imágenes nuevas de Yuki, Lisa Imai, Yukina, Alina Clover y Taki Shiina con las medidas corregidas.
 - [ ] Que «Rutina» y «Desprevenida» salgan fieles y que sin ellas no aparezcan los objetos del personaje.
 - [ ] Que el puente arranque solo después de reiniciar la PC.
