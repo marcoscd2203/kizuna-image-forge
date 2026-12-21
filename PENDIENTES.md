@@ -15,12 +15,25 @@
 |---|---|
 | PC | 1.6.210 instalada, sin subir; publicada la 1.6.209 (main + release v1.6.209) |
 | APK | 2.69, publicada en `datos\movil` |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con un commit más que `main` en GitHub |
-| Fichas vivas | 138 |
+| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con tres commits más que `main` en GitHub |
+| Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Ninguno en curso y la cola vacía |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.211 + APK 2.70: programada y probada, SIN compilar ni instalar (21-12-2026)
+
+- [x] **LoRA para Anima, para WAI o las dos en el mismo entrenamiento**: desplegable «Entrenar para» en la PC y el celular (`Entrenador.destino`, se guarda en `entrenamientos\ajustes.json`; sin elegir nada, las dos si WAI está instalado). `entrenar_lora.py --familia anima|checkpoint|ambas`; la de WAI se llama `<Nombre>-WAI.safetensors`.
+- [x] WAI entra en 8 GB: 768 px, fp8, sin descarga, 5,6 GB, 1,65 s por paso. Pérdida con peso min-SNR (el nodo de ComfyUI compara la imagen limpia).
+- [x] Probado con Lululee Ashford: 500 pasos, 17 minutos en total, fidelidad 0,015 y el traje calcado, mejor que la de Anima (0,022). Se salteará el segundo intento si la de WAI ya mide 0,025 o menos.
+- [x] «Anima + WAI» en un solo trabajo, corto (20 pasos cada una): salen las dos. Si WAI falla o se corta, la de Anima y su ficha se guardan.
+- [x] Ficha: las dos LoRA juntas; lo que solo WAI necesita va en `illustrious_ajuste` (`puente/para_illustrious.py`). Sumar la de WAI a una ficha que ya existe no le cambia nada más.
+- [x] Gemini mira la muestra de WAI (`gemini_vision.revisar_wai`) y corrige solo ese ajuste. Probado con Gemini real. Lo que aprenden el autocontrol y «Pulir con Gemini» con WAI va aparte.
+- [ ] Compilar e instalar (falta el OK del usuario).
+- [ ] Un «Anima + WAI» completo desde el programa instalado, y ver el desplegable en pantalla (se probó sin ventana y con javac).
+- [ ] La LoRA de WAI de Lululee quedó hecha en la carpeta temporal; falta el OK para sumarla a su ficha.
+- [ ] El etiquetador puso `bow` en el arte oficial de Lululee, que no lleva moño: la ficha y la LoRA de Anima lo dibujan.
 
 ## 1.6.210 + APK 2.69: instalada en la PC (21-12-2026), sin subir a GitHub
 

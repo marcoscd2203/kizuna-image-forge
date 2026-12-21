@@ -287,6 +287,49 @@ def etiquetar(carpeta, nombre):
     return resumen
 
 
+DEL_CUERPO = re.compile(r"(hair|eyes|pupils|ears|tail|horns?|wings|halo|fangs?|bangs|ahoge|braids?|twintails|ponytail|side_up|"
+                        r"bun|sidelocks|breasts|chest|skin|mole|freckles|tattoo|scar|elf|teeth)(?:$|_)")
+
+
+DE_COLOR = re.compile(r"(black|white|red|blue|green|yellow|orange|pink|purple|brown|grey|aqua|gold|silver)_")
+
+
+def revisar_wai(entry, carpeta, muestra, confirmados=()):
+    """Lo mismo que revisar_muestra con la imagen que pintó WAI / Illustrious, pero sin tocar la ficha: devuelve su
+    ajuste para ese modelo (puente/para_illustrious), sumado al que midió el entrenador. Los rasgos de Anima quedan."""
+    ajuste = {campo: list(lista) for campo, lista in (entry.get("illustrious_ajuste") or {}).items()}
+    fotos = para_comparar(carpeta, 4) if Path(carpeta).is_dir() else []
+    prompt = str(entry.get("illustrious") or "")
+    if not Path(muestra).is_file() or not fotos or not prompt:
+        return ajuste
+    datos = gemini.ver(PEDIDO_MUESTRA.format(n=len(fotos), nombre=entry.get("nombre", ""), prompt=prompt),
+                       [_parte(p) for p in [*fotos, muestra]])
+    originales = [p for p in fieles(carpeta) if p.with_suffix(".txt").is_file()]
+    cuenta = Counter(t for p in originales for t in {clave(t) for t in partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig"))})
+    del_diseno = {t for t, n in cuenta.items() if n * 2 >= len(originales)}
+    tiene = {clave(t) for t in partir(prompt)}
+    sirven = validas([datos.get(c) for c in ("faltan_rasgos", "faltan_ropa", "sobran")])
+
+    def pedidas(campo, maximo):
+        lista = datos.get(campo) if isinstance(datos.get(campo), list) else []
+        return [t for t in dict.fromkeys(map(clave, lista)) if t in sirven][:maximo]
+
+    def sumar(campo, etiquetas):
+        ajuste[campo] = list(dict.fromkeys([*ajuste.get(campo, []), *etiquetas]))
+    faltan = pedidas("faltan_rasgos", 4) + pedidas("faltan_ropa", 4)
+    # la pidió y no salió: con más peso. Una prenda, solo con su color: «bow» a secas (mal etiquetado en el arte oficial
+    # de Lululee Ashford) le habría dibujado un moño que no tiene; el traje lo aprende la LoRA
+    sumar("reforzar", [t for t in faltan if t in tiene and (DEL_CUERPO.search(t) or DE_COLOR.match(t))][:5])
+    # la ropa que falta no se suma: con otra vestimenta de Escena quedaría pegada
+    sumar("sumar", [t for t in faltan if t not in tiene and t in del_diseno and DEL_CUERPO.search(t)])
+    sobran = [t for t in pedidas("sobran", 5) if t not in confirmados and (t not in del_diseno or es_no_humano(t))]
+    sumar("quitar", [t for t in sobran if t in tiene])
+    sumar("negativo", [t for t in sobran if DEL_CUERPO.search(t)])
+    sumar("negativo_ropa", [t for t in sobran if not DEL_CUERPO.search(t)])
+    ajuste["reforzar"] = [t for t in ajuste["reforzar"] if t not in ajuste["quitar"]]
+    return {campo: lista for campo, lista in ajuste.items() if lista}
+
+
 def revisar_muestra(entry, carpeta, trabajo, confirmados=()):
     """Compara la muestra de la LoRA con el diseño y corrige la ficha: suma lo que falta, si las imágenes del diseño
     lo tienen en sus etiquetas, y saca lo que sobra. Devuelve (ficha, [cambios]); sin cambios si no se pudo mirar."""

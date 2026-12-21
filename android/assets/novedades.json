@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.70",
+   "codigo": 270,
+   "fecha": "21-12-2026",
+   "cambios": [
+    {
+     "titulo": "Entrená para Anima, para WAI o para los dos",
+     "detalle": "En Entrenar, el desplegable «Entrenar para» elige el modelo. Con «Anima + WAI» salen las dos LoRA en el mismo entrenamiento y quedan en la misma ficha."
+    },
+    {
+     "titulo": "Gemini también mira WAI",
+     "detalle": "Compara la muestra pintada con WAI contra el diseño del personaje y corrige solo la parte de WAI de la ficha. Lo que aprende de un modelo ya no se mezcla con el otro."
+    }
+   ]
+  },
+  {
    "version": "2.69",
    "codigo": 269,
    "fecha": "21-12-2026",

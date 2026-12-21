@@ -361,6 +361,9 @@ def fase_entrenamiento(datos):
         progreso = progreso_entrenamiento(datos)
         if progreso:
             fraccion = progreso[0] / progreso[1]
-            salida["texto"] = f"Entrenando la LoRA · paso {progreso[0]} de {progreso[1]}"
+            modelo = next((m for m in ("Anima · ", "WAI · ") if salida["texto"].startswith(m)), "")   # dos LoRA en un trabajo
+            salida["texto"] = f"{modelo}Entrenando la LoRA · paso {progreso[0]} de {progreso[1]}"
+        if isinstance(fase.get("inicio"), (int, float)):
+            salida["inicio"] = fase["inicio"]
     salida["pct"] = round(max(0.0, min(100.0, desde + (hasta - desde) * fraccion)), 1)
     return salida

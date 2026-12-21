@@ -12,6 +12,7 @@ from puente.loras import family_of, header
 
 # Etiquetas que en Anima describen y acá se dibujan al pie de la letra («round eyes» = dos círculos por ojos).
 LITERALES = {"round eyes"}
+AJUSTES = ("sumar", "quitar", "reforzar", "negativo", "negativo_ropa")
 CUENTA = {"1girl", "1boy", "1other", "solo"}
 # Fichas viejas sin la etiqueta del personaje en ningún campo: (comienzo del nombre de la ficha, etiquetas).
 POR_NOMBRE = (("hatsune miku", ("hatsune miku", "vocaloid")), ("yuki asuna", ("asuna (sao)", "sword art online")))
@@ -65,6 +66,32 @@ def adaptar(positive, character_text, picked, folder=None, usadas=()):
     return ", ".join(parts), character_text
 
 
+def limpiar_ajuste(ajuste):
+    """El ajuste de WAI de una ficha: {"sumar", "quitar", "reforzar", "negativo", "negativo_ropa"}, listas de etiquetas;
+    {} si no hay nada. Lo escriben el entrenador y Gemini al mirar la muestra pintada con WAI."""
+    if not isinstance(ajuste, dict):
+        return {}
+    salida = {campo: list(dict.fromkeys(str(t).strip()[:60] for t in ajuste.get(campo) or [] if str(t).strip()))[:12]
+              for campo in AJUSTES if isinstance(ajuste.get(campo) or [], list)}
+    return {campo: lista for campo, lista in salida.items() if lista}
+
+
+def negativo_wai(entry, traje_original=True):
+    """Lo que en WAI sale de más en esta ficha: ahí el negativo sí actúa. Lo del traje, solo con su traje original."""
+    ajuste = entry.get("illustrious_ajuste") or {}
+    return [*(ajuste.get("negativo") or []), *((ajuste.get("negativo_ropa") or []) if traje_original else [])]
+
+
+def _ajustado(partes, ajuste):
+    fuera = {bare(t) for t in ajuste.get("quitar") or []}
+    partes = [parte for parte in partes if bare(parte) not in fuera]
+    tiene = {bare(parte) for parte in partes}
+    partes += [t.replace("_", " ") for t in ajuste.get("sumar") or [] if bare(t) not in tiene]
+    refuerzo = {bare(t) for t in ajuste.get("reforzar") or []}
+    return [f"({parte.strip()}:1.2)" if bare(parte) in refuerzo and "(" not in parte.replace("\\(", "") else parte
+            for parte in partes]
+
+
 _disparador = {}
 
 
@@ -86,4 +113,10 @@ def armar(entry, folder=None):
     texto = ", ".join(part.strip(" ,") for part in (str(entry.get("positivo", "")), str(entry.get("ropa", "")))
                       if part.strip(" ,"))
     texto = adaptar(texto, "", [entry], folder, usadas)[0]
-    return ", ".join(part for part in split(texto) if bare(part) not in LITERALES)
+    partes = [part for part in split(texto) if bare(part) not in LITERALES]
+    # una LoRA de WAI entrenada acá necesita su disparador aunque la ficha sea de antes y no lo tenga
+    tiene = {bare(part) for part in partes}
+    propias = [word for archivo in usadas for word in split(_trigger(Path(folder) / archivo)) if bare(word) not in tiene] if folder else []
+    lugar = next((i + 1 for i, part in enumerate(partes) if bare(part) in CUENTA), 0)
+    partes[lugar:lugar] = propias[:2]
+    return ", ".join(_ajustado(partes, entry.get("illustrious_ajuste") or {}))

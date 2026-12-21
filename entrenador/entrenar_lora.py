@@ -1,10 +1,11 @@
-"""Entrenador de LoRA para Anima que usa el ComfyUI instalado (corre con su python_embeded).
+"""Entrenador de LoRA para Anima y WAI / Illustrious que usa el ComfyUI instalado (corre con su python_embeded).
 
 Lo lanza la página «Entrenar LoRA» del programa de PC. No importa nada del programa: solo ComfyUI.
 Mientras corre deja la marca entrenando.json, que el puente usa para no mandar a generar a la GPU.
 """
 
 import argparse
+import copy
 from collections import Counter
 from functools import lru_cache
 import gc
@@ -70,7 +71,7 @@ ANCHOS_CARA = 2.0  # lado del recorte, en anchos de cara: el detector marca ojos
 PARTE_CARA = 0.75  # solo si el recorte ocupa menos que esto del lado mayor: en un retrato la cara ya se ve
 VRAM_ALTA_RESOLUCION = 12  # GiB: a 640 px, por debajo, «Ahorrar VRAM» se activa solo (con 8 GB se caía al entrenar)
 LADO_MINIMO = 192
-RESOLUCIONES = (384, 448, 512, 640)
+RESOLUCIONES = (384, 448, 512, 640, 768)
 VRAM_JUSTA = 7.5  # GiB: por debajo, «Ahorrar VRAM» se activa solo
 FUERZA_MINIMA = 0.4  # la calibración no baja de acá
 TRAZO_ACEPTABLE = 0.75  # con menos trazo que TRAZO_MINIMO se acepta igual si se parece claramente más al diseño oficial
@@ -84,6 +85,15 @@ FONDO_CLARO = 0.97  # gris por encima de esto se toma como fondo y no cuenta par
 LISO = 0.45  # parte del borde con su color más común para tomar el fondo como liso (la figura tapa el resto)
 FONDO_IMPUESTO = 0.25  # cuánto más liso que sin LoRA puede salir el fondo de un aula o una calle
 TURBO = "anima-turbo-v1.1.safetensors"  # modelo para el que se entrenan las LoRA
+# WAI / Illustrious (SDXL, pedido del 21-12-2026: «que pueda crear fichas para Anima con sus LoRAs, tanto como para WAI»).
+# Se entrena y se prueba con el mismo checkpoint, con el muestreo que usa el programa (puente/perfiles.py, sdxl_eps).
+CALIDAD_WAI = "masterpiece, best quality, newest, absurdres, highres"
+MUESTREO_WAI = dict(pasos=24, cfg=5.5, sampler="euler_ancestral", scheduler="normal")
+NO_VAN_EN_WAI = {"masterpiece", "best quality", "score_7", "safe", "newest", "round eyes"}
+GAMMA_SNR = 5.0
+FIEL_DE_SOBRA = 0.025   # la misma LoRA con 20 pasos daba 0,038 y con 500, 0,015
+LR_WAI = 0.0005
+RESOLUCION_WAI = 768
 # Fases del entrenamiento con su peso en la barra de PC y celular. El registro recibe líneas
 # «FASE {json}» con el tramo (desde-hasta %) y la fracción hecha; los pasos los da la barra de ComfyUI.
 FASES = (("preparar", "Revisando el dataset", 2), ("imagenes", "Preparando las imágenes", 4),
@@ -92,7 +102,7 @@ FASES = (("preparar", "Revisando el dataset", 2), ("imagenes", "Preparando las i
          ("calibrar", "Calibrando la fuerza", 12), ("muestra", "Guardando la muestra", 1),
          ("retrato", "Pintando el retrato", 2))
 SIN_MUESTRA = ("calibrar", "muestra", "retrato")
-_fases = {"lista": [], "ultima": 0.0}
+_fases = {"lista": [], "ultima": 0.0, "vuelta": 0, "vueltas": 1, "prefijo": ""}
 
 
 
@@ -138,9 +148,16 @@ def fase(clave, fraccion=0.0, texto=""):
     lista = _fases["lista"]
     n = next(i for i, f in enumerate(lista) if f[0] == clave)
     _, nombre, desde, hasta = lista[n]
+    # dos modelos en el mismo trabajo: cada uno es una vuelta entera y le toca su parte de la barra
+    vuelta, vueltas = _fases["vuelta"], _fases["vueltas"]
+    desde, hasta = (round((vuelta * 100 + x) / vueltas, 1) for x in (desde, hasta))
+    if clave == "entrenar" and not fraccion:
+        _fases["inicio"] = round(ahora, 1)
     # en ASCII (sin ensure_ascii=False): se lee bien con cualquier codificación del registro
-    print("FASE " + json.dumps({"clave": clave, "n": n + 1, "de": len(lista), "texto": texto or nombre,
-                                "desde": desde, "hasta": hasta, "fraccion": round(min(1.0, fraccion), 4)}),
+    print("FASE " + json.dumps({"clave": clave, "n": vuelta * len(lista) + n + 1, "de": vueltas * len(lista),
+                                "texto": _fases["prefijo"] + (texto or nombre), "desde": desde, "hasta": hasta,
+                                "fraccion": round(min(1.0, fraccion), 4),
+                                **({"inicio": _fases["inicio"]} if vuelta and clave == "entrenar" else {})}),
           flush=True)
 
 
@@ -363,6 +380,30 @@ def para_anima(texto):
         interior = re.sub(r"(?<!\\)([()])", r"\\\1", interior)
         salida.append(f"({interior}:{peso.group(2)})" if peso else interior)
     return ", ".join(salida)
+
+
+def es_wai(o):
+    return getattr(o, "familia", "anima") == "checkpoint"
+
+
+def identidad(o):
+    """Personaje y serie en Danbooru: WAI los conoce («itsuka kotori, date a live») y la LoRA se apoya en eso."""
+    return [t.strip() for t in getattr(o, "identidad", "").split(",") if t.strip()]
+
+
+def para_modelo(o, texto, calidad=False):
+    """El texto como lo escribe el puente para el modelo que se entrena. En WAI la calidad va al final y al
+    disparador lo sigue la etiqueta del personaje; las de Anima («score_7, safe») ahí no significan nada."""
+    if not es_wai(o):
+        return para_anima(texto)
+    partes = [t.strip() for t in texto.split(",") if t.strip()]
+    partes = [t for t in partes if t.lower().replace("_", " ") not in NO_VAN_EN_WAI and t.lower() != "score_7"]
+    lugar = next((i + 1 for i, t in enumerate(partes) if t.lower() == o.disparador.lower()), min(1, len(partes)))
+    presentes = {clave(t) for t in partes}
+    partes[lugar:lugar] = [t for t in identidad(o) if clave(t) not in presentes]
+    if calidad:
+        partes += CALIDAD_WAI.split(", ")
+    return para_anima(", ".join(partes))
 
 
 def depurar(muestras):
@@ -782,7 +823,7 @@ def muestra_y_retrato(o, trabajo, resultado):
     try:
         resultado["fuerza"], resultado["calibracion"] = generar_muestra(o, trabajo / "muestra.png")
         resultado["muestra"] = "muestra.png"
-        resultado["prompt_muestra"] = prompt_muestra(o)
+        resultado["prompt_muestra"] = para_modelo(o, prompt_muestra(o), True) if es_wai(o) else prompt_muestra(o)
         if (trabajo / "retrato.png").is_file():
             resultado["retrato"] = "retrato.png"
             resultado["prompt_retrato"] = prompt_retrato(o)
@@ -879,6 +920,8 @@ def autocontrol(o, trabajo, resultado):
           + (f", ropa del diseño en la muestra: {round(ropa1 * 100)} %." if ropa1 is not None else "."), flush=True)
     if (primera <= FIDELIDAD and (ropa1 is None or ropa1 >= COBERTURA_ROPA)) or o.sin_muestra or o.pasos >= PASOS_TOPE:
         return
+    if es_wai(o) and primera <= FIEL_DE_SOBRA:
+        return   # Lululee Ashford (21-12-2026): traje calcado y 0,015, pero WD veía el 43 % de la ropa y rehacía 28 minutos
     import shutil
     respaldo = trabajo / "intento-1"
     respaldo.mkdir(exist_ok=True)
@@ -1440,7 +1483,7 @@ def sin_memoria(error):
     return "out of memory" in texto or "outofmemory" in texto
 
 
-def preparar_imagen(imagen, lado):
+def preparar_imagen(imagen, lado, multiplo=16):
     """Conserva el encuadre con un presupuesto aproximado de lado² píxeles."""
     from PIL import Image, ImageOps
     with Image.open(imagen) as archivo:
@@ -1450,8 +1493,8 @@ def preparar_imagen(imagen, lado):
     img = img.resize((max(1, round(ancho * escala)), max(1, round(alto * escala))),
                      Image.Resampling.LANCZOS)
     ancho, alto = img.size
-    # Anima necesita dimensiones compatibles con el VAE y el tamaño de parche.
-    dimensiones = tuple(max(16, ((n + 15) // 16) * 16) for n in img.size)
+    # Anima necesita dimensiones compatibles con el VAE y el tamaño de parche; WAI, con las dos reducciones del UNet (32).
+    dimensiones = tuple(max(multiplo, ((n + multiplo - 1) // multiplo) * multiplo) for n in img.size)
     fondo = img.getpixel((0, 0))[:3] if img.getpixel((0, 0))[3] == 255 else (255, 255, 255)
     lienzo = Image.new("RGB", dimensiones, fondo)
     lienzo.paste(img, ((dimensiones[0] - ancho) // 2, (dimensiones[1] - alto) // 2), img.getchannel("A"))
@@ -1490,6 +1533,32 @@ def normalizar_dataset(nodes_train, unet):
             real_dataset = listos
         iniciar(self, *args, real_dataset=real_dataset, **kwargs)
     return patch.object(nodes_train.TrainSampler, "__init__", con_escala)
+
+
+def peso_snr(nodes_train):
+    """Parche para WAI (SDXL predice ruido): el nodo compara la imagen limpia, y así un paso con mucho ruido pesa
+    cientos de veces más que uno con poco: la LoRA aprendía la mancha general y no los detalles. Con el peso min-SNR
+    (γ = 5) cada paso pesa lo que en los entrenadores de SDXL."""
+    original = nodes_train.TrainSampler.fwd_bwd
+
+    def con_peso_snr(self, model_wrap, batch_sigmas, *args, bwd=True, **kwargs):
+        perdida = original(self, model_wrap, batch_sigmas, *args, bwd=False, **kwargs)
+        sigma2 = float(batch_sigmas.detach().float().pow(2).mean())
+        perdida = perdida * min(1.0 / max(sigma2, 1e-6), GAMMA_SNR)
+        if bwd:
+            (perdida / self.grad_acc).backward()
+        return perdida
+    return patch.object(nodes_train.TrainSampler, "fwd_bwd", con_peso_snr)
+
+
+def cargar_wai(nombre, unet=False, textos=False, dtype=None):
+    """Las piezas del checkpoint que hacen falta: (unet, clip, vae); las otras, None."""
+    import comfy.sd
+    import folder_paths
+    salida = comfy.sd.load_checkpoint_guess_config(
+        modelo("checkpoints", "checkpoints", nombre), output_vae=textos, output_clip=textos, output_model=unet,
+        embedding_directory=folder_paths.get_folder_paths("embeddings"), model_options={"dtype": dtype} if dtype else {})
+    return salida[:3]
 
 
 def modelo(carpetas, tipo, nombre):
@@ -1567,31 +1636,42 @@ def entrenar(o):
 
     if not o.descarga and torch.cuda.is_available():
         vram = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
-        if vram < VRAM_JUSTA or (o.resolucion >= 640 and vram < VRAM_ALTA_RESOLUCION):
+        if vram < VRAM_JUSTA or (o.resolucion >= 640 and vram < VRAM_ALTA_RESOLUCION and not es_wai(o)):
             o.descarga = True
             o.notas.append(f"«Ahorrar VRAM» activado solo (la GPU tiene {vram:.1f} GB).")
             print(o.notas[-1], flush=True)
 
     # GTX 900/1000 no calculan en bf16: entrenan en fp32 (más lento, mismo resultado).
     o.precision = "fp32" if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] < 7 else "bf16"
-    modelo("diffusion_models", "diffusion_models", o.modelo_base)
-    modelo("text_encoders", "text_encoders", "qwen_3_06b_base.safetensors")
-    modelo("vae", "vae", "qwen_image_vae.safetensors")
+    if es_wai(o):
+        modelo("checkpoints", "checkpoints", o.modelo_base)
+    else:
+        modelo("diffusion_models", "diffusion_models", o.modelo_base)
+        modelo("text_encoders", "text_encoders", "qwen_3_06b_base.safetensors")
+        modelo("vae", "vae", "qwen_image_vae.safetensors")
     fase("imagenes", 0, "Liberando la GPU")
     liberar_comfy(o.puerto)
 
     fotos = []
     for numero, muestra in enumerate(muestras, 1):
-        img = preparar_imagen(muestra, o.resolucion)
+        img = preparar_imagen(muestra, o.resolucion, 32 if es_wai(o) else 16)
         pixeles = torch.frombuffer(bytearray(img.tobytes()), dtype=torch.uint8)
         fotos.append(pixeles.reshape(1, img.height, img.width, 3).float() / 255.0)
         fase("imagenes", numero / len(muestras), f"Preparando las imágenes ({numero} de {len(muestras)})")
     fase("codificar", 0, f"Codificando {len(muestras)} imágenes y descripciones")
     print("Codificando imágenes y descripciones…", flush=True)
     with torch.inference_mode():
-        clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors", device="cpu")[0]
-        vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
-        latentes, condicion = nodes_dataset.MakeTrainingDataset.execute(fotos, [vae], [clip], [para_anima(t) for t in textos]).result
+        if es_wai(o):
+            _, clip, vae = cargar_wai(o.modelo_base, textos=True)
+        else:
+            clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors", device="cpu")[0]
+            vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
+        latentes, condicion = nodes_dataset.MakeTrainingDataset.execute(
+            fotos, [vae], [clip], [para_modelo(o, t) for t in textos]).result
+        if es_wai(o):   # SDXL recibe el tamaño de la imagen; sin esto el nodo le daba el de la primera a todas
+            for foto, fila in zip(fotos, condicion):
+                for _, datos in fila:
+                    datos["height"], datos["width"] = int(foto.shape[1]), int(foto.shape[2])
     del fotos, vae, clip
     memoria.unload_all_models()
     gc.collect()
@@ -1599,7 +1679,10 @@ def entrenar(o):
 
     fase("cargar", 0, f"Cargando {o.modelo_base.rsplit('.', 1)[0]}")
     print(f"Cargando {o.modelo_base.rsplit('.', 1)[0]}…", flush=True)
-    unet = nodes.UNETLoader().load_unet(o.modelo_base, "default" if o.bf16 else "fp8_e4m3fn")[0]
+    if es_wai(o):
+        unet = cargar_wai(o.modelo_base, unet=True, dtype=None if o.bf16 else torch.float8_e4m3fn)[0]
+    else:
+        unet = nodes.UNETLoader().load_unet(o.modelo_base, "default" if o.bf16 else "fp8_e4m3fn")[0]
     original = nodes_train._setup_lora_adapters_bypass
 
     def solo_bloques(patcher, existente, algoritmo, dtype, rango):
@@ -1609,12 +1692,16 @@ def entrenar(o):
         def bloques(*args, **kwargs):
             for nombre, modulo in modulos(*args, **kwargs):
                 peso = getattr(modulo, "weight", None)
-                if (nombre.startswith("diffusion_model.blocks.") and peso is not None
+                if es_wai(o):   # atención y capas densas de cada bloque, como los LoRA de kohya
+                    if (nombre.startswith("diffusion_model.") and ".transformer_blocks." in nombre
+                            and peso is not None and peso.ndim == 2):
+                        yield nombre, modulo
+                elif (nombre.startswith("diffusion_model.blocks.") and peso is not None
                         and peso.ndim == 2 and ("_attn." in nombre or ".mlp." in nombre)):
                     yield nombre, modulo
 
         if not any(True for _ in bloques()):
-            raise RuntimeError("El modelo base no es Anima: no tiene los bloques que entrena esta LoRA.")
+            raise RuntimeError(f"El modelo base no es {'SDXL' if es_wai(o) else 'Anima'}: no tiene los bloques que entrena esta LoRA.")
         with patch.object(raiz, "named_modules", bloques):
             return original(patcher, existente, algoritmo, dtype, rango)
 
@@ -1622,6 +1709,8 @@ def entrenar(o):
     escala = normalizar_dataset(nodes_train, unet)
     if escala is not None:
         parches.append(escala)
+    if es_wai(o):
+        parches.append(peso_snr(nodes_train))
     try:
         from comfy_kitchen.backends.eager.rope import rms_rope_split_half
         if hasattr(comfy.quant_ops, "ck"):
@@ -1637,14 +1726,14 @@ def entrenar(o):
             grad_accumulation_steps=[1], learning_rate=[o.lr], rank=[o.rango], optimizer=["AdamW"],
             loss_function=["MSE"], seed=[o.semilla], training_dtype=[o.precision], lora_dtype=["fp32"],
             quantized_backward=[False], algorithm=["LoRA"], gradient_checkpointing=[True],
-            checkpoint_depth=[2], offloading=[o.descarga], existing_lora=["[None]"],
+            checkpoint_depth=[3 if es_wai(o) else 2], offloading=[o.descarga], existing_lora=["[None]"],
             bucket_mode=[False], bypass_mode=[True],
         ).result
     finally:
         for p in parches:
             p.stop()
     pesos = {k: v.to("cpu").contiguous() for k, v in pesos.items()
-             if k.startswith("diffusion_model.blocks.") and (".lora_" in k or k.endswith(".alpha"))}
+             if k.startswith("diffusion_model." if es_wai(o) else "diffusion_model.blocks.") and (".lora_" in k or k.endswith(".alpha"))}
     if len(pesos) < 100 or not all(torch.isfinite(v).all() for v in pesos.values()):
         raise RuntimeError("El entrenamiento no produjo pesos válidos (pérdida infinita). Probá una tasa más baja.")
     fase("guardar")
@@ -1653,8 +1742,8 @@ def entrenar(o):
     temporal = salida.with_suffix(".tmp")
     save_file(pesos, str(temporal), metadata={
         "modelspec.title": o.nombre,
-        "modelspec.architecture": "anima/lora",
-        "ss_base_model_version": o.modelo_base.rsplit(".", 1)[0],
+        "modelspec.architecture": "stable-diffusion-xl-v1-base/lora" if es_wai(o) else "anima/lora",
+        "ss_base_model_version": ("illustrious " if es_wai(o) else "") + o.modelo_base.rsplit(".", 1)[0],
         "ss_network_dim": str(o.rango),
         "ss_steps": str(pasos),
         "ss_learning_rate": str(o.lr),
@@ -2065,9 +2154,14 @@ def generar_muestra(o, destino):
     # se entrena sobre Base, pero se prueba con el modelo con el que se generan las imágenes
     import folder_paths
     instalados = folder_paths.get_filename_list("diffusion_models")
-    prueba = TURBO if TURBO in instalados else next((m for m in instalados if "anima-turbo" in m.lower()), o.modelo_base)
+    prueba = o.modelo_base if es_wai(o) else TURBO if TURBO in instalados else next(
+        (m for m in instalados if "anima-turbo" in m.lower()), o.modelo_base)
     turbo = "turbo" in prueba.lower()
     pasos, cfg = (12, 1.0) if turbo else (30, 4.0)
+    muestreo, planificador, canales = "er_sde", "simple", 16
+    if es_wai(o):
+        pasos, cfg = MUESTREO_WAI["pasos"], MUESTREO_WAI["cfg"]
+        muestreo, planificador, canales = MUESTREO_WAI["sampler"], MUESTREO_WAI["scheduler"], 4
     serie = candidatas(o.fuerza)
     # sin LoRA (todas menos la primera escena) + fuerza mínima + cada fuerza a probar; la prueba corta antes si sirve
     hechas, previstas = [0], (len(ESCENAS) - 1) + len(ESCENAS) * len(serie)
@@ -2075,15 +2169,16 @@ def generar_muestra(o, destino):
     print(f"Calibrando la fuerza de la LoRA en {len(ESCENAS)} escenas (traje propio, otro traje, otro fondo)…",
           flush=True)
     with torch.inference_mode():
-        base = nodes.UNETLoader().load_unet(prueba, "default")[0]
+        base, clip, vae = (cargar_wai(prueba, unet=True, textos=True) if es_wai(o)
+                           else (nodes.UNETLoader().load_unet(prueba, "default")[0], None, None))
         lora = comfy.utils.load_torch_file(str(o.salida), safe_load=True)
-        clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
-        positivos = [nodes.CLIPTextEncode().encode(clip, para_anima(prompt_muestra(o, e)))[0] for e in ESCENAS]
+        clip = clip or nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
+        positivos = [nodes.CLIPTextEncode().encode(clip, para_modelo(o, prompt_muestra(o, e), True))[0] for e in ESCENAS]
         negativo = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (NEGATIVO, negativo_cuerpo(o.etiquetas))))))[0]
-        positivo_retrato = nodes.CLIPTextEncode().encode(clip, para_anima(prompt_retrato(o)))[0]
+        positivo_retrato = nodes.CLIPTextEncode().encode(clip, para_modelo(o, prompt_retrato(o), True))[0]
         negativo_retrato = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (
             NEGATIVO, NEGATIVO_RETRATO, negativo_cuerpo(o.etiquetas))))))[0]
-        vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
+        vae = vae or nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
         del clip
         cache = {}
 
@@ -2091,8 +2186,8 @@ def generar_muestra(o, destino):
             if fuerza not in cache:
                 cache.clear()
                 cache[fuerza] = comfy.sd.load_lora_for_models(base, None, lora, fuerza, 0)[0]
-            latente = {"samples": torch.zeros([1, 16, alto // 8, ancho // 8], device=memoria.intermediate_device())}
-            latente = nodes.common_ksampler(cache[fuerza], semilla, pasos, cfg, "er_sde", "simple",
+            latente = {"samples": torch.zeros([1, canales, alto // 8, ancho // 8], device=memoria.intermediate_device())}
+            latente = nodes.common_ksampler(cache[fuerza], semilla, pasos, cfg, muestreo, planificador,
                                             positivo, negativo_, latente, denoise=1.0)[0]
             salida = vae.decode(latente["samples"])
             while salida.ndim > 4:
@@ -2163,10 +2258,11 @@ def generar_muestra(o, destino):
         fase("muestra", 0, f"Guardando la muestra (fuerza {elegida:.2f})")
         Image.fromarray(pixeles).save(destino)
         # el retrato de la ficha, con la fuerza elegida: de cerca, en cuadrado y enmarcado
-        fase("retrato", 0, "Pintando el retrato de la ficha")
         try:
-            cara = pintar(elegida, positivo_retrato, negativo_retrato, o.semilla + 7, 1024, 1024)
-            enmarcar(cara, color_brillo(o.etiquetas)).save(Path(destino).with_name("retrato.png"))
+            if not getattr(o, "sin_retrato", False):   # con los dos modelos, el retrato es el de Anima
+                fase("retrato", 0, "Pintando el retrato de la ficha")
+                cara = pintar(elegida, positivo_retrato, negativo_retrato, o.semilla + 7, 1024, 1024)
+                enmarcar(cara, color_brillo(o.etiquetas)).save(Path(destino).with_name("retrato.png"))
             fase("retrato", 1, "Retrato listo")
         except Exception:  # noqa: BLE001 — sin retrato queda la muestra recortada, como antes
             logging.exception("No se pudo pintar el retrato")
@@ -2184,6 +2280,29 @@ def generar_muestra(o, destino):
                        f"{elegida:.2f}, que aguanta cambio de traje y de fondo.")
     print(f"Muestra guardada a fuerza {elegida:.2f} ({prueba.rsplit('.', 1)[0]}).", flush=True)
     return elegida, tabla
+
+
+PARCIAL = "resultado-anima.json"
+
+
+def version_wai(o, sin_retrato=False):
+    """El mismo pedido para WAI / Illustrious: su checkpoint, su archivo y sus ajustes."""
+    wai = copy.copy(o)
+    wai.notas = o.notas if not sin_retrato else []
+    wai.etiquetas = []
+    wai.familia, wai.salida, wai.modelo_base = "checkpoint", o.salida_wai, o.modelo_wai
+    wai.lr, wai.resolucion, wai.sin_retrato = o.lr_wai, o.resolucion_wai, sin_retrato
+    return wai
+
+
+def una_vuelta(o, trabajo):
+    """Entrena una LoRA entera: pesos, etiquetas, calibración, muestra y autocontrol."""
+    resultado = {"ok": True, "archivo": Path(o.salida).name, **entrenar_con_reintentos(o)}
+    completar(o, resultado)
+    if not o.sin_muestra:
+        muestra_y_retrato(o, trabajo, resultado)
+        autocontrol(o, trabajo, resultado)
+    return resultado
 
 
 def main():
@@ -2208,9 +2327,18 @@ def main():
     a.add_argument("--fuerza", type=float, default=1.0, help="fuerza máxima: la calibración baja desde acá hasta que la LoRA no queme la imagen")
     a.add_argument("--sin-muestra", action="store_true", help="no generar la imagen de muestra al terminar")
     a.add_argument("--puerto", type=int, default=8188)
+    a.add_argument("--familia", choices=("anima", "checkpoint", "ambas"), default="anima",
+                   help="para qué modelo: Anima, WAI / Illustrious (checkpoint) o las dos LoRA en el mismo trabajo")
+    a.add_argument("--modelo-wai", default="WAI-Nsfw-Illustrious-17.safetensors")
+    a.add_argument("--salida-wai", default="", help="archivo de la LoRA de WAI")
+    a.add_argument("--lr-wai", type=float, default=LR_WAI)
+    a.add_argument("--resolucion-wai", type=int, default=RESOLUCION_WAI)
+    a.add_argument("--identidad", default="", help="personaje y serie en Danbooru, para WAI")
     a.add_argument("--marca", default="")
     a.add_argument("--log", default="")
     o = a.parse_args()
+    if o.familia != "anima" and not o.salida_wai:
+        a.error("--familia checkpoint o ambas necesita --salida-wai")
     o.notas, o.etiquetas = [], []
     _fases["lista"] = tramos(o.sin_muestra)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -2224,11 +2352,30 @@ def main():
                                      "log": o.log, "origen": "programa"}), encoding="utf-8")
     resultado = {"ok": False}
     try:
-        resultado = {"ok": True, "archivo": Path(o.salida).name, **entrenar_con_reintentos(o)}
-        completar(o, resultado)
-        if not o.sin_muestra:
-            muestra_y_retrato(o, trabajo, resultado)
-            autocontrol(o, trabajo, resultado)
+        if o.familia == "checkpoint":
+            resultado = una_vuelta(version_wai(o), trabajo)
+            resultado["familia"] = "checkpoint"
+        elif o.familia == "ambas":
+            wai = version_wai(o, sin_retrato=True)
+            o.familia = "anima"
+            _fases.update(vueltas=2, prefijo="Anima · ")
+            resultado = una_vuelta(o, trabajo)
+            # si el trabajo se corta en la vuelta de WAI, la LoRA de Anima y su ficha no se pierden
+            (trabajo / PARCIAL).write_text(json.dumps({**resultado, "notas": o.notas}, ensure_ascii=False, indent=1),
+                                           encoding="utf-8")
+            _fases.update(vuelta=1, prefijo="WAI · ")
+            try:
+                (trabajo / "wai").mkdir(exist_ok=True)
+                AJUSTE.update(peso_maximo=PESO_REFERENCIA_MAXIMO, parecido=PARECIDO_FAN_ART)
+                resultado["wai"] = una_vuelta(wai, trabajo / "wai")
+            except Exception as error:  # noqa: BLE001 — la de Anima ya está lista: se guarda igual
+                logging.exception("Falló la LoRA de WAI")
+                resultado["wai"] = {"ok": False, "error": (str(error) or type(error).__name__)[:300]}
+                o.notas.append("No se pudo entrenar la LoRA de WAI: " + resultado["wai"]["error"])
+            if wai.notas:
+                resultado["wai"]["notas"] = wai.notas
+        else:
+            resultado = una_vuelta(o, trabajo)
     except BaseException as error:  # noqa: BLE001 — también KeyboardInterrupt: queda registrado
         logging.exception("Falló el entrenamiento")
         mensaje = str(error) or type(error).__name__

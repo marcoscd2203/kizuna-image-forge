@@ -68,10 +68,15 @@ def firma(ficha):
     return hashlib.sha1(json.dumps(partes, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def aprendido(carpeta, ficha):
+def _clave(ficha, familia="anima"):
+    """Lo aprendido con WAI va aparte («id@wai»): lo que ese modelo dibuja mal no es lo que Anima dibuja mal."""
+    return str(ficha.get("id") or ficha.get("nombre")) + ("@wai" if familia == "checkpoint" else "")
+
+
+def aprendido(carpeta, ficha, familia="anima"):
     """(etiquetas a reforzar, etiquetas para el negativo) que las últimas revisiones repiten."""
     try:
-        datos = _leer(carpeta).get(str(ficha.get("id") or ficha.get("nombre"))) or {}
+        datos = _leer(carpeta).get(_clave(ficha, familia)) or {}
         if datos.get("firma") != firma(ficha):
             return [], []
         cuentas = [Counter(t for r in datos["revisiones"] for t in r.get(campo, ())) for campo in ("mal", "sobran")]
@@ -105,14 +110,14 @@ def referencias(carpeta, ficha):
     return fotos[:3] or ([retrato] if retrato.is_file() else [])
 
 
-def preparar(ficha, positivo):
+def preparar(ficha, positivo, familia="anima"):
     """Lo que hace falta para revisar la imagen al terminar, o None si esta no se manda."""
     if not gemini.pule() or NO_MANDAR.search(re.sub(r"[_-]", " ", positivo)):
         return None
     pedidas = set(_etiquetas(positivo))
     propias = [t for t in dict.fromkeys(_etiquetas(f"{ficha.get('positivo', '')}, {ficha.get('ropa', '')}"))
                if t in pedidas and not NO_CONTROLAR.search(t) and t not in ("solo", "adult", "anime_coloring", "anime_screencap")]
-    return {"ficha": ficha, "etiquetas": propias[:60], "pedidas": sorted(pedidas)} if propias else None
+    return {"ficha": ficha, "etiquetas": propias[:60], "pedidas": sorted(pedidas), "familia": familia} if propias else None
 
 
 def revisar(carpeta, imagen, datos):
@@ -133,7 +138,7 @@ def revisar(carpeta, imagen, datos):
     revision = {"mal": mal, "sobran": sobran}
     with _cerrojo:
         todo = _leer(carpeta)
-        identidad, actual = str(ficha.get("id") or ficha.get("nombre")), firma(ficha)
+        identidad, actual = _clave(ficha, datos.get("familia")), firma(ficha)
         previa = todo.get(identidad) or {}
         viejas = previa.get("revisiones") or [] if previa.get("firma") == actual else []
         todo[identidad] = {"nombre": ficha.get("nombre", ""), "firma": actual, "revisiones": [*viejas, revision][-RECUERDA:]}

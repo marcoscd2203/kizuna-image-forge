@@ -652,11 +652,15 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "cantidad":
                 # cuántas imágenes junta cada personaje; se recuerda para la PC y el celular
                 self.respond(200, {"ok": True, "cantidad_imagenes": trainer.guardar_cantidad(body.get("cantidad"))})
+            elif action == "destino":
+                # para qué modelo se entrena (Anima, WAI o las dos); se recuerda para la PC y el celular
+                self.respond(200, {"ok": True, "destino": trainer.guardar_destino(body.get("destino"))})
             elif action == "auto":
                 # Automático: del nombre del personaje (o del enlace de un video) a la LoRA entrenada y su ficha, en cola.
                 self.respond(200, trainer.encolar(body.get("consulta", ""), body.get("cantidad"), "celular",
                                                   str(body.get("retrato", "")), video=str(body.get("video", "")),
                                                   retrato_nuevo=bool(body.get("retrato_nuevo")),
+                                                  destino=body.get("destino"),
                                                   gemini=body.get("gemini") if isinstance(body.get("gemini"), bool) else None,
                                                   desde_hoja=body.get("desde_hoja") is True,
                                                   diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
@@ -664,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
                 # otra vez la LoRA de una ficha que ya existe, con el entrenador actual
                 self.respond(200, trainer.reentrenar(
                     self.server.library, ident, body.get("cantidad"), "celular", str(body.get("retrato", "")),
-                    retrato_nuevo=bool(body.get("retrato_nuevo")),
+                    retrato_nuevo=bool(body.get("retrato_nuevo")), destino=body.get("destino"),
                     gemini=body.get("gemini") if isinstance(body.get("gemini"), bool) else None,
                     diseno=body.get("diseno") if isinstance(body.get("diseno"), list) else ()))
             elif action == "serie":

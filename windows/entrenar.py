@@ -233,7 +233,8 @@ class TrainPage(Page):
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
         self.auto_gemini = self.gemini_check()
-        card.add(row(self.auto_design_button, None, self.auto_gemini, self.auto_new_portrait, grow=None))
+        self.auto_model = self.model_selector()
+        card.add(row(label("Entrenar para", "muted"), self.auto_model, self.auto_design_button, None, self.auto_gemini, self.auto_new_portrait, grow=None))
         # Desde un video: fotogramas del personaje, recortados y descritos solos; el nombre de arriba es opcional
         # (decide la ficha; vacío, se usa el personaje que se reconozca con «(video)»).
         self.video_url = QLineEdit()
@@ -433,6 +434,36 @@ class TrainPage(Page):
         self.set_design([])
         self.refresh()
         QTimer.singleShot(300, self.refresh)   # el hilo ya lo tomó: la barra arranca sin esperar al reloj
+
+    # Para qué modelo: Anima, WAI / Illustrious o las dos LoRA en el mismo entrenamiento. Vale también para el manual.
+    def model_selector(self):
+        combo = QComboBox()
+        for option in self.trainer.destinos():
+            combo.addItem(option["texto"] + ("" if option["disponible"] else "  · falta el modelo"), option["valor"])
+            combo.model().item(combo.count() - 1).setEnabled(option["disponible"])
+        combo.setCurrentIndex(max(0, combo.findData(self.trainer.destino())))
+        combo.setToolTip("Una LoRA de Anima no sirve en WAI ni al revés. «Anima + WAI» hace las dos en el mismo "
+                         "entrenamiento, con las mismas imágenes, y quedan en la misma ficha: tarda unas dos veces y media lo que una sola de Anima. "
+                         "Se recuerda y también vale para el entrenamiento manual y «Reentrenar».")
+        combo.setAccessibleName("Modelo para el que se entrena")
+
+        def choose(_index):
+            try:
+                self.trainer.guardar_destino(combo.currentData())
+            except ValueError as error:
+                QMessageBox.warning(self, "Entrenar LoRA", str(error))
+                self.show_model()
+        combo.activated.connect(choose)
+        return combo
+
+    def show_model(self):
+        """Al día con lo elegido desde el celular o con WAI recién instalado."""
+        if self.auto_model.view().isVisible():
+            return
+        for index, option in enumerate(self.trainer.destinos()):
+            self.auto_model.model().item(index).setEnabled(option["disponible"])
+            self.auto_model.setItemText(index, option["texto"] + ("" if option["disponible"] else "  · falta el modelo"))
+        self.auto_model.setCurrentIndex(max(0, self.auto_model.findData(self.trainer.destino())))
 
     # Entrenar con Gemini: se suma al algoritmo, no lo reemplaza. Vale para lo que se mande a la cola desde ahora.
     def gemini_check(self):
@@ -1208,6 +1239,7 @@ class TrainPage(Page):
         self.show_running(state)
         self.show_auto(state.get("automatico"))
         self.show_gemini()
+        self.show_model()
         self.show_video(state.get("video"))
         elegida = (state.get("automatico") or {}).get("cantidad_imagenes")
         if isinstance(elegida, int) and elegida != self.auto_count.value() and not self.auto_count.hasFocus():

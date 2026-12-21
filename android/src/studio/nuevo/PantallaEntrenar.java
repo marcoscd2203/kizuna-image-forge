@@ -45,6 +45,9 @@ final class PantallaEntrenar {
     private final List<String> diseno = new ArrayList<>();
     private TextView botonDiseno;
     private CheckBox conGemini;
+    /** Para qué modelo se entrena: Anima, WAI o las dos LoRA en el mismo trabajo. Lo recuerda la PC. */
+    private Selector destino;
+    private long destinoTocado;
     private boolean subiendoDiseno;
     /** El próximo pedido parte de la ficha de diseño elegida (y no solo la suma). */
     private boolean desdeFicha;
@@ -107,7 +110,7 @@ final class PantallaEntrenar {
     void abrir() {
         raiz = Estilo.columna(c);
         raiz.addView(Estilo.texto(c, "🧠 Entrenar LoRA", 18, Estilo.TEXTO, Estilo.NEGRITA));
-        raiz.addView(Estilo.nota(c, "Entrená una LoRA de Anima en la PC con fotos del celular o de una carpeta de la PC. "
+        raiz.addView(Estilo.nota(c, "Entrená la LoRA de un personaje, para Anima, WAI o los dos, en la PC con fotos del celular o de una carpeta de la PC. "
                 + "Mientras entrena, la PC no genera imágenes."), Estilo.arriba(c, 6));
         TextView guia = Estilo.secundarioChico(c, "📖 ¿Cómo se usa?");
         guia.setOnClickListener(v -> Instructivo.abrir(c, "entrenar"));
@@ -214,6 +217,20 @@ final class PantallaEntrenar {
         botonDiseno.setOnClickListener(v -> elegirDiseno());
         buscador.addView(botonDiseno, Estilo.margen(c, -2, -2, 10, 0));
         pintarDiseno();
+        buscador.addView(Estilo.nota(c, "Entrenar para"), Estilo.arriba(c, 12));
+        destino = new Selector(c, e.capas).titulo("Entrenar para").vacio("Anima");
+        destino.setContentDescription("Modelo para el que se entrena");
+        destino.alCambiar(v -> {
+            destinoTocado = System.currentTimeMillis();
+            e.api.post("/api/entrenar/destino", EstudioNativo.obj("destino", v), (r, b, x) -> {
+                destinoTocado = 0;
+                if (x != null) e.error(x);
+            });
+        });
+        Estilo.habilitar(destino, false);   // hasta que la PC diga qué modelos tiene
+        buscador.addView(destino, Estilo.arriba(c, 4));
+        buscador.addView(Estilo.nota(c, "Una LoRA de Anima no sirve en WAI ni al revés. «Anima + WAI» hace las dos en el mismo "
+                + "entrenamiento y quedan en la misma ficha; tarda unas dos veces y media lo que una sola de Anima. Se recuerda."), Estilo.arriba(c, 2));
         // Entrenar con Gemini: trabaja junto con el algoritmo. La elección la guarda la PC y vale para las dos pantallas.
         conGemini = Estilo.interruptor(c, "Entrenar con Gemini", false);
         Estilo.habilitar(conGemini, false);   // hasta que la PC diga si está disponible
@@ -1674,6 +1691,17 @@ final class PantallaEntrenar {
         if (conGemini != null && a != null && a.has("gemini") && !conGemini.isPressed()) {
             conGemini.setChecked(a.optBoolean("gemini"));
             Estilo.habilitar(conGemini, a.optBoolean("gemini_disponible"));
+        }
+        JSONArray destinos = a == null ? null : a.optJSONArray("destinos");
+        if (destino != null && destinos != null && System.currentTimeMillis() - destinoTocado > 5000) {
+            List<String[]> pares = new ArrayList<>();
+            for (int i = 0; i < destinos.length(); i++) {
+                JSONObject d = destinos.optJSONObject(i);
+                if (d != null && d.optBoolean("disponible")) pares.add(new String[]{d.optString("valor"), d.optString("texto")});
+            }
+            destino.opciones(pares);
+            destino.poner(a.optString("destino"));
+            Estilo.habilitar(destino, pares.size() > 1);
         }
         if (autoEstado == null) return;
         StringBuilder s = new StringBuilder();

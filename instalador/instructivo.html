@@ -306,7 +306,16 @@
 
 <h2 id="entrenar">7. Entrenar tu propia LoRA</h2>
 <p>Una <strong>LoRA</strong> es un archivo chico que le enseña al modelo un personaje, un traje o un estilo a partir de tus imágenes. El programa la entrena en tu PC con la placa de video y, al terminar, la deja lista para usar y la puede guardar en una ficha.</p>
-<p>Las LoRA se entrenan para <strong>Anima Turbo v1.1</strong> (<code>anima-turbo-v1.1.safetensors</code>), y la muestra y la calibración de la fuerza se hacen con ese mismo modelo. Si tu ComfyUI no lo tiene, el modo Automático lo descarga solo (unos 4 GB, una sola vez).</p>
+<p>Las LoRA se entrenan para <strong>Anima Turbo v1.1</strong> (<code>anima-turbo-v1.1.safetensors</code>), y la muestra y la calibración de la fuerza se hacen con ese mismo modelo. También se entrenan para <strong>WAI-Nsfw-Illustrious</strong>. Si tu ComfyUI no lo tiene, el modo Automático lo descarga solo (unos 4 GB, una sola vez).</p>
+
+<h3 id="lora-modelo">Para qué modelo: Anima, WAI o los dos</h3>
+<p>Una LoRA de Anima no sirve en WAI ni al revés. El desplegable <strong>Entrenar para</strong>, en la página Entrenar de la PC y del celular, tiene tres opciones:</p>
+<ul>
+  <li><strong>Anima + WAI (las dos):</strong> hace las dos LoRA en el mismo entrenamiento, con las mismas imágenes, y las deja en la misma ficha. Tarda unas dos veces y media lo que una sola de Anima (en una RTX 3070 Ti, unos 28 minutos contra 11).</li>
+  <li><strong>Anima:</strong> solo la LoRA de Anima.</li>
+  <li><strong>WAI / Illustrious:</strong> solo la de WAI (<code>Nombre-WAI.safetensors</code>). En una ficha que ya existe, se suma sin cambiar sus rasgos, su ropa, su retrato ni su LoRA de Anima.</li>
+</ul>
+<p>La elección se recuerda y vale también para <strong>Reentrenar</strong> y el entrenamiento manual. Para WAI hace falta el modelo en <code>models\checkpoints</code>. Al generar, el programa usa solo la LoRA que corresponde al modelo elegido. Con <strong>Entrenar con Gemini</strong>, Gemini compara cada muestra con el diseño, y lo que corrige de WAI queda solo en la parte de WAI de la ficha.</p>
 
 <h3 id="lora-automatica">Modo Automático: solo el nombre del personaje</h3>
 <p>Es la forma más fácil. En <strong>🧠 Entrenar LoRA</strong>, la primera tarjeta es <strong>Automático</strong>. Escribí el nombre del personaje (por ejemplo <code>Hoshimachi Suisei</code>; mientras escribís aparecen <a href="#sugerencias">sugerencias</a> con el nombre completo), elegí cuántas imágenes usar (40 por defecto) y tocá <strong>Crear LoRA</strong>. El programa hace todo solo:</p>

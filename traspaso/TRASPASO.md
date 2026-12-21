@@ -4,7 +4,19 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): fichas para Anima y para WAI / Illustrious (1.6.210 + APK 2.69, instalada; sin subir a GitHub)
+## 0. ÚLTIMO (21/12/2026): el entrenador y Gemini hacen fichas para Anima y para WAI (1.6.211 + APK 2.70, SIN compilar ni instalar)
+
+- `entrenador/entrenar_lora.py --familia anima|checkpoint|ambas`. «ambas» son dos vueltas en el mismo proceso: la de Anima
+  deja `resultado-anima.json` por si se corta la segunda; la de WAI va en `resultado["wai"]` y su muestra en `wai/`.
+- WAI se entrena a 768 px en fp8 y sin descarga (5,6 GB), tasa 0,0005, con `peso_snr` (min-SNR) y el tamaño de cada imagen
+  en la condición de SDXL. Tarda 1,65 s por paso en la RTX 3070 Ti.
+- `windows/entrenamiento.py`: `destino`, `guardar_destino`, `destinos`; en `asignar`, `solo_wai` suma la LoRA sin tocar
+  la ficha y `info["wai"]` agrega la segunda. Ruta nueva del celular: `POST /api/entrenar/destino`.
+- `illustrious_ajuste` de la ficha (sumar, quitar, reforzar, negativo, negativo_ropa) solo actúa con WAI. Lo escriben el
+  entrenador (paleta y busto medidos) y `gemini_vision.revisar_wai`. Se vacía al reentrenar la LoRA de WAI.
+- La distancia CCIP no ve el traje: una LoRA de WAI de 20 pasos ya daba 0,038. Mirar siempre la muestra.
+
+## 0. Anterior (21/12/2026): fichas para Anima y para WAI / Illustrious (1.6.210 + APK 2.69, instalada; sin subir a GitHub)
 
 - El modelo de la familia `checkpoint` es `WAI-Nsfw-Illustrious-17.safetensors` (Civitai 2883731), en lugar de NoobAI.
 - Las LoRA de Anima no sirven en SDXL. Con WAI, el personaje sale por su etiqueta de Danbooru: `puente/para_illustrious.py`

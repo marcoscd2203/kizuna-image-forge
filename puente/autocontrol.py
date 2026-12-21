@@ -31,6 +31,7 @@ NEGATIVO_FALLA = {   # el mismo de entrenador/autocontrol.py
     "encuadre": "cowboy shot, upper body, close-up, cropped legs, head out of frame",
 }
 ARCHIVO = "autocontrol.json"
+ARCHIVO_WAI = "autocontrol_wai.json"
 # Del negativo de la ficha se controlan las prendas, peinados, colores y accesorios; el cuerpo no (el etiquetador
 # confunde talles vecinos: «large_breasts» en un busto mediano) ni lo genérico de calidad.
 NO_CONTROLAR = re.compile(r"breasts|chest|hips|thighs|waist|plump|curvy|muscular|petite|tall|short_stature|"
@@ -77,8 +78,9 @@ def esperado(fichas, positivo, traje_original=True, retratos=None):
     return {"fichas": lista, "personas": personas, "cuerpo_entero": bool(CUERPO_ENTERO.search(positivo or ""))}
 
 
-def memoria(carpeta_datos):
-    return Path(carpeta_datos) / ARCHIVO if carpeta_datos else None
+def memoria(carpeta_datos, familia="anima"):
+    """Lo que le falla a cada ficha, aparte para WAI: allá fallan otras cosas y mezclarlo arruinaba el prompt de Anima."""
+    return Path(carpeta_datos) / (ARCHIVO_WAI if familia == "checkpoint" else ARCHIVO) if carpeta_datos else None
 
 
 def aprendido(ruta, nombre):

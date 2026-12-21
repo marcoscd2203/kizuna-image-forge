@@ -319,7 +319,7 @@ class Comfy:
             comando = [python, "-s", "-X", "utf8", str(script_autocontrol()), "--imagen", str(path),
                        "--herramientas", str(tools), "--esperado", json.dumps(esperados[index], ensure_ascii=False),
                        "--puerto", str(self.port), "--comfy", str(Path(main).parent)]
-            memoria = autocontrol.memoria(self.store.parent if self.store else None)
+            memoria = autocontrol.memoria(self.store.parent if self.store else None, (job or {}).get("familia", "anima"))
             if memoria:
                 comando += ["--memoria", str(memoria)]
             if retoque:
@@ -450,7 +450,7 @@ class Comfy:
             # Autocontrol: cada imagen se compara con su ficha al terminar; lo que a una ficha le falla seguido se
             # corrige de entrada (refuerzo en el positivo y, en Turbo, CFG 2 con la falla en el negativo).
             control_on = parameters.get("autocontrol", True) is not False and not control
-            learned = autocontrol.memoria(self.store.parent if self.store else None)
+            learned = autocontrol.memoria(self.store.parent if self.store else None, family)
             for index in range(count):
                 # Semilla fija: la elegida y las siguientes. Al azar: una nueva por imagen (y un sorteo de escena nuevo).
                 seed = (options["semilla"] + index) % (MAX_SEED + 1) if fixed else (
@@ -479,6 +479,11 @@ class Comfy:
                                            asked=asked_tags)
                 pos, neg = no_clones(pos, neg, genders, family == "anima")   # nunca el mismo personaje dos veces en la imagen
                 pos, neg = autocontrol.ojos_vivos(pos, neg, family)   # ojos con vida: revisados antes de generar
+                if family == "checkpoint" and len(picked) == 1:   # lo que esta ficha dibuja de más en WAI
+                    asked = {to_tag(part) for part in split(pos)}
+                    pesky = [tag for tag in para_illustrious.negativo_wai(picked[0], not swapped)
+                             if to_tag(tag) not in asked and to_tag(tag) not in {to_tag(part) for part in split(neg)}]
+                    neg = ", ".join(part for part in [neg.strip().rstrip(","), *pesky] if part)
                 boosts, each_polish = [], None
                 if control_on and len(picked) == 1:
                     boosts, extra_negative = autocontrol.aprendido(learned, str(picked[0].get("nombre", "")))
@@ -488,8 +493,8 @@ class Comfy:
                             each = dict(each, cfg=autocontrol.CFG_APRENDIDO)
                 # «Pulir con Gemini», con o sin autocontrol: lo que le falló a esta ficha en las últimas va con más peso.
                 if len(picked) == 1 and self.store and gemini.pule():
-                    each_polish = gemini_pulido.preparar(picked[0], pos)
-                    wrong, spare = gemini_pulido.aprendido(Path(self.store).parent, picked[0])
+                    each_polish = gemini_pulido.preparar(picked[0], pos, family)
+                    wrong, spare = gemini_pulido.aprendido(Path(self.store).parent, picked[0], family)
                     if wrong or spare:
                         pos, neg = gemini_pulido.aplicar(pos, neg, wrong, spare, boosts)
                 each_expected = autocontrol.esperado(
@@ -523,7 +528,7 @@ class Comfy:
                     self.recent.pop(next(iter(self.recent)))
             self.job = {"id": ids[0], "ids": ids, "estado": "en_cola", "imagenes": [None] * len(ids),
                         "fin": [None] * len(ids), "quitados": [], "cancelado": False, "indice": None,
-                        "semillas": seeds, "modelo": name, "ancho": width, "alto": height,
+                        "semillas": seeds, "modelo": name, "familia": family, "ancho": width, "alto": height,
                         "pasos": options["pasos"], "cfg": options["cfg"], "loras": [
                             {"nombre": name, "fuerza": strength} for name, strength in chain],
                         "control": control,

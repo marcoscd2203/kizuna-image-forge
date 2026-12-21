@@ -17,7 +17,7 @@ from tempfile import NamedTemporaryFile
 from threading import RLock
 
 from puente.escena import use_custom_file
-from puente.para_illustrious import armar
+from puente.para_illustrious import armar, limpiar_ajuste
 from puente.png import metadata, size
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
@@ -103,6 +103,7 @@ def normalize(entry):
             "positivo": str(entry.get("positivo", "")), "ropa": str(entry.get("ropa", "")),
             "danbooru": str(entry.get("danbooru", "")),
             "illustrious": str(entry.get("illustrious", "")).strip(),  # etiquetas para WAI / Illustrious; en el archivo, "" = automáticas
+            "illustrious_ajuste": limpiar_ajuste(entry.get("illustrious_ajuste")),  # lo que solo WAI necesita distinto
             "negativo": str(entry.get("negativo", "")), "ropa_negativo": str(entry.get("ropa_negativo", "")),
             "trajes": str(entry.get("trajes", "")),  # trajes alternativos, uno por línea: «Nombre: etiquetas»
             "loras": loras, "notas": str(entry.get("notas", "")), "retrato": str(entry.get("retrato", ""))}
@@ -342,6 +343,7 @@ class Library:
     def save_character(self, entry):
         if not isinstance(entry, dict):
             raise LibraryError("Ficha inválida.")
+        sin_ajuste = "illustrious_ajuste" not in entry   # un celular viejo no lo conoce: no se pierde al guardar
         entry = normalize(entry)
         if not entry["nombre"]:
             raise LibraryError("La ficha necesita un nombre.")
@@ -355,6 +357,8 @@ class Library:
                 entries.append(entry)
             else:
                 entry["retrato"] = entries[old]["retrato"]
+                if sin_ajuste:
+                    entry["illustrious_ajuste"] = entries[old].get("illustrious_ajuste") or {}
                 entry["creado"] = entry["creado"] or entries[old].get("creado", 0)   # editar no la vuelve nueva
                 entries[old] = entry
             entry = next(item for item in self.save_characters(entries) if item["id"] == entry["id"])
