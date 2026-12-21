@@ -4,7 +4,7 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): fichas para Anima y para WAI / Illustrious (1.6.210 + APK 2.69, sin compilar)
+## 0. ÚLTIMO (21/12/2026): fichas para Anima y para WAI / Illustrious (1.6.210 + APK 2.69, instalada; sin subir a GitHub)
 
 - El modelo de la familia `checkpoint` es `WAI-Nsfw-Illustrious-17.safetensors` (Civitai 2883731), en lugar de NoobAI.
 - Las LoRA de Anima no sirven en SDXL. Con WAI, el personaje sale por su etiqueta de Danbooru: `puente/para_illustrious.py`

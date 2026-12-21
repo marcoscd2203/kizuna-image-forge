@@ -13,16 +13,16 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.209 instalada y publicada (main + release v1.6.209) |
-| APK | 2.68, publicada en `datos\movil` |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), igual a `main` en GitHub |
+| PC | 1.6.210 instalada, sin subir; publicada la 1.6.209 (main + release v1.6.209) |
+| APK | 2.69, publicada en `datos\movil` |
+| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con un commit más que `main` en GitHub |
 | Fichas vivas | 138 |
 | Entrenamientos | Ninguno en curso y la cola vacía |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.210 + APK 2.69: programada y probada con imágenes, SIN compilar ni instalar (21-12-2026)
+## 1.6.210 + APK 2.69: instalada en la PC (21-12-2026), sin subir a GitHub
 
 - [x] **WAI-Nsfw-Illustrious-17** en `models\checkpoints` (Civitai, versión 2883731, 6,94 GB, SHA-256 comprobado).
 - [x] **Fichas para Anima y para WAI**: campo nuevo `illustrious` y sección «WAI / Illustrious» (etiquetas y LoRA) en el editor de la PC y del celular. En `personajes.json` queda vacío mientras es automático (`puente/para_illustrious.py`, `armar`) y así sigue los cambios de la ficha; solo se guarda lo escrito a mano. Las 138 fichas lo tienen; la parte de Anima no cambió.
