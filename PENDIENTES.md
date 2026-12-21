@@ -13,7 +13,7 @@
 
 Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se actualiza sobre la marcha, en cada paso.
 
-**1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, commit local, sin subir a GitHub**: Yachiho salía elfa y con poco parecido.
+**1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, rama subida a GitHub (falta main y la release)**: Yachiho salía elfa y con poco parecido.
 - Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).
 - Calibración: el trazo plano del anime pasaba por quemado y la dejaba en 0,40; ahora también decide CCIP contra lo oficial (`medidor_parecido`).
 - «Desde una ficha de diseño» (`desde_hoja`, `_version` sin versión): `detalles.paneles` separa láminas con paneles, sin las vistas en ropa interior; `leer_hoja` lee la letra chica y contrasta con lo oficial.
@@ -21,7 +21,7 @@ Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se 
 - Ficha viva de Yachiho corregida contra mabotai.jp (temporadas 1 y 2), fuerza 0,80 y retrato nuevo; respaldo `personajes.json.antes-orejas-yachiho`. Sin reentrenar.
 - [ ] Falta un entrenamiento real completo con la 1.6.194: la calibración nueva, la opción desde la ficha y Gemini se probaron por partes.
 - [ ] De la ficha de Yachiho salen 3 vistas (frente, perfil y busto): la espalda y las expresiones todavía no.
-- [ ] El usuario: probar el botón en la PC y en el celular.
+- [x] El usuario probó las dos apps (21-12-2026).
 
 **Versiones que Danbooru no conoce y «Entrenar con Gemini»** (19-12-2026, PC 1.6.191 instalada, 1.6.193 instalada con APK 2.66, sin subir a GitHub):
 - Falla: con «Hatsune Miku Candy Cookie Chocolate» el etiquetador reconocía a hatsune_miku, `_automatico` cambiaba el nombre y entrenaba a la original (y `asignar` modificó su ficha, `c9202e5beabb`).
