@@ -4,9 +4,9 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 00000. ÚLTIMO (21/12/2026): 1.6.208 + APK 2.68
+## 00000. ÚLTIMO (21/12/2026): 1.6.208 + APK 2.68, instalada y publicada (main + release)
 
-«En 4 sobre la cama» con la toma de referencia del usuario (baja desde los pies, plantas al frente, cuerpo entero, mirando sobre el hombro) y adaptada a Escena y Crear (calzado, medias, fondo sin cama, postura y mirada escritas). Detalle en PENDIENTES. Falta verla en imágenes.
+«En 4 sobre la cama» con la toma de referencia del usuario (baja desde los pies, plantas al frente, cuerpo entero, mirando sobre el hombro) y adaptada a Escena y Crear (calzado, medias, fondo sin cama, postura y mirada escritas). Detalle en PENDIENTES. Probada con una imagen: sale la toma de la referencia.
 
 ## 0000. Anterior (21/12/2026): 1.6.206 + APK 2.68, publicada
 
