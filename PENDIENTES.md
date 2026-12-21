@@ -22,6 +22,17 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.210 + APK 2.69: programada y probada con imágenes, SIN compilar ni instalar (21-12-2026)
+
+- [x] **WAI-Nsfw-Illustrious-17** en `models\checkpoints` (Civitai, versión 2883731, 6,94 GB, SHA-256 comprobado).
+- [x] **Fichas para Anima y para WAI**: campo nuevo `illustrious` y sección «WAI / Illustrious» (etiquetas y LoRA) en el editor de la PC y del celular. En `personajes.json` queda vacío mientras es automático (`puente/para_illustrious.py`, `armar`) y así sigue los cambios de la ficha; solo se guarda lo escrito a mano. Las 138 fichas lo tienen; la parte de Anima no cambió.
+- [x] Medido en Danbooru: 50 fichas tienen LoRA de Illustrious; de las otras 88, WAI conoce bien a unas 72.
+- [x] Probado con 15 fichas en WAI: 6 comparadas con y sin la adaptación (Kotori, Suzune y Asuna mejoran mucho; Lisa sale igual) y 9 de las menos conocidas o versiones de Miku. Corregido solo para WAI: `eye_reflection` dibujaba un ojo suelto (Noriko) y `round_eyes`, dos círculos por ojos (Himari).
+- [x] NoobAI-XL borrado de `models\checkpoints` con OK del usuario. Queda su ControlNet Canny, que se usa con WAI.
+- [ ] Parecido flojo en WAI sin LoRA: Alina Clover (mechón verde), Uzen Kyouka (pelo celeste y cuernos), Romelia (chaqueta celeste).
+- [ ] LoRA de Illustrious para las que WAI casi no conoce: hay en Civitai para 16 de 17 (no para Snow Miku 2027). Falta el OK del usuario para bajarlas.
+- [ ] Ver el editor nuevo en la PC y en el celular (se probó sin ventana y con javac).
+
 ## 1.6.209: instalada en la PC (21-12-2026, 05:25) y publicada (main + release v1.6.209)
 
 - [x] **Real-ESRGAN en la instalación** (`windows/instalacion.py`): el asistente baja `RealESRGAN_x4plus_anime_6B.pth` (17,9 MB, GitHub de xinntao, SHA-256 comprobado) con los demás modelos. Si falla, la instalación sigue y lo vuelve a intentar después. Probado en carpetas temporales: descarga real, copia desde otra instalación, archivo dañado, dirección caída y cancelación.

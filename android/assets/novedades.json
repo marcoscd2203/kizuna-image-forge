@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.69",
+   "codigo": 269,
+   "fecha": "21-12-2026",
+   "cambios": [
+    {
+     "titulo": "Tus personajes también con WAI",
+     "detalle": "Cada ficha tiene la sección «WAI / Illustrious» con sus etiquetas y sus LoRA. Se arma sola y se usa al elegir WAI en Crear; con Anima todo sigue igual."
+    }
+   ]
+  },
+  {
    "version": "2.67",
    "codigo": 267,
    "fecha": "21-12-2026",

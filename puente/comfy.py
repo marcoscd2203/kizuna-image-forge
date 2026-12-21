@@ -21,6 +21,7 @@ from puente import autocontrol, gemini, gemini_pulido
 from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
                            valid_scene)
 from puente.etiquetas import split
+from puente import para_illustrious
 from puente.loras import baked_outfit, compatible, family_of, training_bias
 from puente.refinador import character_prompt, needs_refining, refine
 from puente.etiquetas import for_model
@@ -420,6 +421,16 @@ class Comfy:
             picked = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             # LoRA entrenados con sprites (fondo gris liso, «character sprite»): con fondo de Escena eso va al negativo.
             folder = self.loras_folder() if callable(getattr(self, "loras_folder", None)) else None
+            if folder:   # una LoRA de otra familia no hace nada y confunde las reglas de vestimenta de abajo
+                chain = [(lora_name, strength) for lora_name, strength in chain
+                         if compatible(family_of(folder, lora_name), family)]
+            if family == "checkpoint":
+                positive, named = para_illustrious.adaptar(positive, character_text, picked, folder,
+                                                           [lora_name for lora_name, _ in chain])
+                # Con «hatsune miku» sumado, una versión de Miku se confundía con la ficha de la común: ahí queda el de antes.
+                if [e.get("id") for e in chosen(named, fichas, lambda e: character_prompt(e, family))] == [
+                        e.get("id") for e in picked]:
+                    character_text = named
             bias = tuple(dict.fromkeys(tag for lora_name, _ in chain for tag in training_bias(folder, lora_name)))
             # LoRA con el traje dentro del trigger (ninguna prenda en sus etiquetas): con otra vestimenta de Escena
             # va con menos fuerza, si no dibuja su traje encima de lo pedido (Miku Magical Mirai 2025 desnuda).
@@ -467,7 +478,7 @@ class Comfy:
                     pos = with_personality(pos, picked[0], randbits(31) if fixed else seed + 7, scene=each_scene,
                                            asked=asked_tags)
                 pos, neg = no_clones(pos, neg, genders, family == "anima")   # nunca el mismo personaje dos veces en la imagen
-                pos, neg = autocontrol.ojos_vivos(pos, neg)   # ojos con vida: revisados antes de generar
+                pos, neg = autocontrol.ojos_vivos(pos, neg, family)   # ojos con vida: revisados antes de generar
                 boosts, each_polish = [], None
                 if control_on and len(picked) == 1:
                     boosts, extra_negative = autocontrol.aprendido(learned, str(picked[0].get("nombre", "")))

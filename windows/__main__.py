@@ -927,6 +927,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
         return folder / "loras" if folder else None
 
     library = Library(data_dir, lambda: gallery.folder, thumbnail)
+    library.carpeta_loras = loras_folder
     context.library = library
 
     def install_bundled_loras():
@@ -1427,6 +1428,7 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False):
     gallery_folder = load_folder(data_dir / "ajustes.json",
                                  output_folder(main_path) if main_path else data_dir / "Imagenes")
     library = Library(data_dir, lambda: gallery_folder, thumbnail)
+    library.carpeta_loras = desktop.loras_folder
     try:
         with bridge(port=port, pairing_key=key, engine=engine, motor=motor, apk=bundled_apk, library=library,
                     desktop=desktop, log=data_dir / "puente.log"):

@@ -733,6 +733,7 @@ final class PantallaCrear {
     String promptPersonaje(JSONObject f) {
         JSONObject m = modeloActual();
         if (m != null && "anima".equals(m.optString("familia")) && !f.optString("danbooru").trim().isEmpty()) return f.optString("danbooru").trim();
+        if (m != null && "checkpoint".equals(m.optString("familia")) && !f.optString("illustrious").trim().isEmpty()) return f.optString("illustrious").trim();
         ArrayList<String> p = new ArrayList<>();
         for (String t : new String[]{f.optString("positivo"), f.optString("ropa")}) if (!t.trim().isEmpty()) p.add(t.trim());
         return join(", ", p);
@@ -999,7 +1000,8 @@ final class PantallaCrear {
         boolean danbooru = false;
         for (JSONObject f : elegidos) danbooru |= !f.optString("danbooru").isEmpty();
         String nota = elegidos.isEmpty() ? "" : (elegidos.size() > 1 ? elegidos.size() + " personajes combinados · " : "")
-                + (m != null && "anima".equals(m.optString("familia")) && danbooru ? "Prompt Danbooru (Anima)" : "Prompt de la ficha");
+                + (m != null && "anima".equals(m.optString("familia")) && danbooru ? "Prompt Danbooru (Anima)"
+                : m != null && "checkpoint".equals(m.optString("familia")) ? "Etiquetas WAI / Illustrious" : "Prompt de la ficha");
         elegidosNota.setText(nota);
         elegidosNota.setVisibility(nota.isEmpty() ? View.GONE : View.VISIBLE);
     }

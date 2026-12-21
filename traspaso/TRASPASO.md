@@ -4,7 +4,16 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): 1.6.209 instalada y publicada (main + release): respaldo, Real-ESRGAN en la instalación y poses editoriales
+## 0. ÚLTIMO (21/12/2026): fichas para Anima y para WAI / Illustrious (1.6.210 + APK 2.69, sin compilar)
+
+- El modelo de la familia `checkpoint` es `WAI-Nsfw-Illustrious-17.safetensors` (Civitai 2883731), en lugar de NoobAI.
+- Las LoRA de Anima no sirven en SDXL. Con WAI, el personaje sale por su etiqueta de Danbooru: `puente/para_illustrious.py`
+  arma personaje + serie + identidad + ropa y saca el `trigger_word` de las LoRA de Anima.
+- Campo `illustrious` de la ficha: en el archivo, vacío = automático; `Library.characters()` lo devuelve ya armado. No
+  escribirlo en `personajes.json` salvo para fijarlo a mano: deja de seguir los cambios.
+- La lista `loras` sigue siendo una sola; los editores la muestran en dos partes según la familia.
+
+## 0. Anterior (21/12/2026): 1.6.209 instalada y publicada (main + release): respaldo, Real-ESRGAN en la instalación y poses editoriales
 
 **1.6.209 instalada en la PC** (21/12, 05:25, sin UAC; APK sigue en 2.68), publicada con OK del usuario (main + release v1.6.209):
 - `windows/instalacion.py`: baja Real-ESRGAN anime con los demás modelos (`MODELOS`, `HASHES`). `PRESCINDIBLES` son los que

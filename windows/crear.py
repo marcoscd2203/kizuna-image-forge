@@ -18,6 +18,7 @@ from puente.escena import foreign_character_tags, is_trait
 from puente.etiquetas import split
 from puente.perfiles import PROFILES, SIZES
 from puente.png import metadata
+from puente.refinador import character_prompt
 from windows.disposicion import Paneles
 from windows.archivos import edit_image, move_image, trash_image
 from windows.control import ControlCard
@@ -913,11 +914,9 @@ class Create(Page):
         return ", ".join(tags)
 
     def character_prompt(self, entry):
-        """Con Anima, el prompt Danbooru de la ficha; con Illustrious / NoobAI, identidad + ropa para su LoRA."""
+        """Con Anima, el prompt Danbooru de la ficha; con WAI / Illustrious, las etiquetas de su sección."""
         model = self.model()
-        if model and model["familia"] == "anima" and entry.get("danbooru", "").strip():
-            return entry["danbooru"].strip()
-        return ", ".join(part.strip() for part in (entry["positivo"], entry.get("ropa", "")) if part.strip())
+        return character_prompt(entry, model["familia"] if model else "")
 
     def use_entry(self, entry):
         """Aplica una ficha: su prompt para la familia del modelo, negativos y las LoRA de esa familia."""

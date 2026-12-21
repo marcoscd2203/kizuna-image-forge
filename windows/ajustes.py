@@ -396,7 +396,7 @@ class SettingsPage(Page):
     def build_profiles(self):
         card = Card("Perfiles óptimos", "Cada modelo se reconoce por su motor y su nombre y arranca con la configuración "
                     "óptima de su perfil. En Crear solo elegís modelo, prompt, relación de aspecto y semilla.", icon="spark")
-        families = {"anima": "Anima (Cosmos · Qwen)", "checkpoint": "SDXL · Illustrious / NoobAI"}
+        families = {"anima": "Anima (Cosmos · Qwen)", "checkpoint": "SDXL · WAI / Illustrious"}
         for family, title in families.items():
             card.add(label(title, "h2"))
             for profile in PROFILES.values():

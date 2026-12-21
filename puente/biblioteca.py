@@ -17,6 +17,7 @@ from tempfile import NamedTemporaryFile
 from threading import RLock
 
 from puente.escena import use_custom_file
+from puente.para_illustrious import armar
 from puente.png import metadata, size
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
@@ -101,6 +102,7 @@ def normalize(entry):
             "creado": created,
             "positivo": str(entry.get("positivo", "")), "ropa": str(entry.get("ropa", "")),
             "danbooru": str(entry.get("danbooru", "")),
+            "illustrious": str(entry.get("illustrious", "")).strip(),  # etiquetas para WAI / Illustrious; en el archivo, "" = automáticas
             "negativo": str(entry.get("negativo", "")), "ropa_negativo": str(entry.get("ropa_negativo", "")),
             "trajes": str(entry.get("trajes", "")),  # trajes alternativos, uno por línea: «Nombre: etiquetas»
             "loras": loras, "notas": str(entry.get("notas", "")), "retrato": str(entry.get("retrato", ""))}
@@ -208,6 +210,8 @@ class Library:
         self.portraits = self.data_dir / "retratos"
         self.thumbs = self.data_dir / "miniaturas"
         self._characters = None
+        self._illustrious_a_mano = set()   # ids con las etiquetas de WAI escritas por el usuario
+        self.carpeta_loras = None          # la pone el escritorio: sirve para saber qué disparadores sobran
         self._mobile = None
         self.seed_characters()
         try:   # las reglas que se corrigieron a mano, pasadas a todas las fichas (una vez por versión)
@@ -275,6 +279,30 @@ class Library:
             return False
         return marca != getattr(self, "_marca_fichas", None)
 
+    def _carpeta_loras(self):
+        try:
+            return self.carpeta_loras() if callable(self.carpeta_loras) else self.carpeta_loras
+        except Exception:  # noqa: BLE001 — sin carpeta se arman igual, con el disparador adentro
+            return None
+
+    def _con_illustrious(self, entries):
+        """Las fichas con su sección WAI / Illustrious a la vista: la escrita a mano o, si está vacía, la automática."""
+        folder = self._carpeta_loras()
+        self._illustrious_a_mano = {entry["id"] for entry in entries if entry["illustrious"]}
+        return [entry if entry["illustrious"] else dict(entry, illustrious=armar(entry, folder)) for entry in entries]
+
+    def _sin_automaticas(self, entries):
+        """Lo que va al archivo: vacío cuando es la automática, así se rehace sola si después cambia la ficha."""
+        folder, antes = self._carpeta_loras(), {entry["id"]: entry for entry in self._characters or []}
+        listas = []
+        for entry in entries:
+            texto, previa = entry["illustrious"], antes.get(entry["id"])
+            intacta = previa and entry["id"] not in self._illustrious_a_mano and texto == previa["illustrious"]
+            if texto and (intacta or texto == armar(entry, folder)):
+                entry = dict(entry, illustrious="")
+            listas.append(entry)
+        return listas
+
     def characters(self):
         with self.lock:
             if self._characters is not None and self._cambiado_afuera():
@@ -286,7 +314,7 @@ class Library:
                     self._marca_fichas = None
                 try:
                     data = json.loads(self.characters_file.read_text(encoding="utf-8"))
-                    self._characters = [normalize(entry) for entry in data if isinstance(entry, dict)]
+                    self._characters = self._con_illustrious([normalize(entry) for entry in data if isinstance(entry, dict)])
                 except (OSError, ValueError, TypeError):
                     self._characters = []
             return [dict(entry, loras=[dict(item) for item in entry["loras"]]) for entry in self._characters]
@@ -297,8 +325,9 @@ class Library:
     def save_characters(self, entries, notify=True):
         entries = [normalize(entry) for entry in entries]
         with self.lock:
+            entries = self._sin_automaticas(entries)
             write_json(self.characters_file, entries)
-            self._characters = entries
+            entries = self._characters = self._con_illustrious(entries)
             try:
                 self._marca_fichas = self.characters_file.stat().st_mtime_ns
             except OSError:
@@ -328,8 +357,8 @@ class Library:
                 entry["retrato"] = entries[old]["retrato"]
                 entry["creado"] = entry["creado"] or entries[old].get("creado", 0)   # editar no la vuelve nueva
                 entries[old] = entry
-            self.save_characters(entries)
-        return entry
+            entry = next(item for item in self.save_characters(entries) if item["id"] == entry["id"])
+        return dict(entry)
 
     def delete_character(self, identifier):
         with self.lock:

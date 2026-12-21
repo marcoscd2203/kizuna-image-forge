@@ -89,7 +89,7 @@ def elegir_modelo(modelos, familias, preferido=""):
                else max(conocidas, key=conocidas.count))
     del_tipo = [m for m in modelos if m["familia"] == familia]
     if not del_tipo:
-        nombres = {"anima": "Anima", "checkpoint": "Illustrious / NoobAI"}
+        nombres = {"anima": "Anima", "checkpoint": "WAI / Illustrious"}
         raise EngineError(f"La LoRA de la ficha es de {nombres[familia]} y no hay un modelo de ese tipo instalado.")
     if familia == "anima":
         return next((m for m in del_tipo if m["nombre"].lower().endswith(ANIMA_PREFERIDO)), del_tipo[0])

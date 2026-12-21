@@ -309,7 +309,7 @@ class MotorPage(Page):
         anima = sum(lora_family(name) == "anima" for name in loras)
         sdxl = sum(lora_family(name) == "checkpoint" for name in loras)
         self.lora_summary.setText(f"LoRA instaladas: {len(loras)} · {anima} para Anima · {sdxl} para "
-                                  f"Illustrious/NoobAI · {len(loras) - anima - sdxl} sin familia en el nombre.")
+                                  f"WAI / Illustrious · {len(loras) - anima - sdxl} sin familia en el nombre.")
 
     # Registro ----------------------------------------------------------------------
     def read_log(self):

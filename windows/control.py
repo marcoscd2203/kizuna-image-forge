@@ -177,7 +177,7 @@ class ControlCard(Card):
         elif not has_models:
             self.note.setText("No hay modelos en models/controlnet de ComfyUI.")
         elif self.image.isNull():
-            self.note.setText("Guía la composición con los bordes de una imagen. Solo Illustrious / NoobAI.")
+            self.note.setText("Guía la composición con los bordes de una imagen. Solo WAI / Illustrious.")
         else:
             self.note.setText(f"Referencia: {Path(self.source).name} · {self.image.width()} × {self.image.height()}")
         if self.models.currentText():

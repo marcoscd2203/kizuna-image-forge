@@ -9,7 +9,7 @@ from puente.perfiles import lora_family
 ANIMA = ("anima",)
 SDXL = ("illustrious", "noobai", "sdxl", "pony", "sd_xl", "stable-diffusion-xl")
 SD15 = ("sd 1.5", "sd1.5", "sd_v1", "stable-diffusion-v1", "sd 1.4")
-NAMES = {"anima": "Anima", "checkpoint": "Illustrious / NoobAI", "sd15": "SD 1.5", "": "Sin datos"}
+NAMES = {"anima": "Anima", "checkpoint": "WAI / Illustrious", "sd15": "SD 1.5", "": "Sin datos"}
 
 _cache = {}
 

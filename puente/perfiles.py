@@ -23,7 +23,7 @@ PROFILES = {
                        calidad="masterpiece, best quality, score_7", calidad_primero=True,
                        negativo=ANIMA_NEGATIVE,
                        nota="30 a 50 pasos con CFG 4 a 5. Más variedad y menos estilo propio."),
-    "sdxl_eps": dict(nombre="Illustrious / NoobAI", familia="checkpoint", pasos=28, cfg=5.5,
+    "sdxl_eps": dict(nombre="WAI / Illustrious", familia="checkpoint", pasos=28, cfg=5.5,
                      sampler="euler_ancestral", scheduler="normal", vpred=False,
                      calidad=SDXL_QUALITY, calidad_primero=False, negativo=SDXL_NEGATIVE,
                      nota="25 a 30 pasos con CFG 5 a 6. Las etiquetas de calidad van al final."),

@@ -15,8 +15,8 @@ from windows.disposicion import Paneles
 from windows.sugerencias import NameSuggestions
 from windows.ui import ICONS, button, field, glyph_icon, label, row
 
-FAMILIES = [("Todas las familias", ""), ("Anima", "anima"), ("Illustrious / NoobAI", "checkpoint")]
-FAMILY_NAMES = {"anima": "Anima", "checkpoint": "Illustrious / NoobAI", "": "Sin datos"}
+FAMILIES = [("Todas las familias", ""), ("Anima", "anima"), ("WAI / Illustrious", "checkpoint")]
+FAMILY_NAMES = {"anima": "Anima", "checkpoint": "WAI / Illustrious", "": "Sin datos"}
 THUMB = 118
 RESULT_ICON = 56
 
@@ -63,7 +63,7 @@ class ExpressDialog(QDialog):
         layout.addWidget(label("Personaje express" if personaje else "Modelos y LoRA", "h1"))
         layout.addWidget(label("Buscá el personaje, elegí una LoRA y un retrato: la ficha se completa sola y la LoRA se "
                                "descarga en ComfyUI." if personaje else
-                               "Buscá checkpoints y LoRA compatibles con Anima o Illustrious / NoobAI y descargalos en "
+                               "Buscá checkpoints y LoRA compatibles con Anima o WAI / Illustrious y descargalos en "
                                "la carpeta de modelos de ComfyUI. Se verifica el SHA-256 de cada archivo.", "muted", True))
 
         self.query = QLineEdit(query, placeholderText="Nombre del personaje o del modelo (ej. udagawa ako)")

@@ -952,6 +952,8 @@ def find_characters(text, fichas):
 def character_prompt(entry, family):
     if family == "anima" and str(entry.get("danbooru", "")).strip():
         return str(entry["danbooru"]).strip()
+    if family == "checkpoint" and str(entry.get("illustrious", "")).strip():
+        return str(entry["illustrious"]).strip()
     return ", ".join(part.strip() for part in (str(entry.get("positivo", "")), str(entry.get("ropa", ""))) if part.strip())
 
 

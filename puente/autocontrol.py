@@ -131,9 +131,10 @@ SIN_OJOS = re.compile(r"\b(closed[ _]eyes|covered[ _]eyes|blindfold|eyes[ _]clos
                       r"mind[ _]control)\b", re.IGNORECASE)
 
 
-def ojos_vivos(positivo, negativo):
+def ojos_vivos(positivo, negativo, familia="anima"):
     """El positivo y el negativo con los ojos revisados antes de generar (ver arriba). Sin color de ojos en el
-    prompt, u ojos cerrados o vacíos pedidos a propósito, no toca nada."""
+    prompt, u ojos cerrados o vacíos pedidos a propósito, no toca nada. En WAI / Illustrious no va «eye_reflection»:
+    ahí dibuja un ojo gigante suelto al lado del personaje (Noriko, 21-12)."""
     colores = OJOS_COLOR.findall(positivo)
     if not colores or SIN_OJOS.search(positivo):
         return positivo, negativo
@@ -147,7 +148,7 @@ def ojos_vivos(positivo, negativo):
         limpias.append(parte)
     positivo = ", ".join(p for p in limpias if p)
     tiene = {re.sub(r"[ _]+", "_", t.strip(" ()").split(":")[0].lower()) for t in positivo.split(",")}
-    nuevas = [t for t in OJOS_VIVOS if t not in tiene]
+    nuevas = [t for t in OJOS_VIVOS if t not in tiene and (familia != "checkpoint" or t != "eye_reflection")]
     if nuevas:
         positivo = positivo.rstrip(", ") + ", " + ", ".join(t.replace("_", " ") for t in nuevas)
     if "empty eyes" not in negativo.lower().replace("_", " "):
