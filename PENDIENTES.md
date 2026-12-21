@@ -9,9 +9,14 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Lo que falta (resumen al 18 de diciembre de 2026)
+## Lo que falta (resumen al 21 de diciembre de 2026)
 
 Juntado de todas las anotaciones de abajo; el detalle está en cada entrada. Se actualiza sobre la marcha, en cada paso.
+
+**1.6.206 + APK 2.68 (21-12-2026), compilada e instalándose en la PC, commit local en `claude/vigilant-swirles-9f87c3`, sin subir a GitHub**: integra lo que se compiló sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205, la 1.6.204 llegó a instalarse).
+- Escena: «Posando para la foto (editorial aleatoria)» y «(casual aleatoria)» con 10 y 10 variantes; «En 4 sobre la cama» ya no pide `ass, looking back` (columna recta, cabeza de costado); vista «Toma desde atrás» (`from behind:1.5`); `bath_body_trait` y más en `escena.py`/`escena_danbooru.py`. Probado armando los prompts (variantes por semilla); falta verlo en imágenes.
+- APK 2.68: mismo código que la publicada (solo cambia el número), el celular no necesita actualizar.
+- El worktree `build/codex-poses-194` queda igual; ya no hace falta compilar desde ahí.
 
 **1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, rama subida a GitHub (falta main y la release)**: Yachiho salía elfa y con poco parecido.
 - Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).

@@ -4,7 +4,11 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
 y la historia por versión, la más nueva arriba).
 
-## 000. Rama subida a GitHub, falta main (21/12/2026): 1.6.194 + APK 2.67
+## 0000. ÚLTIMO (21/12/2026): 1.6.206 + APK 2.68, commit local sin subir
+
+Integra en `claude/vigilant-swirles-9f87c3` lo que se había compilado sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205): poses «Posando para la foto» editoriales y casuales al azar, «En 4 sobre la cama» corregida y la vista «Toma desde atrás». Compilar siempre desde esta rama (worktree `wizardly-satoshi-635f22`), no desde `build/codex-poses-194`. Falta: verlas en imágenes, push de la rama y main con el OK del usuario.
+
+## 000. Anterior: Rama subida a GitHub, falta main (21/12/2026): 1.6.194 + APK 2.67
 
 **1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, rama subida a GitHub (falta main y la release)**: Yachiho salía elfa y con poco parecido.
 - Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).
