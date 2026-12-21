@@ -31,7 +31,7 @@ AMD_VIEJA = re.compile(r"\brx\s*(?:4\d0|5\d0|5\d{3}|6\d{3}|vega)|\b(?:r[579]|hd)
                        r"radeon\s*pro\s*(?:w[56]\d{3}|wx)")
 AMD_NUEVA = re.compile(r"\brx\s*[79]\d{3}|radeon\s*(?:pro\s*)?w7\d{3}|ai\s*pro|r9700|radeon\s*(?:\(tm\)\s*)?[78]\d0m|80[56]0s")
 
-# (id, nombre, ruta en el repositorio de Anima, subcarpeta de models, obligatorio)
+# (id, nombre, ruta en el repositorio de Anima o dirección completa, subcarpeta de models, obligatorio)
 MODELOS = [
     ("anima_turbo", "Anima Turbo", "split_files/diffusion_models/anima-turbo-v1.2.safetensors", "diffusion_models", False),
     ("anima_lora", "Anima Base (para entrenar LoRA)",
@@ -41,9 +41,16 @@ MODELOS = [
     ("anima_texto", "Codificador de texto de Anima", "split_files/text_encoders/qwen_3_06b_base.safetensors",
      "text_encoders", True),
     ("anima_vae", "VAE de Anima", "split_files/vae/qwen_image_vae.safetensors", "vae", True),
+    ("escalador", "Real-ESRGAN anime (2K y 4K)",
+     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+     "upscale_models", True),
 ]
+# Se bajan siempre, pero sin ellos el programa funciona: si fallan, la instalación sigue y se reintentan después.
+PRESCINDIBLES = {"escalador"}
+# Los que no están en el repositorio de Anima, que informa los suyos (hashes_anima)
+HASHES = {"escalador": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"}
 TAMANOS = {"anima_turbo": 4_182_230_656, "anima_lora": 4_182_218_328, "anima_aesthetic": 4_182_230_656, "anima_texto": 1_192_135_096,
-           "anima_vae": 253_806_246, "motor": 2_107_960_067}
+           "anima_vae": 253_806_246, "escalador": 17_938_799, "motor": 2_107_960_067}
 # Carpetas que se traen de otra instalación (LoRA, checkpoints, ControlNet…)
 TRAER = ("loras", "checkpoints", "controlnet", "diffusion_models", "text_encoders", "vae", "upscale_models",
          "embeddings", "clip_vision")
@@ -402,8 +409,15 @@ class Instalador:
         hashes = hashes_anima()
         for ident, nombre, ruta, sub, obligatorio in MODELOS:
             if ident in faltantes(models, self.modelos):
-                self.instalar_modelo(nombre, ruta, Path(models) / sub / Path(ruta).name, TAMANOS[ident],
-                                     hashes.get(ruta, ""))
+                try:
+                    self.instalar_modelo(nombre, ruta, Path(models) / sub / Path(ruta).name, TAMANOS[ident],
+                                         HASHES.get(ident) or hashes.get(ruta, ""))
+                except Cancelada:
+                    raise
+                except InstalacionError as error:
+                    if ident not in PRESCINDIBLES:
+                        raise
+                    self.avisar(f"{nombre} quedó sin instalar: {error}")
         if self.traer and self.traer.resolve() != Path(models).resolve():
             self.traer_modelos(self.traer, Path(models))
         self.avisar("Listo.", 1, 1)
@@ -485,7 +499,7 @@ class Instalador:
         for carpeta in self.buscar_en:
             if not carpeta.is_dir():
                 continue
-            for sub in ("diffusion_models", "unet", "text_encoders", "clip", "vae", "checkpoints"):
+            for sub in ("diffusion_models", "unet", "text_encoders", "clip", "vae", "checkpoints", "upscale_models"):
                 candidato = carpeta / sub / nombre
                 if candidato.is_file() and candidato.stat().st_size == tamano:
                     return candidato
@@ -500,7 +514,8 @@ class Instalador:
             copiar(local, destino, self.cancelar,
                    lambda h, t: self.avisar(f"Copiando {nombre} desde esta PC… {gb(h)} de {gb(t)}", h, t))
         else:
-            descargar(f"{HF}/resolve/main/{ruta}?download=true", destino, tamano, self.cancelar,
+            url = ruta if ruta.startswith("https://") else f"{HF}/resolve/main/{ruta}?download=true"
+            descargar(url, destino, tamano, self.cancelar,
                       lambda h, t: self.avisar(f"Descargando {nombre}… {gb(h)} de {gb(t)}", h, t))
         if esperado:
             real = sha256(destino, self.cancelar,

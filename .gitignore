@@ -21,3 +21,5 @@ _internal/
 unins*.dat
 local.properties
 .env
+# Memoria de Claude: el repo es público
+traspaso/memoria-claude/

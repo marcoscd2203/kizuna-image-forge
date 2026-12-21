@@ -1,18 +1,31 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
 Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
-perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](PENDIENTES.md) (estado detallado, lo que falta
-y la historia por versión, la más nueva arriba).
+perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
+[HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 00000. ÚLTIMO (21/12/2026): 1.6.208 + APK 2.68, instalada y publicada (main + release)
+## 0. ÚLTIMO (21/12/2026): respaldo, Real-ESRGAN en la instalación y poses editoriales
+
+Cambios locales en la rama, **sin compilar, instalar ni subir** (la PC sigue en la 1.6.208; al compilar, 1.6.209):
+- `windows/instalacion.py`: baja Real-ESRGAN anime con los demás modelos (`MODELOS`, `HASHES`). `PRESCINDIBLES` son los que
+  no cortan la instalación si fallan.
+- `puente/escena_catalogo.py` y `escena_danbooru.py`: las poses editoriales dicen «for a fashion photoshoot». La palabra
+  «portrait» en una pose dibuja una cara gigante al lado del cuerpo: no volver a usarla.
+- Respaldo en `D:\Respaldo Kizuna Image Forge\2026-12-21` (fichas, retratos, LoRA en uso y llave de la APK).
+- `PENDIENTES.md` rehecho con lo que sigue abierto; lo anterior, entero, en `HISTORIAL.md`. Este archivo pasó de la raíz a
+  `traspaso/`.
+
+Falta: compilar y publicar con el OK del usuario. Resto en PENDIENTES.
+
+## 0. Anterior (21/12/2026): 1.6.208 + APK 2.68, instalada y publicada (main + release)
 
 «En 4 sobre la cama» con la toma de referencia del usuario (baja desde los pies, plantas al frente, cuerpo entero, mirando sobre el hombro) y adaptada a Escena y Crear (calzado, medias, fondo sin cama, postura y mirada escritas). Detalle en PENDIENTES. Probada con una imagen: sale la toma de la referencia.
 
-## 0000. Anterior (21/12/2026): 1.6.206 + APK 2.68, publicada
+## 0. Anterior (21/12/2026): 1.6.206 + APK 2.68, publicada
 
 Integra en `claude/vigilant-swirles-9f87c3` lo que se había compilado sin commit en `build/codex-poses-194` (PC 1.6.195 a 1.6.205): poses «Posando para la foto» editoriales y casuales al azar, «En 4 sobre la cama» corregida y la vista «Toma desde atrás». Compilar siempre desde esta rama (worktree `wizardly-satoshi-635f22`), no desde `build/codex-poses-194`. Falta: verlas en imágenes, push de la rama y main con el OK del usuario.
 
-## 000. Anterior: Rama subida a GitHub, falta main (21/12/2026): 1.6.194 + APK 2.67
+## 0. Anterior (21/12/2026): 1.6.194 + APK 2.67
 
 **1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, rama subida a GitHub (falta main y la release)**: Yachiho salía elfa y con poco parecido.
 - Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).
@@ -24,7 +37,7 @@ Integra en `claude/vigilant-swirles-9f87c3` lo que se había compilado sin commi
 - Falta: De la ficha de Yachiho salen 3 vistas (frente, perfil y busto): la espalda y las expresiones todavía no.
 - El usuario probó las dos apps (21-12-2026).
 
-## 00. Commit local, sin subir (19/12/2026): 1.6.193 instalada + APK 2.66, la versión pedida y «Entrenar con Gemini»
+## 0. Anterior (19/12/2026): 1.6.193 instalada + APK 2.66, la versión pedida y «Entrenar con Gemini»
 
 Detalle en PENDIENTES.md. Código: `windows/entrenamiento.py` (`_version`, `_filtrar_gemini`, `_fotos_de`), `puente/nombres.py` (`faltan`, `general`),
 `puente/gemini.py` (`para_entrenar`), `puente/gemini_vision.py` (`leer_hoja`, `filtrar`) y `puente/hoja_personaje.py`.
@@ -34,7 +47,7 @@ Detalle en PENDIENTES.md. Código: `windows/entrenamiento.py` (`_version`, `_fil
 Cambios en `puente/escena.py`, `comfy.py`, `personalidad.py` y `autocontrol.py` sobre la 1.6.189. Detalle y lo que falta en
 PENDIENTES.md («Escena al pie de la letra»).
 
-## 0. ÚLTIMO (18/12/2026, noche): 1.6.185 a 1.6.187 + APK 2.61, sin subir a GitHub
+## 0. Anterior (18/12/2026, noche): 1.6.185 a 1.6.187 + APK 2.61, sin subir a GitHub
 
 - **Causa raíz de las LoRA quemadas:** `TrainLoraNode` de ComfyUI 0.47, en multirresolución, entrena con los latentes
   crudos del VAE, sin `process_latent_in`. Corregido en `normalizar_dataset` (`entrenador/entrenar_lora.py`). Las LoRA
@@ -164,17 +177,18 @@ Illustrious y NoobAI-XL. Incluye:
 | SDK y JDK de Android | `F:\Herramientas\android-sdk` y `F:\Herramientas\jdk` |
 | **Llave de firma de la APK** | `build\android-dev.jks` del worktree vigente y copia en `F:\Kizuna Image Forge\build` (fuera de git; ver abajo) |
 | Registro de versiones | `F:\Kizuna Image Forge\.git\kizuna-versiones.json`, común a todos los worktrees |
-| Memoria de Claude | `C:\Users\MARCOS\.claude\projects\F--Kizuna-Image-Forge\memory\` |
+| Respaldo de personajes y llave | `D:\Respaldo Kizuna Image Forge\<fecha>` (fuera de F: y de la nube) |
+| Memoria de Claude | `C:\Users\MARCOS\.claude\projects\F--Kizuna-Image-Forge\memory\` y copia en `traspaso\memoria-claude\` (esta carpeta, fuera de git) |
 
 Tres trampas:
 
 - **La carpeta principal no sirve para compilar.** Su `main` local quedó en la 1.6.108, con fichas y retratos sin
-  commitear. Su `PENDIENTES.md` también es viejo: vale el del worktree.
+  commitear. Su `PENDIENTES.md` también es viejo: vale el del worktree. Su `.gitignore` no excluye `datos/`: nunca
+  `git add -A` ahí.
 - **La llave de firma no se puede perder.** Con otra llave los celulares no pueden actualizar la app. La copia de
-  `F:\Kizuna Image Forge\build` había desaparecido y se repuso el 18/12; las dos están en el mismo disco. No usar
-  `--llave-nueva`.
-- **El respaldo de personajes del 9/12 no está en su lugar.** `D:\Documentos\BackupGD\Kizuna Image Forge` no existe
-  al 18/12.
+  `F:\Kizuna Image Forge\build` había desaparecido y se repuso el 18/12. Desde el 21/12 hay otra en el respaldo de D:. No
+  usar `--llave-nueva`.
+- **El respaldo es una foto del día.** No se actualiza solo: rehacerlo después de entrenar o corregir varias fichas.
 
 ## 3. Reglas de trabajo (del usuario, obligatorias)
 
@@ -196,8 +210,7 @@ Tres trampas:
 **GitHub**
 - Primero instalar y verificar en la PC; después subir, y **solo con el OK del usuario**.
 - `compilar.py setup` sin `--sin-publicar` **sube a `main` y publica la release**.
-- La última release pública es la 1.6.126. Está frenada por decisión del usuario; antes hay que confirmar las licencias
-  de Anima, Camie y DeepGHS para los créditos.
+- La última release pública es la 1.6.208 (21/12/2026). La v1.6.187 quedó en borrador.
 
 **Fichas y LoRA**
 - Corregir un personaje es editar su ficha viva, con respaldo. Subir versión o reentrenar, solo si es muy necesario.
@@ -302,18 +315,16 @@ PC y el celular no ven el entrenamiento.
 - En el celular: deslizar en el visor, que abra en la última imagen, y conectarse con el programa cerrado en la PC.
 
 **Para hacer**
-- Un entrenamiento completo con la 1.6.180. Itsuka Kotori sirve: tiene la hoja en `datos\datasets\Itsuka Kotori\hojas` y
-  sigue sin entrenar.
-- Guardar una copia de la llave de firma fuera del disco F: y rehacer el respaldo de personajes.
+- Compilar la 1.6.209 con lo de hoy, instalarla y publicarla, con el OK del usuario.
+- Un entrenamiento completo con el código actual (calibración con CCIP, «Desde una ficha de diseño» y Gemini).
+- Decidir el reentreno de las ~32 LoRA anteriores a la 1.6.185.
 - Poner al día la carpeta principal sin perder las fichas y retratos sin commitear. Ante un conflicto de fichas, manda
   la biblioteca viva.
-- Release pública, cuando el usuario lo decida.
 
-El resto está en [PENDIENTES.md](PENDIENTES.md). Sus secciones viejas tienen casillas abiertas que pueden estar ya
-resueltas: comprobar antes de trabajar en ellas.
+El resto está en [PENDIENTES.md](../PENDIENTES.md). Las casillas de `HISTORIAL.md` no valen como tareas.
 
 ## 8. Memoria de Claude
 
-El índice es `MEMORY.md`, en la carpeta de memoria de la tabla 2; `estado-del-proyecto.md` dice qué rama y versión
-valen. Con otra cuenta en esta misma PC la carpeta sigue ahí. No hay copia en el repo: para otra PC hay que llevarla
-a mano.
+El índice es `MEMORY.md`, en la carpeta de memoria de la tabla 2; `estado-del-proyecto.md` dice qué rama y versión valen. Con
+otra cuenta en esta misma PC la carpeta sigue ahí. La copia de `traspaso\memoria-claude\` está fuera de git porque el repo es
+público: para otra PC hay que llevarla a mano.
