@@ -22,7 +22,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.209: instalada en la PC (21-12-2026, 05:25), sin subir a GitHub
+## 1.6.209: instalada en la PC (21-12-2026, 05:25); publicando en GitHub con OK del usuario
 
 - [x] **Real-ESRGAN en la instalación** (`windows/instalacion.py`): el asistente baja `RealESRGAN_x4plus_anime_6B.pth` (17,9 MB, GitHub de xinntao, SHA-256 comprobado) con los demás modelos. Si falla, la instalación sigue y lo vuelve a intentar después. Probado en carpetas temporales: descarga real, copia desde otra instalación, archivo dañado, dirección caída y cancelación.
 - [x] **«Posando para la foto · Editorial»**: «for an editorial portrait» dibujaba una cara gigante o vistas repetidas al lado del cuerpo (3 de las 10 poses; en esas tres, 9 de 9 imágenes). Ahora dice «for a fashion photoshoot», como las poses de Sesión: 12 de 12 imágenes sin repetición, con tres semillas. Las 10 casuales salieron bien. Probado en Anima Turbo con una mujer adulta sin ficha ni LoRA.
