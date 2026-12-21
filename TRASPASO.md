@@ -6,7 +6,7 @@ y la historia por versión, la más nueva arriba).
 
 ## 000. Commit local, sin subir (21/12/2026): 1.6.194 + APK 2.67
 
-**1.6.194 + APK 2.67 (21-12-2026), commit local, sin subir a GitHub**: Yachiho salía elfa y con poco parecido.
+**1.6.194 + APK 2.67 (21-12-2026), instalada en la PC, commit local, sin subir a GitHub**: Yachiho salía elfa y con poco parecido.
 - Causa: WD leyó `pointy_ears` y `sharp_teeth` en sus pocas referencias (0 de 32 en Danbooru); Gemini lo avisó y `revisar_muestra` lo vetaba. Ahora `puente/anatomia.py` comprueba los rasgos no humanos antes de cada entrenamiento, nuevo o repetido (12 de 12 personajes bien; sin respuesta de Danbooru no saca nada).
 - Calibración: el trazo plano del anime pasaba por quemado y la dejaba en 0,40; ahora también decide CCIP contra lo oficial (`medidor_parecido`).
 - «Desde una ficha de diseño» (`desde_hoja`, `_version` sin versión): `detalles.paneles` separa láminas con paneles, sin las vistas en ropa interior; `leer_hoja` lee la letra chica y contrasta con lo oficial.
