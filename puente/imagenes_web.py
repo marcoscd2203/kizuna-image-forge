@@ -746,6 +746,41 @@ def read_outfits(folder):
     return path.read_text(encoding="utf-8").strip() if folder and path.is_file() else ""
 
 
+def outfits_in_dataset(folder, ignore=("Verano", "Conejita", "Pijama")):
+    """Los trajes completos (uniforme, kimono, vestido, armadura…) distintos del oficial que ya se ven en las imágenes
+    del dataset: en dos o más, o en una captura del anime. Completa lo que Danbooru no tiene de un personaje nuevo."""
+    main, found = set(), {}
+    files = sorted(Path(folder or ".").glob("*.txt"))
+    texts = {}
+    for file in files:
+        if file.name != "trajes.txt" and any(file.with_suffix(ext).is_file() for ext in (".png", ".jpg", ".jpeg", ".webp")):
+            texts[file.stem.lower()] = [t.strip().lower().replace(" ", "_") for t in
+                                        file.read_text(encoding="utf-8-sig").replace("\n", ",").split(",") if t.strip()]
+    for stem, tags in texts.items():
+        if stem.startswith(("oficial-", "referencia-")):
+            main |= {t for t in tags if ROPA_TAG.search(t)}
+    if len(main) < 3:
+        return []   # sin conocer el traje oficial no se puede decir cuál es alternativo
+    for stem, tags in texts.items():
+        if stem.startswith(("oficial-", "referencia-")):
+            continue
+        title = outfit_title(tags)
+        garments = [t for t in tags if ROPA_TAG.search(t)]
+        if not title or title in ignore or len(garments) < 2 or len(main & set(garments)) * 2 >= len(garments):
+            continue
+        found.setdefault(title, []).append((stem, tags))
+    lines = []
+    for title, rows in found.items():
+        if len(rows) < 2 and not rows[0][0].startswith("captura"):
+            continue
+        counts = Counter(t for _, tags in rows for t in set(tags))
+        shared = [t for t, n in counts.most_common() if n * 2 >= len(rows)]
+        line = outfit_line({"tag_string_general": " ".join(shared)}, "")
+        if line:
+            lines.append(f"{title}: {line.split(': ', 1)[1]}")
+    return lines
+
+
 def save_outfits(folder, lines):
     text = merge_outfits(read_outfits(folder), lines) if lines else ""
     if text:

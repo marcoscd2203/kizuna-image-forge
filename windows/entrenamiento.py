@@ -1344,6 +1344,7 @@ class Entrenador:
         cantidad = len(imagenes(carpeta))
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
+        self._trajes_vistos(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, info.get("personaje") or extra.get("personaje"), nombre, info.get("serie") or "")
         self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad)
@@ -1404,6 +1405,7 @@ class Entrenador:
         self._filtrar_gemini(carpeta, nombre, True)
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
+        self._trajes_vistos(carpeta, nombre)
         cantidad = len(imagenes(carpeta))
         if not cantidad:
             raise ValueError(f"No pude separar al personaje en tus imágenes de «{nombre}». Probá con una donde se vea de "
@@ -1716,6 +1718,17 @@ class Entrenador:
         finally:
             self.subproceso = 0
 
+    def _trajes_vistos(self, carpeta, nombre):
+        """Los trajes alternativos que ya se ven en las imágenes bajadas, a la lista de trajes de la ficha."""
+        try:
+            from puente.imagenes_web import outfits_in_dataset, save_outfits
+            trajes = outfits_in_dataset(carpeta)
+            if trajes:
+                save_outfits(carpeta, trajes)
+                self._etapa(f"Otros trajes de «{nombre}»: " + " · ".join(t.split(":")[0] for t in trajes) + ".", nombre=nombre)
+        except (OSError, ValueError):
+            pass   # la ficha queda con los que halló Danbooru
+
     def _etiquetas_gemini(self, carpeta, nombre):
         """Gemini mira las imágenes del diseño original y completa sus etiquetas (puente/gemini_vision). De ahí salen
         la ropa y los rasgos de la ficha. Sin clave, apagado o si falla, quedan las del escaneo local."""
@@ -1978,6 +1991,7 @@ class Entrenador:
         self._buscar_medidas(carpeta, nombre, serie, etiqueta)
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
+        self._trajes_vistos(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, etiqueta, nombre, serie)
         return (base if base.strip() not in ("", "1girl, solo") else info.get("descripcion") or base), negativo

@@ -468,13 +468,62 @@ def guardar_recorte(ruta, rgb):
         imagen.save(ruta)
 
 
+def abrir_segmentador(o):
+    """El segmentador de personajes, o None si no está instalado."""
+    try:
+        import segmentar
+        return segmentar.Segmentador(segmentar.carpeta_de(herramientas(o)))
+    except Exception:  # noqa: BLE001 — sin él se trabaja con las imágenes enteras
+        return None
+
+
+def elector(o, muestras):
+    """Función recortes → el índice del que es el personaje (CCIP contra lo oficial), o None si ninguno lo parece."""
+    refs = [m for m in muestras if referencia(m) or del_anime(m)][:24]
+    if not refs:
+        return None
+    try:
+        import galeria_ccip
+        import numpy as np
+        from PIL import Image
+        ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas(o)))
+        vr = np.concatenate([ccip.vectores([imagen_rgb(m) for m in refs[i:i + 12]]) for i in range(0, len(refs), 12)])
+
+        def elegir(recortes):
+            distancias = np.median((1 - ccip.vectores([Image.fromarray(r) for r in recortes]) @ vr.T) / 2, axis=1)
+            mejor = int(np.argmin(distancias))
+            return mejor if distancias[mejor] <= ccip.umbral else None
+        return elegir
+    except Exception:  # noqa: BLE001 — sin CCIP solo se separan las imágenes de una sola figura
+        return None
+
+
+def sobre_blanco(rgb, segmentador, elegir=None):
+    """El personaje solo, sobre blanco y recortado a su figura, tenga el fondo que tenga (escenario, letras, marco). Con
+    varias figuras, la que `elegir` reconoce como él. None si no se lo pudo separar."""
+    import numpy as np
+    import segmentar
+    mascara = segmentador.mascara(rgb)
+    datos = segmentar.analizar(mascara)
+    if not datos["figuras"] or datos["figuras"] > 1 and elegir is None or not 0.02 <= datos["parte"] <= 0.9:
+        return None
+    firme = np.clip((mascara - 0.15) / 0.7, 0, 1)[..., None]   # el borde suave, sin arrastrar el velo del fondo
+    limpia = (rgb * firme + 255 * (1 - firme)).round().astype(np.uint8)
+    recortes = [segmentar.recortar(limpia, caja) for caja in datos["cajas"]]
+    recortes = [r for r in recortes if min(r.shape[:2]) >= LADO_MINIMO // 2]
+    if len(recortes) > 1:
+        cual = elegir(recortes) if elegir else None
+        return None if cual is None else recortes[cual]
+    return recortes[0] if recortes else None
+
+
 def sin_texto(muestras, o):
     """Aparta las imágenes con texto, firma, marco o globo de diálogo. La LoRA aprende todo lo que se repite y la
     descripción no nombra: atado al disparador, el texto sale garabateado en todas las escenas y con Anima Turbo
     (CFG 1) el negativo no lo saca. Mira el .txt y la imagen con el etiquetador WD; si apartarlas deja el dataset
     por debajo de PISO_TEXTO, se quedan las de menos texto y su descripción lo nombra."""
     from video_dataset import TEXTO, UMBRAL_TEXTO, recortar_texto
-    puntaje, encontradas, recortadas = {}, {}, 0
+    puntaje, encontradas, recortadas, limpias = {}, {}, 0, {}
     # las del usuario quedan como están: los copos y adornos de Snow Miku pasaban por «firma» y su imagen salía
     propias_usuario = [m for m in muestras if del_usuario(m)]
     todas, muestras = muestras, [m for m in muestras if not del_usuario(m)]
@@ -488,6 +537,9 @@ def sin_texto(muestras, o):
         import numpy as np
         from PIL import Image
         wd = etiquetador_wd(o)
+        segmentador = abrir_segmentador(o)
+        elegir = elector(o, todas) if segmentador else None
+        destino = Path(o.trabajo) / "figuras"
         for m in muestras:
             with Image.open(m) as archivo:
                 rgb = np.asarray(archivo.convert("RGB"))
@@ -507,9 +559,34 @@ def sin_texto(muestras, o):
                     texto.write_text(",".join(etiquetas).strip(), encoding="utf-8")
                 encontradas[m], puntaje[m] = {}, 0.0
                 recortadas += 1
+            # el arte oficial, siempre solo el personaje; las capturas y el fan art guardan su lugar de fondo, que evita que
+            # la LoRA imponga el blanco en todas las escenas
+            oficial = m.stem.lower().startswith("oficial-") and plano(np.asarray(imagen_rgb(m)))[0] < LISO
+            if (encontradas[m] or oficial) and segmentador:
+                # las letras o el marco están detrás: se separa al personaje. El arte oficial de Lululee Ashford tiene su
+                # nombre de fondo y quedaba afuera (21-12-2026). Si el texto está sobre la figura, sigue saliendo
+                sola = sobre_blanco(np.asarray(imagen_rgb(m)), segmentador, elegir)
+                if sola is None:
+                    continue
+                probs = wd.probabilidades(np.ascontiguousarray(sola))
+                if any(wd.categorias[i] == 0 and probs[i] >= UMBRAL_TEXTO for i in wd.de_texto):
+                    continue
+                destino.mkdir(parents=True, exist_ok=True)
+                nueva = destino / f"{m.stem}-sola.png"
+                Image.fromarray(sola).save(nueva)
+                texto = m.with_suffix(".txt")
+                if texto.is_file():
+                    etiquetas = [t.strip() for t in texto.read_text(encoding="utf-8-sig").replace(chr(10), ",").split(",")
+                                 if t.strip() and not es_texto(t) and not FONDO.search(t.strip().lower())
+                                 and not VARIAS_PERSONAS.match(clave(t))]
+                    nueva.with_suffix(".txt").write_text(", ".join([*etiquetas, "simple_background", "white_background"]),
+                                                         encoding="utf-8")
+                limpias[m], puntaje[m] = nueva, 0.0
+        if limpias:
+            print(f"{len(limpias)} imágenes con letras, marco o escenario: separado el personaje, sin el fondo.", flush=True)
         if recortadas:
             print(f"{recortadas} imágenes con firma o marco en el borde: recortadas para usarlas.", flush=True)
-        del wd
+        del wd, segmentador, elegir
         gc.collect()
     except Exception as error:  # noqa: BLE001 — sin el etiquetador se filtra solo por las descripciones
         print(f"Sin el etiquetador WD ({error}): las imágenes con texto se buscan solo en las descripciones.",
@@ -526,7 +603,7 @@ def sin_texto(muestras, o):
               "su descripción lo nombra para que la LoRA no lo aprenda.", flush=True)
     if fuera:
         print(f"{len(fuera)} imágenes con texto o marco fuera del entrenamiento.", flush=True)
-    return [m for m in todas if m not in fuera]
+    return [limpias.get(m, m) for m in todas if m not in fuera]
 
 
 DEGRADADAS = set()   # «oficial-*» de otro medio en un dataset con referencias del anime (ver jerarquia)
@@ -840,6 +917,7 @@ class MedidorDiseno:
         from identificar_imagen import CarasYolo
         self.wd = etiquetador_wd(o)
         self.caras = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+        self.segmentador = abrir_segmentador(o)
         color = re.compile("^(" + "|".join(COLORES_ROPA) + ")_")
         self.utiles = [i for i, (n, c) in enumerate(zip(self.wd.nombres, self.wd.categorias)) if c == 0
                        and "background" not in n and (es_prenda(n) or RASGO.search(n) or color.match(n))]
@@ -858,7 +936,16 @@ class MedidorDiseno:
 
     def medir(self, pixeles):
         import numpy as np
-        firma = firma_traje(pixeles)
+        firma = None
+        if self.segmentador:   # siempre solo el personaje: las letras del fondo contaban como parte del traje
+            sola = sobre_blanco(pixeles, self.segmentador)
+            if sola is not None and max(sola.shape[:2]) < 900:
+                import cv2
+                escala = 900 / max(sola.shape[:2])
+                sola = cv2.resize(sola, None, fx=escala, fy=escala, interpolation=cv2.INTER_CUBIC)
+            if sola is not None:
+                pixeles, firma = sola, firma_traje(sola)
+        firma = firma_traje(pixeles) if firma is None else firma
         if firma is None:
             return None
         figura = figura_de(pixeles)
