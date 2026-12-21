@@ -6,7 +6,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 
 ## 0. ÚLTIMO (21/12/2026): respaldo, Real-ESRGAN en la instalación y poses editoriales
 
-Cambios locales en la rama, **sin compilar, instalar ni subir** (la PC sigue en la 1.6.208; al compilar, 1.6.209):
+**1.6.209 en compilación e instalación** (pedido del usuario el 21/12), sin subir a GitHub:
 - `windows/instalacion.py`: baja Real-ESRGAN anime con los demás modelos (`MODELOS`, `HASHES`). `PRESCINDIBLES` son los que
   no cortan la instalación si fallan.
 - `puente/escena_catalogo.py` y `escena_danbooru.py`: las poses editoriales dicen «for a fashion photoshoot». La palabra
