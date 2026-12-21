@@ -4,9 +4,9 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): respaldo, Real-ESRGAN en la instalación y poses editoriales
+## 0. ÚLTIMO (21/12/2026): 1.6.209 instalada, sin subir a GitHub: respaldo, Real-ESRGAN en la instalación y poses editoriales
 
-**1.6.209 en compilación e instalación** (pedido del usuario el 21/12), sin subir a GitHub:
+**1.6.209 instalada en la PC** (21/12, 05:25, sin UAC; APK sigue en 2.68), commits locales sin subir a GitHub:
 - `windows/instalacion.py`: baja Real-ESRGAN anime con los demás modelos (`MODELOS`, `HASHES`). `PRESCINDIBLES` son los que
   no cortan la instalación si fallan.
 - `puente/escena_catalogo.py` y `escena_danbooru.py`: las poses editoriales dicen «for a fashion photoshoot». La palabra
@@ -15,7 +15,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - `PENDIENTES.md` rehecho con lo que sigue abierto; lo anterior, entero, en `HISTORIAL.md`. Este archivo pasó de la raíz a
   `traspaso/`.
 
-Falta: compilar y publicar con el OK del usuario. Resto en PENDIENTES.
+Falta: publicarla (main y release) con el OK del usuario. Resto en PENDIENTES.
 
 ## 0. Anterior (21/12/2026): 1.6.208 + APK 2.68, instalada y publicada (main + release)
 
@@ -315,7 +315,7 @@ PC y el celular no ven el entrenamiento.
 - En el celular: deslizar en el visor, que abra en la última imagen, y conectarse con el programa cerrado en la PC.
 
 **Para hacer**
-- Compilar la 1.6.209 con lo de hoy, instalarla y publicarla, con el OK del usuario.
+- Publicar la 1.6.209 (main y release), con el OK del usuario.
 - Un entrenamiento completo con el código actual (calibración con CCIP, «Desde una ficha de diseño» y Gemini).
 - Decidir el reentreno de las ~32 LoRA anteriores a la 1.6.185.
 - Poner al día la carpeta principal sin perder las fichas y retratos sin commitear. Ante un conflicto de fichas, manda
