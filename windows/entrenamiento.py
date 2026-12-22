@@ -284,10 +284,14 @@ def cuerpo_por_medidas(medidas):
     nivel = COPAS.index(copa) if copa in COPAS else -1
     # Sin copa: la diferencia busto-cintura da una idea. Ichinose Honami (95-61, copa F oficial) caía en «enorme»
     # con el corte viejo de 34 cm y la ficha salía con el busto exagerado (11-12-2026): hasta F es «large».
-    if nivel < 0 and busto and cintura:
+    if busto and cintura:
         diferencia = busto - cintura
         # Horikita 79-54 (25) y Kei 76-54 (22) son medianas; Ichinose 95-61 (34, copa F) grande
-        nivel = 1 if diferencia < 18 else 2 if diferencia < 21 else 3 if diferencia < 28 else 5 if diferencia < 37 else 8
+        por_diferencia = 1 if diferencia < 18 else 2 if diferencia < 21 else 3 if diferencia < 28 else 5 if diferencia < 37 else 8
+        # una copa que no cuadra con las medidas es un error de lectura: Nico Yazawa, 74-57-79, salía «copa E» por un
+        # «(E)» suelto de la wiki francesa (22-12-2026). Horikita (79-54, D) e Ichinose (95-61, F) quedan con la suya.
+        if nivel < 0 or abs(nivel - por_diferencia) >= 2:
+            nivel = por_diferencia
     if nivel < 0 and busto:               # solo el busto (pocas wikis traen más): por centímetros
         nivel = 1 if busto < 76 else 2 if busto < 80 else 3 if busto < 83 else 5 if busto < 100 else 8
     # Como etiqueta Danbooru: AA plano, A-B chico, C-D mediano, E-G grande, H o más enorme. Horikita es B79 copa D
