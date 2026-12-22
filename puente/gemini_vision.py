@@ -300,6 +300,28 @@ Revisá una por una mirando las imágenes. Respondé SOLO un objeto JSON:
 Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos."""
 
 
+TRAJE_PARECIDO = 0.3   # prendas en común (Jaccard) para que dos imágenes del diseño sean el mismo traje
+
+
+def traje_principal(textos):
+    """De {imagen: etiquetas}, las que muestran el traje principal: el de las imágenes del usuario («referencia-») o,
+    sin ellas, el que más se repite. La web oficial trae también los trajes alternativos y Gemini, mirándolas juntas,
+    sumaba la capucha y los shorts de uno a las descripciones del otro (Alina Clover, 22-12-2026)."""
+    from puente.imagenes_web import ROPA_TAG
+    prendas = {p: {clave(t) for t in texto if ROPA_TAG.search(clave(t))} for p, texto in textos.items()}
+
+    def parecido(a, b):
+        return len(a & b) / max(1, len(a | b))
+    suyas = [p for p in prendas if p.name.lower().startswith("referencia-")]
+    if suyas:
+        ancla = set().union(*(prendas[p] for p in suyas))
+    elif len(prendas) >= 3:
+        ancla = prendas[max(prendas, key=lambda p: sum(parecido(prendas[p], prendas[x]) for x in prendas if x is not p))]
+    else:
+        return list(prendas)
+    return [p for p in prendas if p in suyas or parecido(prendas[p], ancla) >= TRAJE_PARECIDO]
+
+
 def revisar_traje(carpeta, nombre):
     """Segunda mirada, más estricta, a la ropa del diseño original: cada prenda hay que señalarla. Al etiquetar, Gemini
     confirmaba lo que ya estaba escrito (el moño que Lululee Ashford no lleva, 21-12-2026). Corrige el .txt de las
@@ -307,11 +329,15 @@ def revisar_traje(carpeta, nombre):
     from puente.imagenes_web import ROPA_TAG
     carpeta, resumen = Path(carpeta), {"sumadas": [], "sacadas": []}
     registro = carpeta / "traje.json"
-    fotos = [p for p in para_comparar(carpeta, 4) if p.with_suffix(".txt").is_file()]
-    if not fotos or registro.is_file():
+    if registro.is_file():
         return resumen
     textos = {p: partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig")) for p in fieles(carpeta, 200)
               if p.with_suffix(".txt").is_file()}
+    principal = set(traje_principal(textos))
+    textos = {p: t for p, t in textos.items() if p in principal}   # Gemini mira y corrige un solo traje
+    fotos = [p for p in para_comparar(carpeta, 200) if p in principal][:4]
+    if not fotos:
+        return resumen
     cuenta = Counter(t for p in textos for t in {clave(t) for t in textos[p]} if ROPA_TAG.search(t))
     ropa = [t for t, _ in cuenta.most_common(30)]
     if not ropa:

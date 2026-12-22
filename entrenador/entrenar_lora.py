@@ -1662,6 +1662,36 @@ def es_prenda(t):
     return bool(ROPA.search(t)) and "hair" not in t
 
 
+TRAJE_PARECIDO = 0.3   # parte de las prendas en común (Jaccard) para que dos imágenes oficiales sean el mismo traje
+
+
+def un_solo_traje(o, fuente):
+    """De las imágenes del diseño, las que muestran el traje principal: la web oficial trae también los trajes
+    alternativos, y la ropa salía mezclada (Alina Clover, 22-12-2026: capucha, shorts y abrigo junto a la camisa con
+    volados y la falda con tirantes). Manda el traje de las imágenes del usuario; sin ellas, el que más se repite.
+    Devuelve (imágenes del traje principal, prendas de las imágenes del usuario)."""
+    def prendas(m):
+        return {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",") if es_prenda(clave(t))}
+
+    def parecido(a, b):
+        return len(a & b) / max(1, len(a | b))
+    todas = {m: prendas(m) for m in fuente}
+    suyas = [m for m in fuente if del_usuario(m)]
+    propias = set().union(*(todas[m] for m in suyas)) if suyas else set()
+    if len(fuente) < 3 and not suyas:
+        return fuente, []
+    if suyas:
+        ancla = propias
+    else:
+        ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], todas[x]) for x in fuente if x is not m))]
+    mismas = [m for m in fuente if m in suyas or parecido(todas[m], ancla) >= TRAJE_PARECIDO]
+    otras = [m.name for m in fuente if m not in mismas]
+    if otras and mismas:
+        print(f"Con otro traje, no cuentan para la ropa de la ficha: {', '.join(otras)}.", flush=True)
+        return mismas, sorted(propias)
+    return fuente, sorted(propias)
+
+
 def ropa_del_diseno(o, muestras):
     """La ropa del diseño original: lo que muestran las imágenes oficiales del personaje (fichas de la web, las del
     usuario) o, sin ellas, la mitad de tres o más capturas del anime. Con eso, la ropa de la ficha es la del anime:
@@ -1672,8 +1702,12 @@ def ropa_del_diseno(o, muestras):
     fuente = disenos or (capturas if len(capturas) >= 3 else [])
     if not fuente:
         return []
+    fuente, propias = un_solo_traje(o, fuente)
     textos = [descripcion(m, o.disparador, o.base_texto) for m in fuente]
     ropa = [t for t in _mayoria(textos, o.disparador) if es_prenda(t)]
+    # lo que muestran las imágenes del diseño que pasó el usuario es del traje aunque el resto no lo vea (los zapatos
+    # de Alina Clover, 22-12-2026, salían «fuera, por no estar en el diseño»)
+    ropa += [t for t in propias if t not in ropa]
     # lo que el etiquetador pierde en algunas imágenes del diseño, pero ve en un tercio de ellas y en buena parte del
     # dataset, también es del traje: la diadema de Snow Miku 2027 estaba en 3 de 7 y en 15 de 18, y quedaba afuera
     veces = Counter(t for texto in textos for t in {x.strip().lower() for x in texto.split(",")} if t)
