@@ -22,6 +22,17 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.213 (en curso, 22-12-2026): más peso al traje y medidas del diseño
+
+Pedido: «el peso de los trajes también sea mayor […] y revisá que las proporciones, sus 3 medidas, sean las correctas».
+- [x] `MedidorDiseno` comprobado con imágenes nuevas de Lululee: la ficha actual da detalles 0,94-0,95 (fiel) y una variante con jabot y bolso, 0,88-0,91 (rechazada). Los cortes siguen bien con ella; falta otro personaje.
+- [x] Lululee en Anima: el broche con gema del pecho era el error. Ficha viva con `neck_ribbon, white_ribbon` (respaldo `personajes.json.antes-lululee-cinta`) y retrato nuevo sin moño ni chaleco (el anterior en `retratos\anteriores\363f7d843749-antes-cinta.png`). Con Turbo (cfg 1) el negativo no actúa: las correcciones van en positivo.
+- [x] Entrenador: recortes de detalle del traje ×2 (`PESO_DETALLE`) y el arte oficial con sus recortes, la mitad de lo que ve el entrenamiento aunque no haya imágenes del usuario (`PARTE_DISENO_OFICIAL`).
+- [x] Altura oficial al cuerpo: hasta 155 cm `petite`, desde 168 `tall_female` (`cuerpo_por_medidas`); `medidas.json` se guarda también con solo la altura y, sin busto, el busto sale del escaneo de lo oficial.
+- [ ] Entrenamiento real de Lululee con los pesos nuevos (en curso, archivo de prueba aparte; se adopta solo si mide mejor).
+- [ ] Revisión de las tres medidas y la altura de las 139 fichas contra las oficiales (en curso).
+- [ ] Compilar e instalar la 1.6.213.
+
 ## 1.6.212: INSTALADA (21-12-2026, 13:46; APK 2.70 publicada para el celular, sin subir a GitHub)
 
 - [x] El entrenador compara la muestra con el arte oficial de cuerpo entero: detalles, colores del traje y proporciones (`MedidorDiseno`). Decide la fuerza y el segundo intento.

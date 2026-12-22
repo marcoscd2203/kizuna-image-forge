@@ -41,6 +41,9 @@ PARTE_BUSTO = 0.7  # solo si el busto ocupa menos que esto del lado mayor (si no
 # Plano americano («medio-*»: de la cabeza a los muslos): la distancia entre el busto y el cuerpo entero. Con los tres
 # recortes más la imagen entera, la LoRA ve la cara a cuatro distancias.
 PESO_MEDIO = 1
+# Recortes de detalle del traje («detalle-*»: adornos, cinturón, ruedo, calzado). Pedido del 22-12-2026: «que el peso de
+# los trajes también sea mayor». A ×1 la LoRA los veía menos que el fan art y los cambiaba (el broche de Lululee).
+PESO_DETALLE = 2
 ANCHOS_MEDIO = 5.5
 PARTE_MEDIO = 0.85
 FIELES_SUFICIENTES = 10  # con tantas imágenes fieles (oficiales + capturas), el fan art se limita
@@ -65,6 +68,7 @@ AJUSTE = {"peso_maximo": PESO_REFERENCIA_MAXIMO, "parecido": PARECIDO_FAN_ART}
 PARTE_REFERENCIAS = 0.4  # con pocas referencias, su peso sube hasta que sean ~40 % de lo que ve el entrenamiento
 REFERENCIAS_DETALLE = 6  # de cuántas imágenes del diseño salen recortes de detalle
 PARTE_DISENO = 0.6  # con imágenes del usuario, el diseño original y sus recortes son esta parte de lo que ve la LoRA
+PARTE_DISENO_OFICIAL = 0.5  # sin imágenes del usuario, con arte oficial: el traje lo decide el diseño, no el fan art
 LADO_CARA = 160  # recortes de cara más chicos que esto no enseñan nada
 LADO_CARA_GUARDADO = 512  # los más chicos se agrandan a esto (las oficiales de cuerpo entero suelen ser chicas)
 ANCHOS_CARA = 2.0  # lado del recorte, en anchos de cara: el detector marca ojos y nariz, esto suma pelo y cuello
@@ -1251,6 +1255,8 @@ def peso(imagen):
         return PESO_BUSTO
     if imagen.stem.lower().startswith("medio-"):
         return PESO_MEDIO
+    if imagen.stem.lower().startswith("detalle-"):
+        return PESO_DETALLE
     return PESO_CAPTURA if captura(imagen) else 1
 
 
@@ -1267,13 +1273,18 @@ def del_diseno(imagen):
 
 
 def equilibrar(muestras, o):
-    """Con imágenes del usuario, el diseño original es la mayoría de lo que ve el entrenamiento: se repite entero
-    hasta llegar a PARTE_DISENO. El fan art suma poses y ángulos, no decide cómo es el traje."""
+    """El diseño original es la mayoría de lo que ve el entrenamiento: se repite entero hasta llegar a PARTE_DISENO
+    (con imágenes del usuario) o PARTE_DISENO_OFICIAL (solo arte oficial). El fan art suma poses y ángulos, no decide
+    cómo es el traje."""
     diseno = [m for m in muestras if del_diseno(m)]
     otras = len(muestras) - len(diseno)
-    if not diseno or not any(del_usuario(m) for m in muestras):
+    if not diseno or not otras:
         return muestras
-    vueltas = math.ceil(PARTE_DISENO * otras / ((1 - PARTE_DISENO) * len(diseno)))
+    # sin imágenes del usuario también: el arte oficial y sus recortes, la mitad de lo que ve el entrenamiento
+    parte = PARTE_DISENO if any(del_usuario(m) for m in muestras) else PARTE_DISENO_OFICIAL
+    if len(diseno) / len(muestras) >= parte:
+        return muestras
+    vueltas = math.ceil(parte * otras / ((1 - parte) * len(diseno)))
     for _ in range(max(0, min(4, vueltas) - 1)):
         muestras = muestras + diseno
     print(f"El diseño original es el {sum(map(del_diseno, muestras)) / len(muestras):.0%} de lo que ve el entrenamiento.",

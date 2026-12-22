@@ -268,6 +268,7 @@ def mismo_pedido(a, b):
 
 
 COPAS = "AA A B C D E F G H I J K".split()
+ALTURA_PETITE, ALTURA_ALTA = 155, 168   # cm
 
 
 def cuerpo_por_medidas(medidas):
@@ -303,6 +304,18 @@ def cuerpo_por_medidas(medidas):
             positivas, negativas = ["huge_breasts"], ["flat_chest", "small_breasts", "gigantic_breasts"]
     if cintura and cintura <= 58:
         positivas.append("narrow_waist")
+    # La altura oficial (pedido del 22-12-2026: «que las proporciones sean las correctas, basado en su diseño»): las
+    # wikis casi siempre la traen aunque falten las tres medidas. Yukina, 155 cm, es petite (el usuario, 12-12-2026).
+    try:
+        altura = float(medidas.get("altura") or 0)
+    except (TypeError, ValueError):
+        altura = 0
+    if 120 <= altura <= ALTURA_PETITE:
+        positivas.append("petite")
+        negativas.append("tall_female")
+    elif altura >= ALTURA_ALTA:
+        positivas.append("tall_female")
+        negativas.append("petite")
     if cadera and busto:
         # cadera ancha de verdad (88 cm o más): Sakayanagi, 70-54-77, es menuda aunque la cadera pase al busto
         if cadera >= 88 and (cadera >= busto + 4 or (cintura and cadera - cintura >= 33)):
@@ -313,7 +326,7 @@ def cuerpo_por_medidas(medidas):
 
 
 CUERPO_DESCRIPCION = re.compile(r"^\(?(flat_chest|small_breasts|medium_breasts|large_breasts|huge_breasts|gigantic_breasts|"
-                                r"narrow_waist|wide_hips|thick_thighs|curvy|plump)(:[\d.]+\))?$")
+                                r"narrow_waist|wide_hips|thick_thighs|curvy|plump|petite|tall_female)(:[\d.]+\))?$")
 
 
 COLOR_RASGO = re.compile(r"^(?:light_|dark_)?(?:black|brown|blonde|red|orange|pink|purple|blue|aqua|green|white|grey|"
@@ -348,6 +361,11 @@ def aplicar_medidas(carpeta):
     if isinstance(hoja, dict) and isinstance(hoja.get("medidas"), dict) and hoja["medidas"]:
         medidas = hoja["medidas"]   # las de la hoja que pasó el usuario mandan sobre las de la web
     positivas, negativo = cuerpo_por_medidas(medidas) if medidas else cuerpo_por_escaneo(carpeta)
+    if medidas and not any(medidas.get(k) for k in ("busto", "copa", "cintura")):
+        # solo la altura: el busto sale de lo que ve el escaneo en las imágenes oficiales
+        del_escaneo, negativo_escaneo = cuerpo_por_escaneo(carpeta)
+        positivas = del_escaneo + [t for t in positivas if t not in del_escaneo]
+        negativo = ", ".join(dict.fromkeys(t.strip() for t in f"{negativo_escaneo}, {negativo}".split(",") if t.strip()))
     if not positivas:
         return ""
     for txt in carpeta.glob("*.txt"):
@@ -1573,7 +1591,7 @@ class Entrenador:
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
-        if not destino.is_file() and any(k in medidas for k in ("busto", "copa")):
+        if not destino.is_file() and any(k in medidas for k in ("busto", "copa", "altura")):
             escribir_json(destino, medidas)
             self._etapa(f"Medidas de «{nombre}»: " + ", ".join(f"{k} {v}" for k, v in medidas.items() if k != "fuente")
                         + f" ({medidas.get('fuente', '')}).", nombre=nombre)
@@ -2621,12 +2639,18 @@ class Entrenador:
             medidas = leer_json(Path(str(info.get("carpeta") or "")) / "medidas.json") if info.get("carpeta") else None
             if medidas:
                 positivas, negativo_cuerpo = cuerpo_por_medidas(medidas)
-                tags = [t for t in tags if not CUERPO_DESCRIPCION.match(t.replace(" ", "_").lower())]
+                # con solo la altura, el busto que ya traía la ficha queda: se cambia solo la estatura
+                solo_altura = not any(medidas.get(k) for k in ("busto", "copa", "cintura"))
+
+                def del_cuerpo(t):
+                    t = t.strip().strip("()").split(":")[0].replace(" ", "_").lower()
+                    return t in ("petite", "tall_female") if solo_altura else bool(CUERPO_DESCRIPCION.match(t))
+                tags = [t for t in tags if not del_cuerpo(t)]
                 donde = next((i + 1 for i, t in enumerate(tags) if t.lower() == trigger.lower()), len(tags))
                 tags = tags[:donde] + positivas + tags[donde:]
                 entry["negativo"] = unir_etiquetas(", ".join(
                     t for t in str(entry.get("negativo") or "").split(",")
-                    if t.strip() and not CUERPO_DESCRIPCION.match(t.strip().replace(" ", "_").lower())), negativo_cuerpo)
+                    if t.strip() and not del_cuerpo(t)), negativo_cuerpo)
             entry["positivo"] = ", ".join(dict.fromkeys(tags))
             # la ropa nueva más completa que la de la ficha (que solo la contiene): la del diseño original detallada
             vieja = {t.strip().lower() for t in str(entry.get("ropa") or "").split(",") if t.strip()}
