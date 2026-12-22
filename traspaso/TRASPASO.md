@@ -4,7 +4,17 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (21/12/2026): fidelidad contra el arte oficial, 1.6.212 INSTALADA (APK 2.70; nada subido a GitHub)
+## 0. ÚLTIMO (22/12/2026): 1.6.213 en curso, más peso al traje y medidas oficiales (instalada sigue la 1.6.212)
+
+- `entrenador/entrenar_lora.py`: `PESO_DETALLE = 2` (recortes `detalle-*`) y `equilibrar` lleva el diseño oficial a
+  `PARTE_DISENO_OFICIAL` (0,5) también sin imágenes del usuario.
+- `windows/entrenamiento.py`: `cuerpo_por_medidas` usa la altura (`ALTURA_PETITE` 155, `ALTURA_ALTA` 168); con solo la
+  altura, el busto sale de `cuerpo_por_escaneo` y la ficha conserva el suyo.
+- Con Anima Turbo (cfg 1) el negativo no actúa: toda corrección de la ficha va en positivo (Lululee: `neck_ribbon,
+  white_ribbon` en vez del broche).
+- Detalle y lo que falta en PENDIENTES.
+
+## 0. Anterior (21/12/2026): fidelidad contra el arte oficial, 1.6.212 INSTALADA (APK 2.70; nada subido a GitHub)
 
 - `entrenador/entrenar_lora.py`: `MedidorDiseno` mide detalles (WD por partes), colores (Lab por tramos) y proporciones (alto en
   caras) contra el arte oficial de cuerpo entero, separando antes al personaje. `alcanza` y `puntaje_fiel` lo usan.
