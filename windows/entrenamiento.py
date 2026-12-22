@@ -329,6 +329,29 @@ def cuerpo_por_medidas(medidas):
     return positivas, ", ".join(dict.fromkeys(negativas))
 
 
+MEDIDAS_NOTA = re.compile(r"^.*(?:medidas|busto corregido).*$", re.IGNORECASE | re.MULTILINE)
+
+
+def medidas_de_notas(notas):
+    """{busto, cintura, cadera[, altura]} de la última línea de las notas que trae medidas del usuario, o {}. Las
+    líneas que escribe la revisión automática («Medidas oficiales revisadas») no cuentan."""
+    for linea in reversed(MEDIDAS_NOTA.findall(str(notas or ""))):
+        if "revisadas" in linea.lower() or "usuario" not in linea.lower():
+            continue
+        tres = re.search(r"\b(\d{2,3})-(\d{2,3})-(\d{2,3})\b", linea)
+        if not tres:
+            continue
+        busto, cintura, cadera = (int(x) for x in tres.groups())
+        if not (60 <= busto <= 130 and 40 <= cintura <= 90 and 60 <= cadera <= 130):
+            continue
+        salida = {"busto": busto, "cintura": cintura, "cadera": cadera}
+        altura = re.search(r"\b(1[2-9]\d)\s*cm\b", linea)
+        if altura:
+            salida["altura"] = int(altura.group(1))
+        return salida
+    return {}
+
+
 CUERPO_DESCRIPCION = re.compile(r"^\(?(flat_chest|small_breasts|medium_breasts|large_breasts|huge_breasts|gigantic_breasts|"
                                 r"narrow_waist|wide_hips|thick_thighs|curvy|plump|petite|tall_female)(:[\d.]+\))?$")
 
@@ -1362,6 +1385,7 @@ class Entrenador:
                              "Konachan, Yande.re, la web y Pinterest; hacen falta 12. Si el nombre se repite en otras obras, "
                              "probá con la serie entre paréntesis, «Nombre (Serie)», o elegilo con «Por serie».")
         self._buscar_medidas(carpeta, nombre, info.get("serie") or "", info.get("personaje") or extra.get("personaje") or "")
+        self._medidas_de_ficha(carpeta, tarea)
         self._filtrar_gemini(carpeta, nombre)
         cantidad = len(imagenes(carpeta))
         self._escanear(carpeta, nombre)
@@ -1424,6 +1448,7 @@ class Entrenador:
         self._revisar()
         self._capturas_oficiales(carpeta, nombre, consulta, etiqueta_oficial, serie)
         self._buscar_medidas(carpeta, nombre, serie, etiqueta_oficial)
+        self._medidas_de_ficha(carpeta, tarea)
         self._filtrar_gemini(carpeta, nombre, True)
         self._escanear(carpeta, nombre)
         self._etiquetas_gemini(carpeta, nombre)
@@ -1563,6 +1588,26 @@ class Entrenador:
             proceso.wait()
         finally:
             self.subproceso = 0
+
+    def _medidas_de_ficha(self, carpeta, tarea):
+        """En un reentreno, las medidas que el usuario escribió en las notas de la ficha («Medidas oficiales (dadas por
+        el usuario…): 155 cm, 80-56-84») mandan sobre las de la web en «medidas.json». Alina Clover (22-12-2026): sus
+        medidas estaban en la ficha y el entrenador solo encontró la altura."""
+        ident = str((tarea.get("ficha") or {}).get("id") or "")
+        if not ident:
+            return
+        fichas = leer_json(self.jobs.parent / "personajes.json") or []
+        entry = next((f for f in fichas if isinstance(f, dict) and f.get("id") == ident), None)
+        medidas = medidas_de_notas((entry or {}).get("notas") or "")
+        if not medidas:
+            return
+        destino = Path(carpeta) / "medidas.json"
+        previas = leer_json(destino) if destino.is_file() else {}
+        previas = previas if isinstance(previas, dict) else {}
+        juntas = {**{k: v for k, v in previas.items() if k != "fuente"}, **medidas, "fuente": "ficha (el usuario)"}
+        if juntas != previas:
+            escribir_json(destino, juntas)
+            self._etapa("Medidas de la ficha: " + ", ".join(f"{k} {v}" for k, v in medidas.items()) + ".")
 
     def _buscar_medidas(self, carpeta, nombre, serie, etiqueta):
         """Una vez por dataset busca en AniList, la wiki de Fandom de la serie, Baidu Baike y la wiki de Danbooru
