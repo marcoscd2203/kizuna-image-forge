@@ -851,6 +851,7 @@ COBERTURA_ROPA = 0.6   # parte de las prendas del diseño que la muestra tiene q
 def cobertura_ropa(o, trabajo):
     """Qué parte de la ropa del diseño original muestra la muestra (etiquetador WD). CCIP reconoce al personaje pero
     no el traje: Horikita salió con el uniforme de verano y otra pollera y CCIP la daba por fiel (0,088)."""
+    o.faltan = []
     pedidas = [t for t in getattr(o, "ropa_oficial", []) if t not in ROPA_GENERICA]
     muestra = trabajo / "muestra.png"
     if len(pedidas) < 2 or not muestra.is_file():
@@ -868,6 +869,8 @@ def cobertura_ropa(o, trabajo):
         print(f"Sin el etiquetador WD ({error}): no se mide la ropa.", flush=True)
         return None
     o.paleta = paleta_ropa(pedidas, {clave(t): p for t, p in generales.items()})
+    # las prendas del diseño que la muestra no trae (ni en otro color, eso lo arregla la paleta): van reforzadas
+    o.faltan = [t for t in pedidas if clave(t) not in vistas and t not in o.paleta["reforzar"]][:REFUERZOS_ROPA]
     if o.paleta["reforzar"]:
         print("Paleta de la muestra contra el diseño: " + ", ".join(
             f"{a} salió {b}" for a, b in zip(o.paleta["reforzar"], o.paleta["negar"])) + ".", flush=True)
@@ -1072,6 +1075,24 @@ def completar(o, resultado):
     resultado["expresion"] = getattr(o, "expresion", EXPRESION_POR_DEFECTO)
 
 
+REFUERZOS_ROPA = 4      # cuántas prendas faltantes se refuerzan como mucho
+PESO_FALTANTE = 1.2     # con Anima Turbo (cfg 1) el negativo no actúa: lo que falta se pide más fuerte en el positivo
+
+
+def anotar_faltantes(o, resultado):
+    """Las prendas del arte oficial que la muestra no dibujó van con peso en la ropa de la ficha (pedido del
+    22-12-2026: «que el peso de los trajes sea mayor, mucho más acercado al arte original»)."""
+    faltan = {clave(t) for t in getattr(o, "faltan", None) or []}
+    if not faltan:
+        resultado.pop("ropa_reforzada", None)
+        return
+    ropa = [t for t in resultado.get("ropa") or []]
+    resultado["ropa"] = [f"({t}:{PESO_FALTANTE})" if clave(t) in faltan and "(" not in t else t for t in ropa]
+    resultado["ropa_reforzada"] = sorted(faltan)
+    print("Prendas del diseño que la muestra no trae, reforzadas en la ficha: " + ", ".join(sorted(faltan)) + ".",
+          flush=True)
+
+
 def anotar_paleta(o, resultado):
     """La paleta medida en la muestra va al resultado: la app la pasa a la ficha (puente/diseno_anime.con_paleta)."""
     paleta = getattr(o, "paleta", None) or {}
@@ -1141,6 +1162,7 @@ def autocontrol(o, trabajo, resultado):
         return
     ropa1, diseno1 = cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
     anotar_paleta(o, resultado)
+    anotar_faltantes(o, resultado)
     anotar_cuerpo(o, trabajo, resultado)
     resultado["fidelidad"] = primera
     if ropa1 is not None:
@@ -1175,6 +1197,7 @@ def autocontrol(o, trabajo, resultado):
         segunda = fidelidad(o, trabajo)
         ropa2, diseno2 = cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
         anotar_paleta(o, resultado)
+        anotar_faltantes(o, resultado)
         anotar_cuerpo(o, trabajo, resultado)
     except Exception:  # noqa: BLE001 — si el segundo intento falla, queda el primero
         logging.exception("Falló el segundo intento")
