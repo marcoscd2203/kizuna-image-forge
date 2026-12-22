@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.212 instalada (21-12, 13:46), sin subir; publicada la 1.6.209 (main + release v1.6.209) |
+| PC | 1.6.214 instalada (22-12), sin subir; publicada la 1.6.209 (main + release v1.6.209) |
 | APK | 2.70, publicada en `datos\movil` |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
@@ -22,20 +22,29 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.213 (en curso, 22-12-2026): más peso al traje y medidas del diseño
+## 1.6.214: INSTALADA (22-12-2026), sin subir a GitHub
+
+- [x] La ropa de la ficha sale de un solo traje oficial (`un_solo_traje`): la web de Alina trae también el traje casual y la ficha mezclaba capucha, shorts y abrigo multicolor con la camisa y la falda. Mandan las imágenes del usuario; sin ellas, el traje que más se repite.
+- [x] Lo que muestran las imágenes del usuario queda en la ropa aunque el resto no lo vea (los mary janes de Alina salían «fuera, por no estar en el diseño»).
+- [x] Gemini (`revisar_traje`) mira y corrige un solo traje (`traje_principal`): había escrito la capucha y los shorts en las descripciones de las imágenes del traje principal.
+- [x] Reentreno: las medidas que el usuario escribió en las notas de la ficha van a `medidas.json` (`medidas_de_notas`, `_medidas_de_ficha`). Leídas bien en Yukina (70-56-80, 155 cm), Lisa, Taki, Yuki y Alina (80-56-84).
+- [x] Copa que no cuadra con busto y cintura: se descarta (Nico Yazawa).
+- [ ] **Alina Clover reentrenándose con la 1.6.214** (Anima + WAI, la imagen del usuario como diseño, retrato nuevo). El primer intento con la 1.6.213 se cortó en el paso 29 por la ropa mezclada; su dataset se limpió (respaldo de las descripciones en el scratchpad de la sesión) y `medidas.json` quedó con 80-56-84 y 155 cm.
+- El programa completo no se puede abrir desde la consola sin administrador y la tarea «Kizuna Image Forge» no existe (decisión del usuario): la cola se corre con el mismo `Entrenador` desde un script, que llama a `finalizar` igual que la ventana Entrenar.
+
+## 1.6.213: instalada (22-12-2026) y reemplazada por la 1.6.214
 
 Pedido: «el peso de los trajes también sea mayor […] y revisá que las proporciones, sus 3 medidas, sean las correctas».
 - [x] `MedidorDiseno` comprobado con imágenes nuevas de Lululee: la ficha actual da detalles 0,94-0,95 (fiel) y una variante con jabot y bolso, 0,88-0,91 (rechazada). Los cortes siguen bien con ella; falta otro personaje.
 - [x] Lululee en Anima: el broche con gema del pecho era el error. Ficha viva con `neck_ribbon, white_ribbon` (respaldo `personajes.json.antes-lululee-cinta`) y retrato nuevo sin moño ni chaleco (el anterior en `retratos\anteriores\363f7d843749-antes-cinta.png`). Con Turbo (cfg 1) el negativo no actúa: las correcciones van en positivo.
 - [x] Entrenador: recortes de detalle del traje ×2 (`PESO_DETALLE`) y el arte oficial con sus recortes, la mitad de lo que ve el entrenamiento aunque no haya imágenes del usuario (`PARTE_DISENO_OFICIAL`).
 - [x] Altura oficial al cuerpo: hasta 155 cm `petite`, desde 168 `tall_female` (`cuerpo_por_medidas`); `medidas.json` se guarda también con solo la altura y, sin busto, el busto sale del escaneo de lo oficial.
-- [ ] Entrenamiento real de Lululee con los pesos nuevos (en curso, archivo de prueba aparte; se adopta solo si mide mejor).
+- [x] Lululee reentrenada en Anima con los pesos nuevos (900 pasos, fuerza 1,0): detalles 96 % contra el arte oficial (antes 90-93 %), tiras del pecho y cinturón como el diseño; en otra escena respeta el traje pedido. Adoptada; la anterior en su carpeta de entrenamientos (`Lululee-Ashford.antes-1.6.213.safetensors`). Ficha con `petite` (149 cm).
 - [x] Revisión de las 139 fichas contra las medidas publicadas (AniList, Fandom, Baidu Baike, web oficial): 42 con medidas. Corregidas en las fichas vivas (respaldo `personajes.json.antes-medidas-20261222`): Kotori de `large_breasts` a `small_breasts` (oficial 145 cm, 72-53-74), `petite` en 15 fichas de 155 cm o menos y `narrow_waist` en Saten (cintura 58). Sin tocar las medidas que dio el usuario.
 - [x] El buscador leía «copa E» para Nico Yazawa (74-57-79) de un «(E)» suelto de la wiki francesa: una copa que no cuadra con busto y cintura ahora se descarta (va en la 1.6.214, la 1.6.213 ya estaba compilada). Dia Kurosawa («copa A» con 80-57) queda con `medium_breasts`.
 - [x] Prendas oficiales que la muestra no dibuja: reforzadas ×1,2 en la ropa de la ficha (`anotar_faltantes`).
 - [x] 1.6.213 compilada; se instala sola cuando la GPU quede libre.
-- [ ] Reentrenar a Alina Clover con la 1.6.213 y la imagen del diseño que mandó el usuario (camisa con volados, moño negro con gema azul, cinturón con aro, falda negra).
-- [ ] Las semillas `fichas/personajes.json` del instalador no tienen todavía estas correcciones.
+- [x] El setup toma las fichas vivas (139 fichas, 139 retratos): las correcciones llegan a los usuarios nuevos.
 
 ## 1.6.212: INSTALADA (21-12-2026, 13:46; APK 2.70 publicada para el celular, sin subir a GitHub)
 

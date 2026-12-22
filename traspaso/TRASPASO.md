@@ -4,7 +4,16 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (22/12/2026): 1.6.213 en curso, más peso al traje y medidas oficiales (instalada sigue la 1.6.212)
+## 0. ÚLTIMO (22/12/2026): 1.6.214 INSTALADA, un solo traje y medidas de la ficha (nada subido a GitHub)
+
+- `entrenador/entrenar_lora.py`: `un_solo_traje` (Jaccard de prendas ≥ 0,3 contra las imágenes del usuario o el traje
+  más repetido) antes de `ropa_del_diseno`; las prendas de las imágenes del usuario siempre cuentan.
+- `puente/gemini_vision.py`: `traje_principal`; `revisar_traje` solo mira y corrige ese traje.
+- `windows/entrenamiento.py`: `medidas_de_notas` + `_medidas_de_ficha` (reentreno: las medidas de las notas de la ficha
+  a `medidas.json`); en `cuerpo_por_medidas`, una copa a 2 niveles o más de la diferencia busto-cintura se descarta.
+- Sin el programa abierto, la cola se corre con `Entrenador` desde un script (ver PENDIENTES).
+
+## 0. Anterior (22/12/2026): 1.6.213, más peso al traje y medidas oficiales
 
 - `entrenador/entrenar_lora.py`: `PESO_DETALLE = 2` (recortes `detalle-*`) y `equilibrar` lleva el diseño oficial a
   `PARTE_DISENO_OFICIAL` (0,5) también sin imágenes del usuario.
