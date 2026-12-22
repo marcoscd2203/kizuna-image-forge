@@ -30,8 +30,12 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 - [x] Entrenador: recortes de detalle del traje ×2 (`PESO_DETALLE`) y el arte oficial con sus recortes, la mitad de lo que ve el entrenamiento aunque no haya imágenes del usuario (`PARTE_DISENO_OFICIAL`).
 - [x] Altura oficial al cuerpo: hasta 155 cm `petite`, desde 168 `tall_female` (`cuerpo_por_medidas`); `medidas.json` se guarda también con solo la altura y, sin busto, el busto sale del escaneo de lo oficial.
 - [ ] Entrenamiento real de Lululee con los pesos nuevos (en curso, archivo de prueba aparte; se adopta solo si mide mejor).
-- [ ] Revisión de las tres medidas y la altura de las 139 fichas contra las oficiales (en curso).
-- [ ] Compilar e instalar la 1.6.213.
+- [x] Revisión de las 139 fichas contra las medidas publicadas (AniList, Fandom, Baidu Baike, web oficial): 42 con medidas. Corregidas en las fichas vivas (respaldo `personajes.json.antes-medidas-20261222`): Kotori de `large_breasts` a `small_breasts` (oficial 145 cm, 72-53-74), `petite` en 15 fichas de 155 cm o menos y `narrow_waist` en Saten (cintura 58). Sin tocar las medidas que dio el usuario.
+- [x] El buscador leía «copa E» para Nico Yazawa (74-57-79) de un «(E)» suelto de la wiki francesa: una copa que no cuadra con busto y cintura ahora se descarta (va en la 1.6.214, la 1.6.213 ya estaba compilada). Dia Kurosawa («copa A» con 80-57) queda con `medium_breasts`.
+- [x] Prendas oficiales que la muestra no dibuja: reforzadas ×1,2 en la ropa de la ficha (`anotar_faltantes`).
+- [x] 1.6.213 compilada; se instala sola cuando la GPU quede libre.
+- [ ] Reentrenar a Alina Clover con la 1.6.213 y la imagen del diseño que mandó el usuario (camisa con volados, moño negro con gema azul, cinturón con aro, falda negra).
+- [ ] Las semillas `fichas/personajes.json` del instalador no tienen todavía estas correcciones.
 
 ## 1.6.212: INSTALADA (21-12-2026, 13:46; APK 2.70 publicada para el celular, sin subir a GitHub)
 
