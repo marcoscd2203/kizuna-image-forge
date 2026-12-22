@@ -2588,10 +2588,12 @@ class Entrenador:
             # las imágenes del diseño que pasó el usuario mandan sobre la ficha anterior
             disenada = reentreno and bool(info.get("rasgos")) and con_diseno(info.get("carpeta"))
             intacta = reentreno and (disenada or Entrenador.ficha_intacta(entry, info))
-            del_traje = set() if reentreno else {t.strip().lower() for t in info.get("ropa") or []}
+            def pelada(t):   # «(neck_ribbon:1.2)», reforzada por el entrenador, es la misma prenda que «neck ribbon»
+                return t.strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")
+            del_traje = set() if reentreno else {pelada(t) for t in info.get("ropa") or []}
             tags = [t.strip() for t in str(entry.get("positivo") or "").split(",") if t.strip()]
-            sacadas = [t for t in tags if t.lower() in del_traje]
-            tags = [t for t in tags if t.lower() not in del_traje]
+            sacadas = [t for t in tags if pelada(t) in del_traje]
+            tags = [t for t in tags if pelada(t) not in del_traje]
             # «(blue_eyes:1.3)» del entrenador reemplaza al «blue_eyes» suelto que ya tenía la ficha
             reforzadas = {r.strip("()").rsplit(":", 1)[0].lower() for r in info.get("rasgos") or [] if r.startswith("(")}
             if not reentreno:
@@ -2653,9 +2655,9 @@ class Entrenador:
                     if t.strip() and not del_cuerpo(t)), negativo_cuerpo)
             entry["positivo"] = ", ".join(dict.fromkeys(tags))
             # la ropa nueva más completa que la de la ficha (que solo la contiene): la del diseño original detallada
-            vieja = {t.strip().lower() for t in str(entry.get("ropa") or "").split(",") if t.strip()}
+            vieja = {pelada(t) for t in str(entry.get("ropa") or "").split(",") if t.strip()}
             nueva = [t for t in info.get("ropa") or [] if t.strip()]
-            if nueva and (intacta or vieja < {t.lower() for t in nueva}):
+            if nueva and (intacta or vieja < {pelada(t) for t in nueva}):
                 entry["ropa"] = ", ".join(nueva)
             if sacadas:
                 entry["ropa"] = unir_etiquetas(entry.get("ropa") or ", ".join(info.get("ropa") or []),
