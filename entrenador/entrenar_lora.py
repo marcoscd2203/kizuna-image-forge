@@ -303,6 +303,9 @@ def descripcion(imagen, disparador, base):
         etiquetas = [COLOR_OJOS["valor"] if clave(t).endswith("_eyes") and color_de(clave(t))
                      and not clave(t).startswith(("closed", "half", "one_")) else t for t in etiquetas]
     tiene = {clave(t) for t in etiquetas}
+    etiquetas = [t for t in etiquetas if COLOR_SOBRA.get(clave(t)) not in tiene]
+    if ADORNO_PELO and any(t.startswith("hair_") for t in tiene):
+        etiquetas = list(dict.fromkeys(ADORNO_PELO.get(clave(t), t) for t in etiquetas))
     etiquetas += [t for t in COLOR_ROPA.get(imagen, ()) if t not in tiene]
     if COLOR_INTERIOR["valor"] and "colored_inner_hair" in tiene and COLOR_INTERIOR["valor"] not in etiquetas:
         etiquetas.insert([clave(t) for t in etiquetas].index("colored_inner_hair") + 1, COLOR_INTERIOR["valor"])
@@ -316,6 +319,8 @@ def descripcion(imagen, disparador, base):
 # no llegan a la LoRA, a sus recortes, a la muestra ni a la ficha.
 RASGOS_FALSOS = set()
 COLOR_INTERIOR = {"valor": ""}  # «blue inner hair»: el color interior del pelo medido en el diseño (color_interior)
+ADORNO_PELO = {}  # «red_bow» -> «red hair bow»: el moño de color que va en el pelo y no en la ropa (ver adornos_pelo)
+COLOR_SOBRA = {}  # «grey_pantyhose» -> «white_pantyhose»: la misma prenda vista de dos colores (ver un_color_por_prenda)
 COLOR_ROPA = {}  # imagen del diseño -> prendas con el color medido (ver colores_prendas)
 CON_TEXTO = {}  # imagen -> etiquetas de texto o marco que se le dejaron nombradas (ver sin_texto)
 PISO_TEXTO = 8  # sin_texto no deja el dataset por debajo de esto: antes nombra el texto en las que quedan
@@ -645,7 +650,8 @@ def sin_texto(muestras, o):
     (CFG 1) el negativo no lo saca. Mira el .txt y la imagen con el etiquetador WD; si apartarlas deja el dataset
     por debajo de PISO_TEXTO, se quedan las de menos texto y su descripción lo nombra."""
     from video_dataset import TEXTO, UMBRAL_TEXTO, recortar_texto
-    puntaje, encontradas, recortadas, limpias = {}, {}, 0, {}
+    from capturas_oficiales import es_foto
+    puntaje, encontradas, recortadas, limpias, fotos = {}, {}, 0, {}, []
     # las del usuario quedan como están: los copos y adornos de Snow Miku pasaban por «firma» y su imagen salía
     propias_usuario = [m for m in muestras if del_usuario(m)]
     todas, muestras = muestras, [m for m in muestras if not del_usuario(m)]
@@ -665,6 +671,9 @@ def sin_texto(muestras, o):
         for m in muestras:
             with Image.open(m) as archivo:
                 rgb = np.asarray(archivo.convert("RGB"))
+            if es_foto(wd, rgb):
+                fotos.append(m)   # cosplay: enseña la cara de una persona, no la del dibujo
+                continue
             probs = wd.probabilidades(rgb)
             for i in wd.de_texto:
                 if wd.categorias[i] == 0 and probs[i] >= UMBRAL_TEXTO:
@@ -713,6 +722,9 @@ def sin_texto(muestras, o):
     except Exception as error:  # noqa: BLE001 — sin el etiquetador se filtra solo por las descripciones
         print(f"Sin el etiquetador WD ({error}): las imágenes con texto se buscan solo en las descripciones.",
               flush=True)
+    if fotos:
+        print(f"Fotos de personas, no dibujos, fuera del entrenamiento: {', '.join(m.name for m in fotos)}.", flush=True)
+        todas, muestras = [m for m in todas if m not in fotos], [m for m in muestras if m not in fotos]
     sucias = sorted((m for m in muestras if puntaje[m] > 0), key=lambda m: -puntaje[m])
     piso = max(0, min(len(todas), max(MINIMO, PISO_TEXTO)) - len(propias_usuario))
     sobran = max(0, len(muestras) - piso)
@@ -1316,10 +1328,13 @@ def autocontrol(o, trabajo, resultado):
             "pasos, las referencias con más peso y el fan art más estricto.")
     o.notas.append(nota)
     print(nota, flush=True)
-    o.pasos = min(PASOS_TOPE, o.pasos + PASOS_SEGUNDO_INTENTO)
+    # sigue desde lo aprendido: empezar de cero repetía los 950 pasos del primero (20 minutos de los 45 de Laila)
+    previos, o.pasos, o.semilla = o.pasos, PASOS_SEGUNDO_INTENTO, o.semilla + 1
+    o.continuar = respaldo / Path(o.salida).name
     AJUSTE.update(peso_maximo=8, parecido=0.09)
     try:
         resultado.update(entrenar_con_reintentos(o))
+        resultado["pasos"] += previos
         completar(o, resultado)
         muestra_y_retrato(o, trabajo, resultado)
         segunda = fidelidad(o, trabajo)
@@ -2067,6 +2082,106 @@ def adornos_en(pixeles, wd, caras):
     return {t: tuple((sorted(ps, reverse=True) + [0.0])[:2]) for t, ps in halladas.items()}
 
 
+ADORNO_COLOR = re.compile(r"^(?:%s)_(?:bow|ribbon)$" % "|".join(COLORES_ROPA))
+PISO_PELO, VENTAJA_PELO = 0.35, 0.15
+
+
+def adornos_pelo(o, muestras):
+    """Los moños y cintas de color que van en el pelo. Danbooru los llama igual que a los del cuello («red_bow») y se
+    tomaban por ropa: los moños rojos de Laila terminaron en el negativo (23-12-2026). El etiquetador mira aparte la
+    cabeza y el cuerpo del diseño, y manda donde se ve. Llena ADORNO_PELO y devuelve los nombres nuevos."""
+    import numpy as np
+    from PIL import Image
+    ADORNO_PELO.clear()
+    disenos = [m for m in dict.fromkeys(muestras) if referencia(m)]
+    disenos = sorted(disenos, key=lambda m: not del_usuario(m))
+    con = []
+    for m in disenos:
+        tiene = {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")}
+        if tiene & {"hair_bow", "hair_ribbon"} and any(ADORNO_COLOR.match(t) for t in tiene):
+            con.append((m, tiene))
+    if not con:
+        return []
+    colores = {color_prenda(t) for _, tiene in con for t in tiene if ADORNO_COLOR.match(t)}
+    cabeza, cuerpo, pelo, medidas = Counter(), Counter(), Counter(), 0
+    try:
+        from identificar_imagen import CarasYolo
+        wd = etiquetador_wd(o)
+        caras = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+
+        def ver(rgb, x0, y0, x1, y1):
+            alto, ancho = rgb.shape[:2]
+            zona = rgb[int(max(0, y0)):int(min(alto, y1)), int(max(0, x0)):int(min(ancho, x1))]
+            if min(zona.shape[:2]) < 24:
+                return Counter()
+            zona = Image.fromarray(zona).resize((448, max(64, int(448 * zona.shape[0] / zona.shape[1]))),
+                                                Image.Resampling.LANCZOS)
+            return Counter({clave(n): float(p) for n, c, p in
+                            zip(wd.nombres, wd.categorias, wd.probabilidades(np.asarray(zona))) if c == 0})
+        for m, _ in con[:6]:
+            rgb = np.array(imagen_rgb(m))
+            caja = caja_cara(rgb, caras)
+            if not caja or caja[2] < CARA_ADORNO:
+                continue
+            x, y, w = caja
+            medidas += 1
+            # la cabeza sin nada por debajo del mentón y cada costado, donde cuelgan las coletas; el cuello y el pecho
+            arriba = [ver(rgb, x - .8 * w, y - .8 * w, x + 1.8 * w, y + .95 * w),
+                      ver(rgb, x - 1.1 * w, y - .6 * w, x + .15 * w, y + 1.3 * w),
+                      ver(rgb, x + .85 * w, y - .6 * w, x + 2.1 * w, y + 1.3 * w)]
+            abajo = ver(rgb, x - .15 * w, y + 1.02 * w, x + 1.15 * w, y + 2.4 * w)
+            for color in colores:
+                # moño o cinta, el etiquetador duda entre los dos: lo que dice dónde va es el color
+                cabeza[color] += max(z[f"{color}_{tipo}"] for z in arriba for tipo in ("bow", "ribbon"))
+                cuerpo[color] += max(abajo[f"{color}_{tipo}"] for tipo in ("bow", "ribbon"))
+            for tipo in ("bow", "ribbon"):
+                pelo[tipo] += max(z[f"hair_{tipo}"] for z in arriba)
+        del wd, caras
+        gc.collect()
+    except Exception as error:  # noqa: BLE001 — sin las herramientas quedan como estaban
+        print(f"Sin separar los moños del pelo: {error}", flush=True)
+        return []
+    for color in cabeza:
+        en_pelo, en_ropa = cabeza[color] / medidas, cuerpo[color] / medidas
+        if en_pelo >= PISO_PELO and en_pelo >= en_ropa + VENTAJA_PELO:
+            tipo = "bow" if pelo["bow"] >= pelo["ribbon"] else "ribbon"
+            for t in ("bow", "ribbon"):
+                ADORNO_PELO[f"{color}_{t}"] = f"{color.replace('_', ' ')} hair {tipo}"
+    return sorted(set(ADORNO_PELO.values()))
+
+
+# prendas de las que se lleva una sola: con dos colores a la vez, el segundo es la sombra o una duda del etiquetador
+PRENDA_UNICA = re.compile(r"^(pantyhose|thighhighs|kneehighs|socks|leggings|footwear|shoes|boots|loafers|skirt|shirt|dress|"
+                          r"jacket|coat|gloves|necktie|bowtie|shorts|pants|cardigan|sweater|hoodie|blazer)$")
+
+
+def un_color_por_prenda(o, muestras):
+    """La misma prenda con dos colores en el diseño («white_pantyhose» y «grey_pantyhose», la sombra de unas medias
+    blancas: Laila, 23-12-2026): queda el más visto y, si empatan, el que el etiquetador da más seguro (los .txt van de
+    la más segura a la menos). Llena COLOR_SOBRA y devuelve los que salen."""
+    COLOR_SOBRA.clear()
+    veces, primero, juntos = Counter(), Counter(), Counter()
+    for m in dict.fromkeys(m for m in muestras if referencia(m)):
+        prendas = {}
+        for t in descripcion(m, o.disparador, o.base_texto).split(","):
+            t = clave(t)
+            color = color_prenda(t)
+            if color and PRENDA_UNICA.match(t[len(color) + 1:]):
+                prendas.setdefault(t[len(color) + 1:], []).append(t)
+        for lista in prendas.values():
+            veces.update(lista)
+            primero[lista[0]] += 1
+            juntos.update((a, b) for a in lista for b in lista if a != b)
+    for (a, b), n in juntos.items():
+        # de dos colores de verdad (medias distintas) no son: ahí el diseño dice «mismatched_»
+        if (veces[a], primero[a]) > (veces[b], primero[b]) and n * 2 >= veces[b]:
+            COLOR_SOBRA[b] = a
+    if any("mismatched" in clave(t) or "asymmetrical" in clave(t) for m in muestras if referencia(m)
+           for t in descripcion(m, o.disparador, o.base_texto).split(",")):
+        COLOR_SOBRA.clear()
+    return sorted(COLOR_SOBRA)
+
+
 def adornos_del_diseno(o, muestras):
     """Suma a las descripciones del arte oficial los adornos chicos que el etiquetador pierde en la imagen entera. De ahí
     llegan al entrenamiento, a los recortes y a la ropa de la ficha. Devuelve los sumados."""
@@ -2125,7 +2240,7 @@ def ficha_fiel(o, muestras):
     for m in fan:
         archivo = m.with_suffix(".txt")
         texto = archivo.read_text(encoding="utf-8-sig") if archivo.is_file() else ""
-        crudas.append({clave(t) for t in texto.replace("\n", ",").split(",") if t.strip()})
+        crudas.append({clave(t) for t in texto.replace("\n", ",").split(",") if t.strip()} - set(ADORNO_PELO))
     cuenta = Counter(t for etiquetas in crudas for t in etiquetas)
     oficiales = set().union(*de_refs)
     for t, n in cuenta.most_common():
@@ -2286,6 +2401,13 @@ def entrenar(o):
     interior = color_interior(o, muestras)
     if interior:
         print(f"Color interior del pelo medido en el diseño original: {interior}.", flush=True)
+    dobles = un_color_por_prenda(o, muestras)
+    if dobles:
+        print("La misma prenda en dos colores, queda uno: "
+              + ", ".join(f"{COLOR_SOBRA[t]} (no {t})" for t in dobles) + ".", flush=True)
+    del_pelo = adornos_pelo(o, muestras)
+    if del_pelo:
+        print(f"Adornos de color que van en el pelo y no en la ropa: {', '.join(del_pelo)}.", flush=True)
     o.adornos = adornos_del_diseno(o, muestras)
     if o.adornos:
         print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
@@ -2319,7 +2441,7 @@ def entrenar(o):
           flush=True)
     # con el diseño del usuario, cada imagen se tiene que ver unas 9,5 veces: con 7,5 el ruedo de corazones de Snow
     # Miku 2027 se perdía, y los pasos fijos quedaban cortos al sumar referencias
-    if any(del_usuario(m) for m in muestras):
+    if any(del_usuario(m) for m in muestras) and not getattr(o, "continuar", None):
         o.pasos = max(o.pasos, min(PASOS_DISENO_TOPE, round(VISTAS_POR_IMAGEN * len(muestras) / 50) * 50))
 
     import torch
@@ -2387,6 +2509,10 @@ def entrenar(o):
 
     def solo_bloques(patcher, existente, algoritmo, dtype, rango):
         raiz = patcher.model
+        if getattr(o, "continuar", None):   # el segundo intento sigue desde la LoRA del primero
+            from safetensors.torch import load_file
+            existente = load_file(str(o.continuar))
+            print(f"Sigue desde la LoRA del primer intento ({len(existente)} tensores).", flush=True)
         modulos = raiz.named_modules
 
         def bloques(*args, **kwargs):
@@ -2411,6 +2537,8 @@ def entrenar(o):
         parches.append(escala)
     if es_wai(o):
         parches.append(peso_snr(nodes_train))
+    elif not o.descarga and not getattr(o, "recalcular_todo", False):
+        parches.append(recalcular_menos(nodes_train, o))
     try:
         from comfy_kitchen.backends.eager.rope import rms_rope_split_half
         if hasattr(comfy.quant_ops, "ck"):
@@ -2465,8 +2593,46 @@ def entrenar(o):
             "perdida": round(sum(perdida) / len(perdida), 4) if perdida else None}
 
 
+# Memoria de un paso de Anima a 512 px, medida el 23-12-2026: 3,04 GB recalculando todos los bloques al volver para atrás
+# (1,06 s por paso), 7,17 GB recalculando la mitad (0,72 a 0,78 s) y 11,6 GB sin recalcular ninguno, que no entra en 8 GB y va
+# cuatro veces más lento. El resultado es el mismo: solo cambia si se guarda lo ya calculado o se hace dos veces.
+VRAM_FIJA, VRAM_BLOQUES, VRAM_MARGEN = 3.1, 8.6, 0.5
+
+
+def bloques_guardados(libre, resolucion, cuantos):
+    """Cuántos de los bloques se guardan en la memoria de video en vez de recalcularlos, según los GB libres."""
+    parte = (libre - VRAM_MARGEN - VRAM_FIJA) / (VRAM_BLOQUES * (resolucion / 512) ** 2)
+    return max(0, min(cuantos, int(parte * cuantos)))
+
+
+def recalcular_menos(nodes_train, o):
+    """Parche: el nodo de ComfyUI recalcula todos los bloques y deja sin usar más de la mitad de la memoria de video.
+    Se guardan los que entran, repartidos parejo."""
+    import torch
+    buscar, adentro = nodes_train.find_modules_at_depth, []
+
+    def elegidos(*args, **kwargs):
+        if adentro:   # se llama a sí misma por cada rama del modelo: se elige una sola vez, sobre la lista completa
+            return buscar(*args, **kwargs)
+        adentro.append(True)
+        try:
+            modulos = list(buscar(*args, **kwargs))
+        finally:
+            adentro.clear()
+        try:
+            libre = (torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()) / 1024 ** 3
+        except Exception:  # noqa: BLE001 — sin el dato, como siempre
+            return modulos
+        n = bloques_guardados(libre, o.resolucion, len(modulos))
+        guardados = {int(i * len(modulos) / n) for i in range(n)} if n else set()
+        print(f"Velocidad: {n} de {len(modulos)} bloques en la memoria de video ({libre:.1f} GB libres).", flush=True)
+        return [m for i, m in enumerate(modulos) if i not in guardados]
+    return patch.object(nodes_train, "find_modules_at_depth", elegidos)
+
+
 def entrenar_con_reintentos(o):
-    """Si la GPU se queda sin memoria, reintenta solo: primero ahorrando VRAM, después bajando la resolución."""
+    """Si la GPU se queda sin memoria, reintenta solo: primero recalculando todos los bloques (más lento, menos memoria),
+    después ahorrando VRAM y al final bajando la resolución."""
     while True:
         ajuste = ""
         try:
@@ -2474,7 +2640,10 @@ def entrenar_con_reintentos(o):
         except Exception as error:  # noqa: BLE001
             if not sin_memoria(error):
                 raise
-            if not o.descarga:
+            if not es_wai(o) and not o.descarga and not getattr(o, "recalcular_todo", False):
+                o.recalcular_todo = True
+                ajuste = "Sin memoria en la GPU: reintento más despacio, con menos memoria de video."
+            elif not o.descarga:
                 o.descarga = True
                 ajuste = "Sin memoria en la GPU: reintento con «Ahorrar VRAM»."
             elif o.resolucion > RESOLUCIONES[0]:
@@ -2902,6 +3071,12 @@ def generar_muestra(o, destino):
                  f"Calibrando la fuerza: imagen {hechas[0]} de hasta {previstas} (fuerza {fuerza:.2f})")
             return pixeles
 
+        if getattr(o, "una_sola", None):   # solo la escena del traje propio, con una LoRA ya calibrada (contra_anterior)
+            Image.fromarray(pintar(o.una_sola, positivos[0], negativo, o.semilla)).save(destino)
+            cache.clear()
+            memoria.unload_all_models()
+            return o.una_sola, {}
+
         # el fondo sin LoRA: con ella, el aula y la calle no pueden salir como fondo liso (la LoRA lo impone)
         libres = [plano(imagen(0.0, e))[0] if e else 0.0 for e in range(len(ESCENAS))]
 
@@ -3003,6 +3178,51 @@ def version_wai(o, sin_retrato=False):
     return wai
 
 
+VENTAJA_ANTERIOR = 0.95   # la LoRA anterior se queda solo si es claramente más fiel que la nueva
+
+
+def contra_anterior(o, trabajo, resultado):
+    """Reentrenamiento: la LoRA nueva contra la que ya tenía la ficha, con la misma escena y la misma semilla. Si la
+    anterior es más fiel al diseño, vuelve a su lugar con su fuerza: reentrenar nunca empeora a un personaje."""
+    import shutil
+    anterior = Path(o.anterior) if getattr(o, "anterior", "") else None
+    if not anterior or not anterior.is_file() or not (trabajo / "muestra.png").is_file():
+        return
+    nueva, vieja = trabajo / "comparar" / "nueva", trabajo / "comparar" / "anterior"
+    try:
+        for carpeta in (nueva, vieja):
+            carpeta.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(trabajo / "muestra.png", nueva / "muestra.png")
+        fase("muestra", .5, "Comparando con la LoRA anterior")
+        prueba = copy.copy(o)
+        prueba.salida, prueba.una_sola, prueba.notas = str(anterior), o.fuerza_anterior, []
+        generar_muestra(prueba, vieja / "muestra.png")
+        puntos = []
+        for carpeta in (nueva, vieja):
+            distancia = fidelidad(prueba, carpeta)
+            if distancia is None:
+                return
+            puntos.append((distancia, cobertura_ropa(prueba, carpeta), diseno_muestra(prueba, carpeta)))
+        medidas = all(d for _, _, d in puntos)
+        notas = [puntaje_fiel(c, r, d if medidas else None) for c, r, d in puntos]
+    except Exception:  # noqa: BLE001 — sin poder comparar queda la nueva, como siempre
+        logging.exception("No se pudo comparar con la LoRA anterior")
+        return
+    resultado["contra_anterior"] = {"nueva": round(notas[0], 3), "anterior": round(notas[1], 3)}
+    if notas[1] >= notas[0] * VENTAJA_ANTERIOR:
+        o.notas.append(f"Más fiel que la LoRA anterior ({notas[0]:.3f} contra {notas[1]:.3f}; menos es mejor).")
+        print(o.notas[-1], flush=True)
+        return
+    shutil.copy2(o.salida, nueva / Path(o.salida).name)   # la nueva queda guardada por si se la quiere probar
+    shutil.copy2(anterior, o.salida)
+    shutil.copy2(vieja / "muestra.png", trabajo / "muestra.png")
+    (trabajo / "retrato.png").unlink(missing_ok=True)
+    resultado.pop("retrato", None)
+    resultado.update(fuerza=o.fuerza_anterior, conservada=True)
+    o.notas.append(f"La LoRA anterior es más fiel ({notas[1]:.3f} contra {notas[0]:.3f}; menos es mejor): queda esa.")
+    print(o.notas[-1], flush=True)
+
+
 def una_vuelta(o, trabajo):
     """Entrena una LoRA entera: pesos, etiquetas, calibración, muestra y autocontrol."""
     resultado = {"ok": True, "archivo": Path(o.salida).name, **entrenar_con_reintentos(o)}
@@ -3010,6 +3230,8 @@ def una_vuelta(o, trabajo):
     if not o.sin_muestra:
         muestra_y_retrato(o, trabajo, resultado)
         autocontrol(o, trabajo, resultado)
+        if not es_wai(o):
+            contra_anterior(o, trabajo, resultado)
     return resultado
 
 
@@ -3042,6 +3264,8 @@ def main():
     a.add_argument("--lr-wai", type=float, default=LR_WAI)
     a.add_argument("--resolucion-wai", type=int, default=RESOLUCION_WAI)
     a.add_argument("--identidad", default="", help="personaje y serie en Danbooru, para WAI")
+    a.add_argument("--anterior", default="", help="copia de la LoRA que tenía la ficha, para comparar y quedarse con la mejor")
+    a.add_argument("--fuerza-anterior", type=float, default=0.9)
     a.add_argument("--marca", default="")
     a.add_argument("--log", default="")
     o = a.parse_args()

@@ -103,6 +103,8 @@ def normalize(entry):
             "creado": created,
             "positivo": str(entry.get("positivo", "")), "ropa": str(entry.get("ropa", "")),
             "danbooru": str(entry.get("danbooru", "")),
+            # «laila_(girumasu), serie»: quién es en Danbooru, elegido al entrenarlo; con el nombre solo hay homónimos
+            "identidad": str(entry.get("identidad") or "").strip()[:200],
             "illustrious": str(entry.get("illustrious", "")).strip(),  # etiquetas para WAI / Illustrious; en el archivo, "" = automáticas
             "illustrious_ajuste": limpiar_ajuste(entry.get("illustrious_ajuste")),  # lo que solo WAI necesita distinto
             "negativo": str(entry.get("negativo", "")), "ropa_negativo": str(entry.get("ropa_negativo", "")),
@@ -346,6 +348,7 @@ class Library:
         if not isinstance(entry, dict):
             raise LibraryError("Ficha inválida.")
         sin_ajuste = "illustrious_ajuste" not in entry   # un celular viejo no lo conoce: no se pierde al guardar
+        sin_identidad = "identidad" not in entry
         entry = normalize(entry)
         if not entry["nombre"]:
             raise LibraryError("La ficha necesita un nombre.")
@@ -361,6 +364,8 @@ class Library:
                 entry["retrato"] = entries[old]["retrato"]
                 if sin_ajuste:
                     entry["illustrious_ajuste"] = entries[old].get("illustrious_ajuste") or {}
+                if sin_identidad and entry["nombre"] == entries[old]["nombre"]:
+                    entry["identidad"] = entries[old].get("identidad") or ""
                 entry["creado"] = entry["creado"] or entries[old].get("creado", 0)   # editar no la vuelve nueva
                 entries[old] = entry
             entry = next(item for item in self.save_characters(entries) if item["id"] == entry["id"])

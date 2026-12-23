@@ -166,10 +166,11 @@ def auto(entry, previous=None, families=()):
     la identidad, se respeta. families: familias de las LoRA de la ficha; si todas son Anima se conservan los
     disparadores (no son etiquetas de Danbooru). Devuelve (prompt, descartadas).
     """
-    texts = (entry.get("positivo", ""), entry.get("ropa", ""))
+    texts = (entry.get("identidad") or "", entry.get("positivo", ""), entry.get("ropa", ""))
     current = str(entry.get("danbooru", "")).strip()
     if previous:
-        same = all(str(previous.get(k, "")).strip() == str(entry.get(k, "")).strip() for k in ("nombre", "positivo", "ropa"))
+        same = all(str(previous.get(k) or "").strip() == str(entry.get(k) or "").strip()
+                   for k in ("nombre", "positivo", "ropa", "identidad"))
         hand_edited = current != str(previous.get("danbooru", "")).strip()
         if current and (same or hand_edited):
             return current, []

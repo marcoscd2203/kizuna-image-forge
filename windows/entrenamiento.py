@@ -66,7 +66,10 @@ def prompt_danbooru(entry, previa=None):
         return prompt  # editado a mano o sin cambios: no se toca
     try:
         from puente.imagenes_web import character_source
-        personaje, serie, _rasgos = character_source(entry.get("nombre", "")) or ("", "", ())
+        if entry.get("identidad"):   # la elegida al entrenar: «Laila» a secas es la de Queen's Blade
+            personaje, serie = (danbooru.split(entry["identidad"]) + [""])[:2]
+        else:
+            personaje, serie, _rasgos = character_source(entry.get("nombre", "")) or ("", "", ())
     except Exception:  # noqa: BLE001 — sin conexión o sin coincidencia: queda lo armado
         return prompt
     partes = [p.strip() for p in prompt.split(",") if p.strip()]
@@ -81,6 +84,9 @@ def prompt_danbooru(entry, previa=None):
     else:
         partes = identidad + partes
     return ", ".join(partes)
+
+
+ESPERA_REINTENTO = 180   # segundos hasta volver a probar la preparación de un personaje que falló
 
 
 class Existe(ValueError):
@@ -430,6 +436,34 @@ ADORNO_ROPA = re.compile(r"(?:^|_)(?:brooch|pendant|gem|bell|necklace|choker|buc
                          r"belt_pouch|epaulettes|aiguillette)$")
 
 
+NOCHE, QUIETA_NOCHE, POR_NOCHE = (1, 7), 20 * 60, 3   # renovar solas las LoRA viejas: horario, PC sin usar y cuántas
+
+
+def segundos_sin_usar():
+    """Hace cuánto que nadie toca el mouse ni el teclado. 0 si no se sabe."""
+    if os.name != "nt":
+        return 0
+    import ctypes
+
+    class Ultima(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    dato = Ultima(ctypes.sizeof(Ultima), 0)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(dato)):
+        return 0
+    return ((ctypes.windll.kernel32.GetTickCount() - dato.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def hay_internet():
+    import socket
+    for servidor in ("1.1.1.1", "8.8.8.8"):
+        try:
+            socket.create_connection((servidor, 443), 4).close()
+            return True
+        except OSError:
+            continue
+    return False
+
+
 class Entrenador:
     def __init__(self, paths, busy, data_dir, carpeta_pc=lambda: ""):
         self.paths = paths            # () -> (python, main); se puede llamar desde cualquier hilo
@@ -586,7 +620,7 @@ class Entrenador:
                     next((a for a in archivos if "illustrious" in a.lower()), ""))
 
     def destino(self, pedido=None):
-        """«ambas», «anima» o «checkpoint». Sin pedido, el último elegido; la primera vez, las dos si WAI está instalado."""
+        """«ambas», «anima» o «checkpoint». Sin pedido, el último elegido; la primera vez, Anima (la mitad de tiempo)."""
         validos = {clave for clave, _ in DESTINOS}
         if pedido in validos:
             return pedido
@@ -596,7 +630,7 @@ class Entrenador:
             guardado = None
         if not self.modelo_wai():
             return "anima"
-        return guardado if guardado in validos else "ambas"
+        return guardado if guardado in validos else "anima"
 
     def guardar_destino(self, destino):
         destino = str(destino or "")
@@ -654,7 +688,7 @@ class Entrenador:
         return bool(info and not (job / "resultado.json").exists() and vivo(int(info.get("pid") or 0)))
 
     @staticmethod
-    def _comprobar_personaje(carpeta, nombre, espera=12):
+    def _comprobar_personaje(carpeta, nombre, espera=12, etiqueta=""):
         """Antes de cada entrenamiento, nuevo o repetido: los rasgos no humanos que el etiquetador vio por error
         (puente/anatomia.py) y el estilo del anime de origen, el mismo que lleva la ficha, para que la muestra, el retrato
         y la fuerza se prueben con él. Lo que no llega a tiempo queda vacío y se entrena como antes."""
@@ -662,7 +696,7 @@ class Entrenador:
 
         def rasgos():
             from puente import anatomia
-            falsos, confirmados = anatomia.revisar(carpeta, nombre)
+            falsos, confirmados = anatomia.revisar(carpeta, nombre, **({"personaje": lambda _n: etiqueta} if etiqueta else {}))
             hallado.update(rasgos_falsos=falsos, rasgos_confirmados=confirmados)
 
         def estilo():
@@ -733,11 +767,13 @@ class Entrenador:
                     "rango": rango, "resolucion": resolucion, "inicio": time.time(), "procesado": False, "origen": str(o.get("origen") or "pc"),
                     "negativo_web": str(o.get("negativo") or "")[:400], "reemplaza": str(o.get("reemplaza") or ""),
                     "retrato_nuevo": bool(o.get("retrato_nuevo")), "destino": destino,
+                    "identidad": str(o.get("etiqueta") or ""),
+                    "pedido": {k: v for k, v in o.items() if isinstance(v, (str, int, float, bool, type(None)))},
                     "gemini": o["gemini"] if "gemini" in o else gemini.pedido_de_entrenar()}
             retrato = self.retrato(o.get("retrato"))
             if retrato:
                 info["retrato"] = str(retrato)   # el retrato que eligió el usuario para la ficha
-            info.update(self._comprobar_personaje(carpeta, nombre))
+            info.update(self._comprobar_personaje(carpeta, nombre, etiqueta=info["identidad"].split(",")[0].strip()))
             escribir_json(job / "trabajo.json", info)
             python, main = self.paths()
             comfy = str(Path(main).parent)
@@ -751,6 +787,8 @@ class Entrenador:
             if destino != "anima":
                 args += ["--familia", destino, "--modelo-wai", self.modelo_wai(), "--salida-wai", str(target_wai),
                          "--identidad", str(o.get("identidad") or "") or self._identidad(nombre)]
+            if o.get("anterior"):
+                args += ["--anterior", str(o["anterior"]), "--fuerza-anterior", str(o.get("fuerza_anterior") or 0.9)]
             if info["estilo"]:
                 args += ["--estilo", info["estilo"]]
             if info["rasgos_falsos"]:
@@ -1047,6 +1085,23 @@ class Entrenador:
                 ultimo = {"consulta": tarea["consulta"], "ok": False, "cancelado": True,
                           "mensaje": f"«{tarea['consulta']}» cancelado" + (" y sus imágenes borradas." if borrar else ".")}
             except Exception as error:  # noqa: BLE001 — se informa y la cola sigue con el próximo
+                # sin internet o con un error que no es del pedido: vuelve a la cola y se prueba otra vez, hasta tres
+                if tarea.get("intentos", 0) < 2 and (not isinstance(error, ValueError) or not hay_internet()):
+                    tarea = {**tarea, "intentos": tarea.get("intentos", 0) + 1}
+                    with self.lock:
+                        self.cola.append(tarea)
+                        self.tarea = None
+                        self._guardar_cola()
+                        self.auto["registro"] = (self.auto.get("registro") or [])[-39:] + [f"Falló ({error}): reintento en un rato."]
+                        self.auto["etapa"] = f"Sin respuesta de internet: reintento solo («{tarea['consulta']}»)…"
+                    for _ in range(ESPERA_REINTENTO if len(self.cola) == 1 else 1):   # con otros en la cola, siguen ellos
+                        if self.cancelar_auto:
+                            break
+                        time.sleep(1)
+                    if self.cancelar_auto:
+                        with self.lock:
+                            self.cola = [t for t in self.cola if t is not tarea]
+                    continue
                 ultimo = {"consulta": tarea["consulta"], "ok": False, "mensaje": str(error) or type(error).__name__}
             with self.lock:
                 self.auto_ultimo = {**ultimo, "hora": time.time()}
@@ -1398,7 +1453,10 @@ class Entrenador:
         self._trajes_vistos(carpeta, nombre)
         negativo = aplicar_medidas(carpeta) or info.get("negativo") or ""
         self._aprender(carpeta, info.get("personaje") or extra.get("personaje"), nombre, info.get("serie") or "")
-        self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad)
+        suya = elegida or info.get("personaje") or extra.get("personaje") or ""
+        serie = info.get("serie") or extra.get("serie") or ""
+        self._entrenar_auto(tarea, carpeta, nombre, base or "1girl, adult, solo", negativo, cantidad,
+                            ", ".join(t for t in (suya, serie) if t))
         return f"«{nombre}»: {cantidad} imágenes del diseño original, entrenamiento iniciado."
 
     @staticmethod
@@ -2124,7 +2182,7 @@ class Entrenador:
         self._aprender(carpeta, etiqueta, nombre, serie)
         return (base if base.strip() not in ("", "1girl, solo") else info.get("descripcion") or base), negativo
 
-    def _entrenar_auto(self, tarea, carpeta, nombre, base, negativo, cantidad):
+    def _entrenar_auto(self, tarea, carpeta, nombre, base, negativo, cantidad, etiqueta=""):
         """Espera la GPU, respalda la LoRA anterior y entrena con la ficha automática del personaje."""
         # La GPU: espera a que termine el entrenamiento o la generación en curso y a que se asigne su ficha.
         desde = time.time()
@@ -2145,14 +2203,26 @@ class Entrenador:
             for _ in range(8):
                 self._revisar()   # cancelado (o pausado) mientras espera la GPU
                 time.sleep(0.5)
+        # quién es en Danbooru: la etiqueta elegida o hallada al buscarlo (nunca otra vez por el nombre solo)
+        etiqueta = etiqueta or str((tarea.get("ficha") or {}).get("identidad") or "")
+        anterior = ("", 0.0)
         principal = self.carpeta_loras() / nombre_archivo(nombre)
         for archivo in (principal, principal.with_name(principal.stem + SUFIJO_WAI + principal.suffix)):
             if not archivo.exists():
                 continue
             respaldo = self.jobs / "respaldos"
             respaldo.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(archivo, respaldo / f"{archivo.stem}-{time.strftime('%Y%m%d-%H%M%S')}{archivo.suffix}")
-        identidad = self._identidad(nombre) if self.destino(tarea.get("destino")) != "anima" else ""
+            copia = respaldo / f"{archivo.stem}-{time.strftime('%Y%m%d-%H%M%S')}{archivo.suffix}"
+            shutil.copy2(archivo, copia)
+            if archivo == principal and not tarea.get("diseno"):   # con un diseño nuevo del usuario, la nueva manda
+                anterior = (str(copia), self._fuerza_en_ficha(archivo.name))
+        if self.destino(tarea.get("destino")) == "anima":
+            identidad = ""
+        elif etiqueta:
+            from puente import danbooru
+            identidad = ", ".join(danbooru.to_prompt(t).replace("\\", "") for t in danbooru.split(etiqueta))
+        else:
+            identidad = self._identidad(nombre)
         self._etapa(f"Entrenando «{nombre}»…")
         while True:
             self._revisar()   # en pausa espera acá, sin el lock
@@ -2164,10 +2234,82 @@ class Entrenador:
                 self.iniciar({"carpeta": str(carpeta), "nombre": nombre, "base": base,
                               "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
                               "gemini": tarea.get("gemini"), "destino": tarea.get("destino"), "identidad": identidad,
+                              "etiqueta": etiqueta,
+                              "anterior": anterior[0] if anterior[1] else "", "fuerza_anterior": anterior[1],
                               "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
                               "retrato_nuevo": bool(tarea.get("retrato_nuevo"))})
                 break
+
+    def _fuerza_en_ficha(self, archivo):
+        """La fuerza con que una ficha usa esa LoRA, o 0 si ninguna la usa."""
+        for entry in leer_json(self.jobs.parent / "personajes.json") or []:
+            for lora in (entry.get("loras") or []) if isinstance(entry, dict) else []:
+                if lora.get("nombre") == archivo:
+                    return float(lora.get("fuerza") or 0)
+        return 0.0
+
+    # Sin ayuda de nadie: lo que se corta se retoma y, de noche, las LoRA viejas se renuevan ------------
+    DEFINITIVOS = ("Detenido por el usuario", "hacen falta al menos", "no es Anima", "no es SDXL")
+
+    def reintentar_cortado(self):
+        """Un entrenamiento que falló o se cortó (se apagó la PC, un error del motor) arranca otra vez solo, una vez. Las
+        imágenes ya están: no se vuelve a buscar nada. Devuelve True si lo dejó en marcha."""
+        with self.lock:
+            job = self.trabajo()
+            info = leer_json(job / "trabajo.json") if job else None
+            result = leer_json(job / "resultado.json") if job else None
+            if not info or not result or result.get("ok") or info.get("reintentado") or not info.get("pedido"):
+                return False
+            if any(t in str(result.get("error")) for t in self.DEFINITIVOS) or time.time() - float(info.get("inicio") or 0) > 86400:
+                return False
+            if self.corriendo() or self.busy() or self.pausa:
+                return False
+            info["reintentado"] = True
+            escribir_json(job / "trabajo.json", info)
+            pedido = {**info["pedido"], "reemplazar": True}
+            if "pérdida infinita" in str(result.get("error")):
+                pedido["lr"] = 0.00007
+            try:
+                self.iniciar(pedido)
+            except ValueError:
+                return False
+            job = self.trabajo()
+            nuevo = leer_json(job / "trabajo.json") or {}
+            escribir_json(job / "trabajo.json", {**nuevo, "reintentado": True})   # una sola vez: el próximo no insiste
+            return True
+
+    def mejora_sola(self, valor=None):
+        """«Renovar solas las LoRA viejas»: el ajuste guardado o, con un valor, lo guarda."""
+        ajustes = leer_json(self.archivo_ajustes) or {}
+        if valor is None:
+            return ajustes.get("mejorar_solas") is True
+        with self.lock:
+            self.archivo_ajustes.parent.mkdir(parents=True, exist_ok=True)
+            escribir_json(self.archivo_ajustes, {**ajustes, "mejorar_solas": bool(valor)})
+        return bool(valor)
+
+    def mejorar_solas(self, library, hora=None, quieto=None):
+        """De noche y con la PC sin usar, manda a la cola una LoRA hecha con el entrenador viejo, hasta tres por noche. El
+        entrenador compara y se queda con la mejor de las dos. Devuelve el nombre o ''."""
+        hora = time.localtime().tm_hour if hora is None else hora
+        if not NOCHE[0] <= hora < NOCHE[1] or not self.mejora_sola():
+            return ""
+        if (segundos_sin_usar() if quieto is None else quieto) < QUIETA_NOCHE:
+            return ""
+        with self.lock:
+            if self.cola or self.auto or self.pausa or self.corriendo() or self.busy():
+                return ""
+            ajustes = leer_json(self.archivo_ajustes) or {}
+            hechas = {k: v for k, v in (ajustes.get("renovadas") or {}).items() if isinstance(v, (int, float))}
+            if sum(time.time() - v < 14 * 3600 for v in hechas.values()) >= POR_NOCHE:
+                return ""
+            ficha = next((f for f in self.reentrenables(library) if f["antigua"] and f["id"] not in hechas), None)
+            if not ficha:
+                return ""
+            escribir_json(self.archivo_ajustes, {**ajustes, "renovadas": {**hechas, ficha["id"]: time.time()}})
+        self.reentrenar(library, ficha["id"], destino="anima")
+        return ficha["nombre"]
 
     def _pid_entrenando(self):
         active = entrenamiento_activo()
@@ -2675,6 +2817,7 @@ class Entrenador:
                 entry = {
                     "nombre": info["nombre"], "positivo": rasgos, "ropa": ", ".join(info.get("ropa") or []),
                     "negativo": info.get("negativo", ""), "trajes": trajes,
+                    "identidad": info.get("identidad") or "",
                     "ropa_negativo": ", ".join(info.get("ropa_negativo") or []),
                     "loras": nuevas, "illustrious_ajuste": info.get("wai_medido") or {},
                     "notas": f"{hechas} en esta PC. Activación · {trigger}."
@@ -2692,6 +2835,8 @@ class Entrenador:
             if not entry:
                 return "La ficha elegida ya no existe."
             previa = dict(entry)
+            if info.get("identidad"):
+                entry["identidad"] = info["identidad"]
             if solo_wai:
                 # la ficha ya existe: se le suma (o renueva) la LoRA de WAI. Sus rasgos, su ropa, su retrato y su LoRA de
                 # Anima no cambian; lo que WAI necesite distinto va en su propio ajuste (gemini_vision.revisar_wai)

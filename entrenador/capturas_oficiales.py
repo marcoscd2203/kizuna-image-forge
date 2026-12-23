@@ -30,6 +30,16 @@ OTRAS_PERSONAS = {"1boy", "2boys", "multiple_boys", "2girls", "3girls", "multipl
 PERSONA = {"1girl", "1boy", "1other", *OTRAS_PERSONAS}
 FOTO = {"photo_(medium)", "cosplay_photo", "realistic", "photorealistic", "photo_background"}
 REFERENCIAS = ("oficial-web-", "oficial-anime-", "referencia-")
+# Una foto de cosplay da 0,16 o más de «realistic» y un dibujo 0,00 (medido el 23-12-2026: 5 fotos y 34 dibujos). Con el
+# umbral común del etiquetador (0,35) una de Laila entró al entrenamiento.
+UMBRAL_FOTO = 0.1
+
+
+def es_foto(etiquetador, imagen):
+    """¿Es una foto de una persona real y no un dibujo?"""
+    probs = etiquetador.probabilidades(imagen)
+    return any(nombre in FOTO and float(p) >= UMBRAL_FOTO and nombre != "photo_background"
+               for nombre, p in zip(etiquetador.nombres, probs))
 
 
 def etapa(texto):
@@ -299,7 +309,7 @@ def main():
             continue
         generales, _ = etiquetador(recorte)
         # una pluma o un pergamino también dan «parecido» CCIP; las fotos de cosplay no son el dibujo
-        if not PERSONA & set(generales) or FOTO & set(generales):
+        if not PERSONA & set(generales) or es_foto(etiquetador, recorte):
             continue
         if traje is not None:
             sirve, igual, copia = traje.comparar(recorte)

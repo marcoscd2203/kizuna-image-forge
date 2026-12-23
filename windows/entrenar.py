@@ -72,6 +72,7 @@ class TrainPage(Page):
         self.setAcceptDrops(True)   # soltar una imagen en la página la identifica
         QShortcut(QKeySequence.StandardKey.Paste, self, self.paste_image,
                   context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.sola = 0
         self.timer = QTimer(self, interval=1500)
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
@@ -234,7 +235,7 @@ class TrainPage(Page):
         self.auto_new_portrait = self.new_portrait_check()
         self.auto_gemini = self.gemini_check()
         self.auto_model = self.model_selector()
-        card.add(row(label("Entrenar para", "muted"), self.auto_model, self.auto_design_button, None, self.auto_gemini, self.auto_new_portrait, grow=None))
+        card.add(row(label("Entrenar para", "muted"), self.auto_model, self.auto_design_button, None, self.auto_gemini, self.auto_new_portrait, self.renew_check(), grow=None))
         # Desde un video: fotogramas del personaje, recortados y descritos solos; el nombre de arriba es opcional
         # (decide la ficha; vacío, se usa el personaje que se reconozca con «(video)»).
         self.video_url = QLineEdit()
@@ -476,6 +477,14 @@ class TrainPage(Page):
         check.setChecked(gemini.entrena())
         check.setEnabled(gemini.disponible())
         check.toggled.connect(gemini.guardar_entrenar)
+        return check
+
+    def renew_check(self):
+        check = QCheckBox("Renovar solas las LoRA viejas")
+        check.setToolTip("De noche (de 1 a 7) y con la PC sin usar, reentrena hasta tres LoRA hechas con el entrenador "
+                         "anterior. Compara la nueva con la que tenías y deja la más fiel al diseño.")
+        check.setChecked(self.trainer.mejora_sola())
+        check.toggled.connect(self.trainer.mejora_sola)
         return check
 
     def show_gemini(self):
@@ -1233,6 +1242,12 @@ class TrainPage(Page):
 
     def refresh(self):
         self.trainer.finalizar(self.library, self.studio.load_catalog)
+        self.sola += 1
+        if self.sola % 20 == 0:   # cada medio minuto: retomar lo que se cortó y, de noche, renovar las LoRA viejas
+            try:
+                self.trainer.reintentar_cortado() or self.trainer.mejorar_solas(self.library)
+            except (OSError, ValueError):
+                pass
         state = self.trainer.estado()
         info, result = state["trabajo"], state["resultado"]
         running = state["corriendo"]
