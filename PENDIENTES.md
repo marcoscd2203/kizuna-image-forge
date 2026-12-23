@@ -28,8 +28,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Color de pelo: el negro, el blanco y el gris cuentan como color (`etiquetas_comunes`); un solo largo (`un_largo_de_pelo`).
 - [x] `GESTO`: `skirt_hold`, `floating_hair`, `v-shaped_eyebrows` y parecidos no van a la ficha. `pantyhose` sale si está `white_pantyhose`.
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
-- [ ] Yatogami Tenka, entrenamiento de prueba pedido por el usuario con su imagen (solo Anima): en marcha desde las 18:24. Respaldo de fichas: `personajes.json.antes-tenka`.
-- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima), encadenado detrás de Tenka con `build/entrenar_reentreno.py`. Respaldo de fichas al empezar: `personajes.json.antes-yuki-1.6.224`.
+- [ ] Yatogami Tenka (prueba pedida por el usuario, su imagen, solo Anima): primer intento cortado a las 18:44 por falta de memoria virtual; el segundo, detenido desde el celular a las 18:51 en el paso 280 de 1000. Sin LoRA ni ficha; el dataset (54 imágenes) está listo en `datos\datasets`. Falta que el usuario diga si se retoma. Respaldo: `personajes.json.antes-tenka`.
+- [ ] Entrenador: un corte por falta de memoria virtual solo dice «se cerró sin terminar»; avisar la causa y revisar la memoria libre antes de cargar el modelo.
+- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima), sin empezar (solo se hizo parte de la búsqueda); se lanza con `build/entrenar_reentreno.py`.
 - [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
 - [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
