@@ -13,7 +13,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - Compilar o publicar mandando la salida a un archivo: con `PYTHONUTF8=1`.
 - Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
 - 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
-- 1.6.225 + APK 2.73 instaladas el 23-12 a las 19:24, sin publicar: el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
+- 1.6.225 + APK 2.73 instaladas y publicadas el 23-12 (v1.6.225): el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
 - Entrenar sin abrir el programa: dejar el pedido en `datos\entrenamientos\cola.json` y correr `build\entrenar_cola.py` (no va a git): usa `Entrenador` y `finalizar` con `KIF_DATOS`, sin ventana ni código de acceso.
 - El código sin guardar de la carpeta principal es una versión anterior de esto mismo: ya está integrado.
 

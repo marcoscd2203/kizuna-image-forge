@@ -13,9 +13,9 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.225 instalada (23-12, 19:24), sin publicar. En GitHub la última es la v1.6.223 |
+| PC | 1.6.225 instalada (23-12, 19:24) y publicada en GitHub (v1.6.225, Latest) |
 | APK | 2.73 en `datos\movil` y dentro del setup |
-| Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.225 y la APK 2.73, sin subir a `main` |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
 | Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
@@ -27,7 +27,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `puente/a_mano.py`: una prenda suelta escrita a mano («jeans», «minifalda», «remera») reemplaza el traje de una pieza de la ficha, y «ropa casual» reemplaza cualquier traje. Tenka seguía con el vestido armado y Yuki con el uniforme. 7 pruebas en `pruebas/test_a_mano.py` y 7 imágenes.
 - [ ] Subir versión de PC y APK (2.74: lleva el instructivo corregido), notas, instalar con OK del usuario.
 
-## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada, sin publicar
+## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada y publicada
 
 - [x] `windows/relevo.py`: al apagar, un proceso sin ventana termina el entrenamiento y la cola, arma las fichas y se cierra. Al reabrir el programa, se lo devuelve.
 - [x] Apagar (PC y APK) avisa y deja elegir: seguir con todo, detener el que está en curso, terminar ese y detener la cola, o detener todo. La cola detenida queda en `cola-guardada.json` y vuelve al abrir el programa.
@@ -35,7 +35,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `compilar.py`: la APK publicada se compara por contenido; la 2.72 y la 2.73 pesan igual y el celular se quedaba con la vieja.
 - [x] Pruebas: 15 en `test_relevo.py`, 18 de medidas y fichas, 653.300 cruces de Escena.
 - [x] Revisión de registros: los cierres graves terminan en la 1.6.174; las LoRA de SDXL cargadas con Anima son de antes del filtro de la 1.6.210.
-- [x] Instalada a las 19:24, antes de Yuki por pedido del usuario (se frenó en la búsqueda, sin perder el pedido). Verificado: puente 200, 140 fichas, APK 2.73 igual a la compilada, cola retomada. Publicar (main + rama + release v1.6.225): OK del usuario el 23-12, cuando termine Suou Yuki.
+- [x] Instalada a las 19:24, antes de Yuki por pedido del usuario (se frenó en la búsqueda, sin perder el pedido). Verificado: puente 200, 140 fichas, APK 2.73 igual a la compilada, cola retomada. Publicada el 23-12 con el OK del usuario: main y rama en 398f32b.
 - [ ] Probar en el programa instalado y en el celular: apagar con cada opción y volver a abrir.
 - [ ] Con el programa cerrado, el celular ve el avance pero no puede cancelar.
 - [x] Louise de La Vallière: sacada la LoRA de Alina Clover (0,45) de la ficha viva, a pedido del usuario (respaldo `personajes.json.antes-louise-lora`). La ficha del repo no la tenía.
