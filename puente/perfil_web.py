@@ -18,6 +18,7 @@ from collections import Counter
 from urllib.parse import quote, urlencode
 
 from puente import medidas as _medidas
+from puente.proporciones import combinar
 from puente.medidas import (ERRORES, IDIOMAS, NAVEGADOR, PALABRAS_VACIAS, _limpio, _pagina_fandom, _pedir,
                            _wikis_fandom, leer_medidas)
 
@@ -271,14 +272,8 @@ def perfil(nombre, serie="", etiqueta="", masculino=False):
         medidas = _medidas.buscar(nombre, serie, etiqueta)
     except ERRORES:
         medidas = {}
-    fuentes = [medidas.pop("fuente")] if medidas.get("fuente") else []
     for fuente, completo, _ in hallados:
-        nuevas = {k: v for k, v in leer_medidas(completo).items() if k not in medidas}
-        if nuevas:
-            medidas.update(nuevas)
-            fuentes.append(fuente)
-    if medidas:
-        medidas["fuente"] = ", ".join(fuentes)
+        medidas = combinar(medidas, dict(leer_medidas(completo), fuente=fuente))
     # sin las oraciones de la seiyuu o el doblaje: lo que canta o actúa la actriz no es del personaje
     de_perfil = "\n".join(o for o in re.split(r"(?<=[.!?])\s+|\n", "\n".join(p for _, _, p in hallados if p))
                           if not DOBLAJE.search(o))

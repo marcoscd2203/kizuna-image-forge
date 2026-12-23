@@ -10,6 +10,7 @@ que vota el fan art, que casi siempre exagera. Orden de búsqueda, de la más co
 
 Devuelve {} si no encuentra nada. Nunca inventa: cada dato sale de un texto con su fuente.
 """
+from puente.proporciones import combinar
 import json
 import re
 from urllib.error import HTTPError, URLError
@@ -67,6 +68,17 @@ def leer_medidas(texto):
     # las webs japonesas escriben «身長：156cm» y «スリーサイズ：B79(D)/W54/H79» (dos puntos de ancho completo)
     texto = _limpio(texto).replace("：", ":").replace("／", "/")
     salida = {}
+    # Mantener separadas las cifras aproximadas para dar prioridad a datos publicados sin estimación.
+    aprox = re.compile(r"\b(?:about|approximately|approx\.?|aprox\.?|aproximadamente|estimated|estimadas?|unos)\s*|[~≈約]", re.I)
+    estimadas = [linea for linea in texto.splitlines() if aprox.search(linea) and re.search(r"\d", linea)]
+    if estimadas:
+        exactas = leer_medidas("\n".join(l for l in texto.splitlines() if l not in estimadas))
+        otras = leer_medidas(aprox.sub("", "\n".join(estimadas)))
+        faltan = sorted(otras.keys() - exactas.keys())
+        if faltan:
+            exactas.update({k: otras[k] for k in faltan})
+            exactas["estimadas"] = faltan
+        return exactas
     tres = TRES_BWH.search(texto) or TRES_NUM.search(texto)
     if tres:
         busto, cintura, cadera = (float(n) for n in tres.groups())
@@ -186,16 +198,14 @@ def _danbooru(etiqueta):
 def buscar(nombre, serie="", etiqueta=""):
     """Las medidas oficiales de un personaje, juntando las fuentes en orden (lo primero que se halla manda y lo
     demás completa lo que falte). {} si ninguna trae busto/cintura/cadera, copa o altura."""
-    medidas, fuentes, titulos = {}, [], [serie.replace("_", " ")] if serie else []
+    medidas, titulos = {}, [serie.replace("_", " ")] if serie else []
     nombre = " ".join(str(nombre or "").replace("_", " ").split())
     if not nombre:
         return {}
 
     def sumar(halladas, fuente):
-        nuevas = {k: v for k, v in halladas.items() if k not in medidas}
-        if nuevas:
-            medidas.update(nuevas)
-            fuentes.append(fuente)
+        nonlocal medidas
+        medidas = combinar(medidas, dict(halladas, fuente=fuente))
 
     try:
         halladas, de_anilist, nombre_anilist = _anilist(nombre)
@@ -204,17 +214,15 @@ def buscar(nombre, serie="", etiqueta=""):
         nombre = nombre_anilist or nombre
     except ERRORES:
         pass
-    if not {"busto", "cintura", "cadera"} <= set(medidas) or "copa" not in medidas:
+    if medidas.get("estimadas") or not {"altura", "busto", "cintura", "cadera"} <= set(medidas) or "copa" not in medidas:
         try:
             halladas, pagina = _fandom(nombre, titulos)
             sumar(halladas, pagina or "Fandom")
         except ERRORES:
             pass
-    if etiqueta and not {"busto", "cintura", "cadera"} <= set(medidas):
+    if etiqueta and (medidas.get("estimadas") or not {"altura", "busto", "cintura", "cadera"} <= set(medidas)):
         try:
             sumar(_danbooru(etiqueta), "Danbooru (wiki del personaje)")
         except ERRORES:
             pass
-    if medidas:
-        medidas["fuente"] = ", ".join(fuentes)
     return medidas

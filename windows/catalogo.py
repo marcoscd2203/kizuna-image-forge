@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDoubleSpinBox,
 from puente.escena import (CUSTOM_KEY, CUSTOM_OUTFIT, ICONS as SCENE_ICONS, LOCKED_OPTIONS, NAME_LIMIT, RANDOM_ANY,
                            SCENE_OPTIONS, TEXT_LIMIT, delete_option, option_kind, refresh_custom, restore_options,
                            save_option, scene_prompt)
+from puente.proporciones import resumen
 from puente import danbooru, para_illustrious
 from puente.biblioteca import Library, LibraryError, is_new, normalize
 from windows.disposicion import Paneles
@@ -232,6 +233,9 @@ class FichaDialog(QDialog):
         form.addLayout(row(None, self.build_illustrious, grow=0))
         form.addLayout(field("LoRA para WAI / Illustrious", self.loras_wai))
         form.addWidget(divider())
+        medidas = QPlainTextEdit(resumen(self.entry.get("medidas")), readOnly=True)
+        medidas.setFixedHeight(62)
+        form.addLayout(field("Medidas", medidas))
         form.addLayout(field("Notas", self.notes))
         self.message = label("", "error")
         cancel = button("Cancelar", None, "ghost")
@@ -707,7 +711,7 @@ class Catalog(Page):
         if entry["negativo"] or entry["ropa_negativo"]:
             text += "\n\nNegativo: " + ", ".join(part for part in (entry["negativo"], entry["ropa_negativo"]) if part)
         self.tags.setPlainText(text)
-        self.notes.setPlainText(entry["notas"])
+        self.notes.setPlainText(resumen(entry.get("medidas")) + "\n" + entry["notas"])
         self.update_add_button()
 
     # Menú contextual ------------------------------------------------------------

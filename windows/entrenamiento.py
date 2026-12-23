@@ -23,6 +23,8 @@ from urllib.request import Request, urlopen
 
 from puente.procesos import (congelar, entrenamiento_activo, fase_entrenamiento, marca_entrenamiento,
                              progreso_entrenamiento, terminar, vivo)
+from puente.proporciones import (COPAS, ALTURA_PETITE, ALTURA_ALTA, CUERPO_DESCRIPCION,
+                                 cuerpo_por_medidas, combinar, actualizar, campos)
 from windows.deteccion import models_folder
 
 EXTENSIONES = (".png", ".jpg", ".jpeg", ".webp")
@@ -273,68 +275,6 @@ def mismo_pedido(a, b):
     return a == b or (nombre(a) == nombre(b) and ("(" not in a or "(" not in b or a == b))
 
 
-COPAS = "AA A B C D E F G H I J K".split()
-ALTURA_PETITE, ALTURA_ALTA = 155, 168   # cm
-
-
-def cuerpo_por_medidas(medidas):
-    """Medidas oficiales (busto, cintura y cadera en cm y la copa) a etiquetas Danbooru del cuerpo: (positivas,
-    negativo). Nibutani Shinka, 86-57-83 copa E: large_breasts y narrow_waist; sin cadera ancha ni muslos gruesos
-    (la cadera es menor que el busto) y sin exagerar el pecho."""
-    medidas = medidas if isinstance(medidas, dict) else {}
-    copa = str(medidas.get("copa") or "").strip().upper()
-    try:
-        busto, cintura, cadera = (float(medidas.get(k) or 0) for k in ("busto", "cintura", "cadera"))
-    except (TypeError, ValueError):
-        busto = cintura = cadera = 0
-    nivel = COPAS.index(copa) if copa in COPAS else -1
-    # Sin copa: la diferencia busto-cintura da una idea. Ichinose Honami (95-61, copa F oficial) caía en «enorme»
-    # con el corte viejo de 34 cm y la ficha salía con el busto exagerado (11-12-2026): hasta F es «large».
-    if busto and cintura:
-        diferencia = busto - cintura
-        # Horikita 79-54 (25) y Kei 76-54 (22) son medianas; Ichinose 95-61 (34, copa F) grande
-        por_diferencia = 1 if diferencia < 18 else 2 if diferencia < 21 else 3 if diferencia < 28 else 5 if diferencia < 37 else 8
-        # una copa que no cuadra con las medidas es un error de lectura: Nico Yazawa, 74-57-79, salía «copa E» por un
-        # «(E)» suelto de la wiki francesa (22-12-2026). Horikita (79-54, D) e Ichinose (95-61, F) quedan con la suya.
-        if nivel < 0 or abs(nivel - por_diferencia) >= 2:
-            nivel = por_diferencia
-    if nivel < 0 and busto:               # solo el busto (pocas wikis traen más): por centímetros
-        nivel = 1 if busto < 76 else 2 if busto < 80 else 3 if busto < 83 else 5 if busto < 100 else 8
-    # Como etiqueta Danbooru: AA plano, A-B chico, C-D mediano, E-G grande, H o más enorme. Horikita es B79 copa D
-    # según la web oficial (you-zitsu.com) y se ve mediana; Ichinose, copa F, grande
-    positivas, negativas = [], []
-    if nivel >= 0:
-        if nivel <= 2:
-            positivas, negativas = ["flat_chest" if nivel == 0 else "small_breasts"], ["large_breasts", "huge_breasts", "gigantic_breasts"]
-        elif nivel <= 4:
-            positivas, negativas = ["medium_breasts"], ["large_breasts", "huge_breasts", "gigantic_breasts"]
-        elif nivel <= 7:
-            positivas, negativas = ["large_breasts"], ["flat_chest", "small_breasts", "huge_breasts", "gigantic_breasts"]
-        else:
-            positivas, negativas = ["huge_breasts"], ["flat_chest", "small_breasts", "gigantic_breasts"]
-    if cintura and cintura <= 58:
-        positivas.append("narrow_waist")
-    # La altura oficial (pedido del 22-12-2026: «que las proporciones sean las correctas, basado en su diseño»): las
-    # wikis casi siempre la traen aunque falten las tres medidas. Yukina, 155 cm, es petite (el usuario, 12-12-2026).
-    try:
-        altura = float(medidas.get("altura") or 0)
-    except (TypeError, ValueError):
-        altura = 0
-    if 120 <= altura <= ALTURA_PETITE:
-        positivas.append("petite")
-        negativas.append("tall_female")
-    elif altura >= ALTURA_ALTA:
-        positivas.append("tall_female")
-        negativas.append("petite")
-    if cadera and busto:
-        # cadera ancha de verdad (88 cm o más): Sakayanagi, 70-54-77, es menuda aunque la cadera pase al busto
-        if cadera >= 88 and (cadera >= busto + 4 or (cintura and cadera - cintura >= 33)):
-            positivas.append("wide_hips")
-        else:
-            negativas += ["wide_hips", "thick_thighs", "plump"]
-    return positivas, ", ".join(dict.fromkeys(negativas))
-
-
 MEDIDAS_NOTA = re.compile(r"^.*(?:medidas|busto corregido).*$", re.IGNORECASE | re.MULTILINE)
 
 
@@ -356,10 +296,6 @@ def medidas_de_notas(notas):
             salida["altura"] = int(altura.group(1))
         return salida
     return {}
-
-
-CUERPO_DESCRIPCION = re.compile(r"^\(?(flat_chest|small_breasts|medium_breasts|large_breasts|huge_breasts|gigantic_breasts|"
-                                r"narrow_waist|wide_hips|thick_thighs|curvy|plump|petite|tall_female)(:[\d.]+\))?$")
 
 
 COLOR_RASGO = re.compile(r"^(?:light_|dark_)?(?:black|brown|blonde|red|orange|pink|purple|blue|aqua|green|white|grey|"
@@ -392,22 +328,27 @@ def aplicar_medidas(carpeta):
     medidas = leer_json(carpeta / "medidas.json") if (carpeta / "medidas.json").is_file() else None
     hoja = leer_json(carpeta / "ficha-usuario.json") if (carpeta / "ficha-usuario.json").is_file() else None
     if isinstance(hoja, dict) and isinstance(hoja.get("medidas"), dict) and hoja["medidas"]:
-        medidas = hoja["medidas"]   # las de la hoja que pasó el usuario mandan sobre las de la web
+        medidas = combinar(dict(hoja["medidas"], fuente="hoja del usuario"), medidas)   # las de la hoja que pasó el usuario mandan sobre las de la web
     positivas, negativo = cuerpo_por_medidas(medidas) if medidas else cuerpo_por_escaneo(carpeta)
     if medidas and not any(medidas.get(k) for k in ("busto", "copa", "cintura")):
         # solo la altura: el busto sale de lo que ve el escaneo en las imágenes oficiales
         del_escaneo, negativo_escaneo = cuerpo_por_escaneo(carpeta)
         positivas = del_escaneo + [t for t in positivas if t not in del_escaneo]
         negativo = ", ".join(dict.fromkeys(t.strip() for t in f"{negativo_escaneo}, {negativo}".split(",") if t.strip()))
-    if not positivas:
+    if medidas and not any(t in TALLES for t in positivas):
+        positivas += [t for t in medidas.get("proporciones", []) if t in TALLES]
+    if not medidas and not positivas:
         return ""
+    medidas = dict(medidas or {}, proporciones=positivas)
+    escribir_json(carpeta / "medidas.json", medidas)
     for txt in carpeta.glob("*.txt"):
-        if txt.name in ("trajes.txt",):
+        if txt.name == "trajes.txt":
             continue
-        partes = [t.strip() for t in txt.read_text(encoding="utf-8-sig").split(",") if t.strip()]
-        partes = [t for t in partes if not CUERPO_DESCRIPCION.match(t.replace(" ", "_").lower())]
-        donde = next((i + 1 for i, t in enumerate(partes) if t.lower() == "solo"), min(len(partes), 2))
-        txt.write_text(", ".join(partes[:donde] + positivas + partes[donde:]), encoding="utf-8")
+        original = txt.read_text(encoding="utf-8-sig")
+        ficha = {"positivo": original}
+        actualizar(ficha, medidas)
+        if ficha["positivo"] != original:
+            txt.write_text(ficha["positivo"], encoding="utf-8")
     return negativo
 
 
@@ -759,6 +700,10 @@ class Entrenador:
                 raise Existe(f"Ya existe {' y '.join(existentes)}. ¿Reemplazar cuando termine?")
             if destino == "checkpoint":
                 filename = target_wai.name
+            if o.get("ficha") and not o.get("preparado"):
+                self._buscar_medidas(Path(carpeta), nombre, "", "")
+                self._medidas_de_ficha(carpeta, {"ficha": {"id": o["ficha"]}})
+                o = dict(o, negativo=aplicar_medidas(carpeta) or o.get("negativo"))
             job = self.jobs / f"{time.strftime('%Y%m%d-%H%M%S')}-{Path(filename).stem}"
             job.mkdir(parents=True, exist_ok=True)
             log = job / "registro.log"
@@ -1717,13 +1662,14 @@ class Entrenador:
             return
         fichas = leer_json(self.jobs.parent / "personajes.json") or []
         entry = next((f for f in fichas if isinstance(f, dict) and f.get("id") == ident), None)
-        medidas = medidas_de_notas((entry or {}).get("notas") or "")
+        medidas = combinar(dict(medidas_de_notas((entry or {}).get("notas") or ""), fuente="ficha (el usuario)"),
+                           (entry or {}).get("medidas"))
         if not medidas:
             return
         destino = Path(carpeta) / "medidas.json"
         previas = leer_json(destino) if destino.is_file() else {}
         previas = previas if isinstance(previas, dict) else {}
-        juntas = {**{k: v for k, v in previas.items() if k != "fuente"}, **medidas, "fuente": "ficha (el usuario)"}
+        juntas = combinar(medidas, previas)
         if juntas != previas:
             escribir_json(destino, juntas)
             self._etapa("Medidas de la ficha: " + ", ".join(f"{k} {v}" for k, v in medidas.items()) + ".")
@@ -1736,10 +1682,12 @@ class Entrenador:
         self._leer_hojas(carpeta, nombre, etiqueta)
         previo = leer_json(de_perfil) if de_perfil.is_file() else None
         previo = previo if isinstance(previo, dict) else {}
-        completo = previo.get("personalidad") and previo.get("rutina") and \
-            any(k in (previo.get("medidas") or {}) for k in ("busto", "copa"))
-        if completo or destino.is_file() and previo.get("personalidad") and previo.get("rutina"):
-            return  # ya está todo: no se repite en cada reentreno; si faltaba algo, se vuelve a buscar y se completa
+        locales = leer_json(destino) if destino.is_file() else {}
+        guardadas = combinar(locales, previo.get("medidas"))
+        if guardadas and guardadas != locales:
+            escribir_json(destino, guardadas)
+        if previo.get("personalidad") and previo.get("rutina") and campos <= guardadas.keys() and not guardadas.get("estimadas"):
+            return
         self._etapa(f"Buscando medidas, personalidad y rutina de «{nombre}» (AniList, Fandom, Baidu Baike, Danbooru)…",
                     nombre=nombre)
         try:
@@ -1752,14 +1700,14 @@ class Entrenador:
             if previo.get(campo):
                 hallado[campo] = completar_linea(previo[campo], hallado.get(campo) or "") if hallado.get(campo) \
                     else previo[campo]
-        hallado["medidas"] = {**(hallado.get("medidas") or {}), **(previo.get("medidas") or {})} \
-            if any(k in (previo.get("medidas") or {}) for k in ("busto", "copa")) else (hallado.get("medidas") or previo.get("medidas") or {})
+        hallado["medidas"] = combinar(previo.get("medidas"), hallado.get("medidas"))
         medidas = hallado.get("medidas") or {}
         escribir_json(de_perfil, {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")})
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
-        if not destino.is_file() and any(k in medidas for k in ("busto", "copa", "altura")):
+        medidas = combinar(locales, medidas)
+        if medidas and medidas != locales:
             escribir_json(destino, medidas)
             self._etapa(f"Medidas de «{nombre}»: " + ", ".join(f"{k} {v}" for k, v in medidas.items() if k != "fuente")
                         + f" ({medidas.get('fuente', '')}).", nombre=nombre)
@@ -2234,7 +2182,7 @@ class Entrenador:
                 self.iniciar({"carpeta": str(carpeta), "nombre": nombre, "base": base,
                               "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
                               "gemini": tarea.get("gemini"), "destino": tarea.get("destino"), "identidad": identidad,
-                              "etiqueta": etiqueta,
+                              "etiqueta": etiqueta, "preparado": True,
                               "anterior": anterior[0] if anterior[1] else "", "fuerza_anterior": anterior[1],
                               "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
@@ -2837,6 +2785,8 @@ class Entrenador:
     @staticmethod
     def asignar(info, library, load_catalog):
         load_catalog()
+        carpeta = info.get("carpeta")
+        medidas = leer_json(Path(carpeta) / "medidas.json") if carpeta else {}
         target = info.get("ficha")
         if not target:
             return ""
@@ -2873,6 +2823,7 @@ class Entrenador:
                 entry["notas"] = Entrenador.notas_con_perfil(entry["notas"], info)
                 entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
                 entry = Entrenador.trajes_de_ficha(entry, info)
+                actualizar(entry, medidas)
                 entry["danbooru"] = prompt_danbooru(entry)
                 entry = library.save_character(entry)
                 Entrenador.diseno_del_anime(library, entry["id"], info, nueva=True)
@@ -2890,6 +2841,7 @@ class Entrenador:
                 # Anima no cambian; lo que WAI necesite distinto va en su propio ajuste (gemini_vision.revisar_wai)
                 entry["loras"] = [x for x in entry["loras"] if x["nombre"] != lora["nombre"]] + [lora]
                 entry["illustrious_ajuste"] = info.get("wai_medido") or {}
+                actualizar(entry, medidas)
                 library.save_character(entry)
                 Entrenador.diseno_del_anime(library, entry["id"], info)
                 return f"LoRA de WAI sumada a la ficha «{entry['nombre']}»."
@@ -2959,22 +2911,6 @@ class Entrenador:
                 donde = viejos[0] if viejos else len(tags)
                 tags = [t for i, t in enumerate(tags) if i not in viejos]
                 tags[min(donde, len(tags)):min(donde, len(tags))] = [r for r in nuevos_peinados if r not in tags]
-            # medidas oficiales en el dataset: el cuerpo de la ficha es el de las medidas
-            medidas = leer_json(Path(str(info.get("carpeta") or "")) / "medidas.json") if info.get("carpeta") else None
-            if medidas:
-                positivas, negativo_cuerpo = cuerpo_por_medidas(medidas)
-                # con solo la altura, el busto que ya traía la ficha queda: se cambia solo la estatura
-                solo_altura = not any(medidas.get(k) for k in ("busto", "copa", "cintura"))
-
-                def del_cuerpo(t):
-                    t = t.strip().strip("()").split(":")[0].replace(" ", "_").lower()
-                    return t in ("petite", "tall_female") if solo_altura else bool(CUERPO_DESCRIPCION.match(t))
-                tags = [t for t in tags if not del_cuerpo(t)]
-                donde = next((i + 1 for i, t in enumerate(tags) if t.lower() == trigger.lower()), len(tags))
-                tags = tags[:donde] + positivas + tags[donde:]
-                entry["negativo"] = unir_etiquetas(", ".join(
-                    t for t in str(entry.get("negativo") or "").split(",")
-                    if t.strip() and not del_cuerpo(t)), negativo_cuerpo)
             entry["positivo"] = ", ".join(dict.fromkeys(tags))
             # la ropa nueva más completa que la de la ficha (que solo la contiene): la del diseño original detallada
             vieja = {pelada(t) for t in str(entry.get("ropa") or "").split(",") if t.strip()}
@@ -3009,6 +2945,7 @@ class Entrenador:
             if falsos:
                 entry["positivo"] = sin_falsos(entry["positivo"], falsos)
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
+            actualizar(entry, medidas)
             entry["danbooru"] = prompt_danbooru(entry, previa)
             if falsos:
                 entry["danbooru"] = sin_falsos(entry["danbooru"], falsos)

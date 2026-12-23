@@ -1283,6 +1283,28 @@ def to_danbooru(value, family="anima"):
     return ", ".join({to_tag(part): part for part in reversed(out)}[key] for key in dict.fromkeys(map(to_tag, out)))
 
 
+def respetar_figuras(positive, negative, identidades):
+    """Restituye las proporciones junto al identificador propio, sin vetar las de otro personaje."""
+    if not identidades:
+        return positive, negative
+    originales = [split(texto) for texto in identidades]
+    etiquetas = [{to_tag(t) for t in grupo} for grupo in originales]
+    partes = [t for t in split(positive) if not FIGURE_TAG.fullmatch(to_tag(t))]
+    permitidas = set()
+    for i, grupo in enumerate(originales):
+        figura = {to_tag(t): t for t in grupo if FIGURE_TAG.fullmatch(to_tag(t))}
+        if not figura:
+            continue
+        permitidas.update(figura)
+        propias = etiquetas[i].difference(*(otras for j, otras in enumerate(etiquetas) if j != i))
+        ancla = next((to_tag(t) for t in grupo if to_tag(t) in propias and to_tag(t) not in figura
+                      and any(to_tag(x) == to_tag(t) for x in partes)), None)
+        donde = next((j + 1 for j, t in enumerate(partes) if to_tag(t) == ancla), len(partes))
+        partes[donde:donde] = figura.values()
+    negativos = [t for t in split(negative) if to_tag(t) not in permitidas]
+    return ", ".join(partes), ", ".join(negativos)
+
+
 def condition_scene(positive, negative, choices, seed, original_outfit="", character_text="", fichas=None,
                     family="anima", original_outfit_negative="", lora_bias=(), guidance=None, baked_outfit=False, hand_solved=False,
                     routine=(), asked_tags=None):
@@ -1306,6 +1328,9 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     # «Bikini (aleatorio)» sortea según la figura de la ficha (pecho, menuda): lo que le queda a cada personaje
     figure = {to_tag(part) for part in split(character_text) if FIGURE_TAG.match(to_tag(part))}
     raw = scene_tags(choices, rng, routine, figure)
+    if character_text:
+        raw = {k: ", ".join(t for t in split(v) if not FIGURE_TAG.fullmatch(to_tag(t)))
+               for k, v in raw.items()}
     current = ", ".join(raw.values())
     positive = drop_stale_scene(positive, f"{current}, {to_danbooru(current, family)}", character_text, choices)
     pose_name = choices.get("pose")
@@ -1827,7 +1852,8 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     parts = arrange(base, character_text, scene_parts)
     if hair_down:
         parts = _loose_hair(parts)
-    return ", ".join(parts), ", ".join(negative_tags)
+    return respetar_figuras(", ".join(parts), ", ".join(negative_tags),
+                            [character_text] if character_text else [])
 
 
 def _loose_hair(parts):

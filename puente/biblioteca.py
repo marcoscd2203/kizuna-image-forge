@@ -100,7 +100,7 @@ def normalize(entry):
     if not created and not entry.get("id"):
         created = int(time.time())
     return {"id": entry.get("id") or uuid.uuid4().hex[:12], "nombre": str(entry.get("nombre", "")).strip(),
-            "creado": created,
+            "creado": created, "medidas": dict(entry["medidas"]) if isinstance(entry.get("medidas"), dict) else {},
             "positivo": str(entry.get("positivo", "")), "ropa": str(entry.get("ropa", "")),
             "danbooru": str(entry.get("danbooru", "")),
             # «laila_(girumasu), serie»: quién es en Danbooru, elegido al entrenarlo; con el nombre solo hay homónimos
@@ -249,8 +249,15 @@ class Library:
                 if seen is None:
                     seen = set(have)
                 new = [entry for entry in data if entry["id"] not in have and entry["id"] not in seen]
-                if new:
-                    write_json(self.characters_file, [normalize(e) for e in current if isinstance(e, dict)] + new)
+                # Incorporar solo las medidas ausentes. El resto de cada ficha local queda intacto.
+                medidas = {e["id"]: e["medidas"] for e in data if e.get("medidas")}
+                completadas = False
+                for entrada in current:
+                    if isinstance(entrada, dict) and not entrada.get("medidas") and entrada.get("id") in medidas:
+                        entrada["medidas"] = medidas[entrada["id"]]
+                        completadas = True
+                if new or completadas:
+                    write_json(self.characters_file, current + new)
                 ids = {entry["id"] for entry in new}
             else:
                 new, ids = data, None
@@ -347,6 +354,7 @@ class Library:
     def save_character(self, entry):
         if not isinstance(entry, dict):
             raise LibraryError("Ficha inválida.")
+        sin_medidas = "medidas" not in entry
         sin_ajuste = "illustrious_ajuste" not in entry   # un celular viejo no lo conoce: no se pierde al guardar
         sin_identidad = "identidad" not in entry
         entry = normalize(entry)
@@ -362,6 +370,8 @@ class Library:
                 entries.append(entry)
             else:
                 entry["retrato"] = entries[old]["retrato"]
+                if sin_medidas:
+                    entry["medidas"] = entries[old].get("medidas", {})
                 if sin_ajuste:
                     entry["illustrious_ajuste"] = entries[old].get("illustrious_ajuste") or {}
                 if sin_identidad and entry["nombre"] == entries[old]["nombre"]:
