@@ -27,6 +27,8 @@ MAXIMO = 30
 LADO_MINIMO = 320
 DUPLICADA = 0.02     # dos recortes más cerca que esto son el mismo cuadro
 OTRAS_PERSONAS = {"1boy", "2boys", "multiple_boys", "2girls", "3girls", "multiple_girls", "multiple_others"}
+PERSONA = {"1girl", "1boy", "1other", *OTRAS_PERSONAS}
+FOTO = {"photo_(medium)", "cosplay_photo", "realistic", "photorealistic", "photo_background"}
 REFERENCIAS = ("oficial-web-", "oficial-anime-", "referencia-")
 
 
@@ -37,7 +39,9 @@ def etapa(texto):
 def bajar(url):
     # direcciones con espacios o letras japonesas: codificadas, urlopen no las acepta tal cual
     url = urllib.parse.quote(str(url).strip(), safe="%/:=&?~#+!$,;'@()*[]")
-    pedido = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+    # Danbooru rechaza (403) al que dice ser un navegador y no lo es
+    agente = "KizunaImageForge" if "donmai.us/" in url else "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+    pedido = urllib.request.Request(url, headers={"User-Agent": agente})
     with urllib.request.urlopen(pedido, timeout=20) as respuesta:
         return respuesta.read()
 
@@ -75,6 +79,12 @@ def describir(imagenes, herramientas):
         generales, _ = wd(imagen_de(imagen.read_bytes()))
         etiquetas = [t.strip() for t in vd.leyenda(generales, None).split(",") if t.strip() != "anime_screencap"]
         imagen.with_suffix(".txt").write_text(", ".join([*etiquetas, "official_art"]), encoding="utf-8")
+
+
+def con_recortes(imagenes, vd, detector):
+    """Las imágenes del diseño y sus recortes de retrato y medio cuerpo: una escena de la cintura para arriba se
+    compara con la misma parte del diseño, no con la figura entera (la pollera y las medias que no se ven restaban)."""
+    return list(imagenes) + [r for i in imagenes[:4] for r, tipo in vd.recortes(i, detector) if tipo != "sin_cara"]
 
 
 class MismoTraje:
@@ -116,7 +126,9 @@ class MismoTraje:
         color, rasgos, mala = self.firma(rgb)
         c = max(float(self.np.minimum(color, r[0]).sum()) for r in self.refs)
         g = max(float(rasgos @ r[1]) for r in self.refs)
-        return (c >= self.COLOR and g >= self.RASGOS and mala < 0.5, c >= self.IGUAL and g >= self.IGUAL and mala < 0.3,
+        # de noche o con luz cálida cambian los colores y no las prendas: con las mismas prendas alcanza menos color
+        color_ok = c >= self.COLOR or (c >= 0.43 and g >= 0.86)
+        return (color_ok and g >= self.RASGOS and mala < 0.5, c >= self.IGUAL and g >= self.IGUAL and mala < 0.3,
                 c >= 0.985 and g >= 0.985)
 
 
@@ -225,10 +237,20 @@ def main():
     ya = {p.stem.replace("oficial-web-", "captura-oficial-") if p.stem.startswith("oficial-web-") else p.stem
           for patron in ("captura-oficial-*.png", "oficial-web-*.png") for p in carpeta.glob(patron)}
     ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas))
-    vr = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
-    detector = cv2.CascadeClassifier(str(herramientas / "modelos" / "animeface.xml"))
     etiquetador = vd.Etiquetador(herramientas / "modelos" / "wd-vit-tagger-v3.onnx",
                                  herramientas / "modelos" / "wd-vit-tagger-v3.csv")
+    # un ícono o un objeto bajado de su página («oficial-web-» sin nadie: el martillo de la web de Laila) no es el
+    # personaje: ni sirve de referencia ni se entrena
+    for r in [r for r in refs if r.stem.startswith("oficial-web-") and "danbooru" not in r.stem]:
+        rgb = imagen_de(r.read_bytes())
+        if min(rgb.shape[:2]) < LADO_MINIMO or not PERSONA & set(etiquetador(rgb)[0]):
+            refs.remove(r)
+            r.unlink(missing_ok=True)
+            r.with_suffix(".txt").unlink(missing_ok=True)
+    if not refs:
+        return
+    vr = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
+    detector = cv2.CascadeClassifier(str(herramientas / "modelos" / "animeface.xml"))
     hallados = []   # (distancia, nombre, recorte, vector)
     for i, url in enumerate(urls, 1):
         if i % 25 == 0:
@@ -267,12 +289,17 @@ def main():
     # con el diseño a la vista, de las webs entra solo ese traje
     diseno = [r for r in refs if r.stem.startswith("referencia-")] or \
         ([r for r in refs if r.stem.startswith("oficial-web-danbooru")] if o.version else [])
-    traje = MismoTraje(herramientas, etiquetador, [imagen_de(r.read_bytes()) for r in diseno[:12]]) if diseno and hallados else None
+    traje = MismoTraje(herramientas, etiquetador, con_recortes([imagen_de(r.read_bytes()) for r in diseno[:12]], vd, detector)) \
+        if diseno and hallados else None
     otros = 0
     for distancia, nombre, recorte, vector in hallados:
         if guardados >= o.maximo:
             break
         if any((1 - float(vector @ w)) / 2 < DUPLICADA for w in vectores):
+            continue
+        generales, _ = etiquetador(recorte)
+        # una pluma o un pergamino también dan «parecido» CCIP; las fotos de cosplay no son el dibujo
+        if not PERSONA & set(generales) or FOTO & set(generales):
             continue
         if traje is not None:
             sirve, igual, copia = traje.comparar(recorte)
@@ -281,7 +308,6 @@ def main():
                 continue
             if igual:   # el arte oficial de este mismo diseño: pesa como tal
                 nombre = nombre.replace("captura-oficial-", "oficial-web-")
-        generales, _ = etiquetador(recorte)
         if OTRAS_PERSONAS & set(generales):
             continue
         if vd.con_texto(generales):

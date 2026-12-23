@@ -1531,6 +1531,7 @@ class Entrenador:
         python, script = self.paths()[0], script_entrenador("capturas_oficiales.py")
         if not python or not Path(python).is_file() or not script.is_file():
             return
+        sitio, hallado = "", {}
         try:
             from puente.fuentes_extra import official_images, official_site, official_stills, resolve, resolve_for
             hallado = resolve_for(consulta, etiqueta, serie)
@@ -1565,6 +1566,15 @@ class Entrenador:
             pass
         hojas = [p.resolve().as_uri() for p in sorted((Path(carpeta) / "hojas").glob("*"))
                  if p.suffix.lower() in EXTENSIONES] if (Path(carpeta) / "hojas").is_dir() else []
+        videos = self._video_oficial(carpeta, nombre, sitio, hallado) if not year_of(etiqueta) else []
+        # un secundario casi no tiene dibujos a solas (Laila: 1 de 25): se lo recorta de los dibujos con otros
+        if etiqueta and not year_of(etiqueta) and len(imagenes(carpeta)) < 30:
+            try:
+                from puente.fuentes_extra import danbooru_groups
+                escenas = danbooru_groups(etiqueta) + list(escenas or [])
+            except (OSError, ValueError):
+                pass
+        escenas = videos + list(escenas or [])
         escenas = hojas + list(getattr(self, "paginas_diseno", None) or []) + list(escenas or [])
         if not escenas and not con_diseno(carpeta):   # sin escenas igual se separan las vistas de la hoja del usuario
             return
@@ -1593,6 +1603,52 @@ class Entrenador:
             proceso.wait()
         finally:
             self.subproceso = 0
+            shutil.rmtree(self._carpeta_videos(), ignore_errors=True)
+
+    def _carpeta_videos(self):
+        return self.jobs.parent / "herramientas" / "video-oficial"
+
+    def _video_oficial(self, carpeta, nombre, sitio, hallado):
+        """Fotogramas del video oficial del personaje y de los avances de cada episodio, para el que tiene pocas imágenes: un secundario casi no sale en
+        las escenas de la web ni tiene dibujos a solas (Laila juntaba 6 de las 12 que hacen falta), pero su anime suele
+        tener un video de presentación suyo. Pasan por el mismo filtro de parecido y de traje que las escenas."""
+        if not sitio or not hallado.get("nativo") or len(imagenes(carpeta)) >= 30:
+            return []
+        from puente.fuentes_extra import episode_videos, official_videos
+        destino, salida = self._carpeta_videos(), []
+        shutil.rmtree(destino, ignore_errors=True)
+        try:
+            enlaces = official_videos(sitio, hallado.get("nombres") or [], hallado["nativo"])
+            enlaces = list(dict.fromkeys(enlaces + episode_videos(sitio)))
+        except (OSError, ValueError):
+            return []
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+        for i, enlace in enumerate(enlaces):
+            parte = destino / f"web-{i}"
+            destino.mkdir(parents=True, exist_ok=True)
+            self._etapa(f"Mirando los videos oficiales del anime de «{nombre}»… {i + 1} de {len(enlaces)}", nombre=nombre)
+            try:
+                proceso = subprocess.Popen([self.paths()[0], "-s", "-X", "utf8", "-u",
+                                            str(script_entrenador("video_dataset.py")), "--url", enlace,
+                                            "--salida", str(parte), "--herramientas",
+                                            str(self.jobs.parent / "herramientas"), "--crudo"],
+                                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                           env=env, text=True, encoding="utf-8", errors="replace",
+                                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            except OSError:
+                break
+            self.subproceso = proceso.pid
+            try:
+                for linea in proceso.stdout:
+                    if self.cancelar_auto:
+                        terminar(proceso.pid, 5)
+                        raise Cancelado()
+                proceso.wait()
+            finally:
+                self.subproceso = 0
+            if parte.is_dir():
+                salida += [p.resolve().as_uri() for p in sorted(parte.iterdir()) if p.suffix.lower() in EXTENSIONES]
+        return salida
 
     def _medidas_de_ficha(self, carpeta, tarea):
         """En un reentreno, las medidas que el usuario escribió en las notas de la ficha («Medidas oficiales (dadas por

@@ -182,8 +182,17 @@ def actualizar_yt_dlp(lib, dias=7):
         edad = (datetime.date.today() - datetime.date(*version)).days
     except ValueError:
         return
-    if edad < dias:
+    marca = Path(lib).parent / "yt-dlp-revisado.txt"
+    try:
+        revisado = time.time() - marca.stat().st_mtime < 86400
+    except OSError:
+        revisado = False
+    if edad < dias or revisado:   # una vez por día: con varios videos seguidos se reinstalaba en cada uno
         return
+    try:
+        marca.write_text("Última búsqueda de una versión nueva de yt-dlp.", encoding="utf-8")
+    except OSError:
+        pass
     etapa("Actualizando el descargador de video…")
     resultado = subprocess.run([sys.executable, "-s", "-m", "pip", "install", "--disable-pip-version-check", "-q",
                                 "--no-deps", "--upgrade", "--target", str(lib), "yt-dlp"],
@@ -745,6 +754,28 @@ def guardar(elegidos, principales, salida, personaje=""):
             avance(5, i / len(elegidos))
 
 
+def guardar_crudos(archivo, detector, salida):
+    """Los fotogramas distintos con alguna cara, enteros: quién es cada una lo decide capturas_oficiales.py contra el
+    diseño (aquí ganaría el personaje que más sale, y en el video de Laila ese es otro)."""
+    import cv2
+    import numpy as np
+    previo, guardados = None, 0
+    for segundo, _, rgb in fotogramas(archivo):
+        chico = cv2.resize(rgb, (64, 36), interpolation=cv2.INTER_AREA).astype(np.float32)
+        if previo is not None and float(np.abs(chico - previo).mean()) < 6:
+            continue
+        gris = cv2.equalizeHist(cv2.cvtColor(cv2.resize(rgb, (960, int(960 * rgb.shape[0] / rgb.shape[1]))),
+                                             cv2.COLOR_RGB2GRAY))
+        if not len(detector.detectMultiScale(gris, scaleFactor=1.06, minNeighbors=4, minSize=(32, 32))):
+            continue
+        previo = chico
+        ok, jpg = cv2.imencode(".jpg", rgb[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 96])
+        if ok:
+            (salida / f"fotograma-{int(segundo * 100):06d}.jpg").write_bytes(jpg.tobytes())
+            guardados += 1
+    return guardados
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", required=True)
@@ -752,6 +783,8 @@ def main():
     parser.add_argument("--herramientas", required=True)
     parser.add_argument("--personaje", default="")
     parser.add_argument("--cantidad", type=int, default=60)
+    parser.add_argument("--minimo", type=int, default=12, help="con menos fotogramas distintos, falla")
+    parser.add_argument("--crudo", action="store_true", help="solo los fotogramas con caras, sin elegir personaje")
     o = parser.parse_args()
 
     herramientas = Path(o.herramientas)
@@ -768,6 +801,10 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="video-", dir=herramientas))
     try:
         archivo, titulo = bajar_video(o.url.strip(), tmp)
+        if o.crudo:
+            print("RESULTADO " + json.dumps({"ok": True, "cantidad": guardar_crudos(
+                archivo, cv2.CascadeClassifier(str(caras_xml)), salida)}), flush=True)
+            return
         duracion, ancho, alto, fps = datos_video(archivo)
         if duracion > MAXIMO_MINUTOS * 60:
             esperados = MAXIMO_MINUTOS * 120
@@ -809,9 +846,9 @@ def main():
         if motivos:
             detalle("Descartados: " + " · ".join(f"{n} {m}" for m, n in motivos.most_common() if n) + ".")
         detalle(f"{len(unicos)} recortes distintos del personaje.")
-        if len(unicos) < 12:
-            raise RuntimeError(f"Solo se encontraron {len(unicos)} fotogramas distintos del personaje; hacen falta "
-                               "12. Probá con un video donde aparezca más.")
+        if len(unicos) < o.minimo:
+            raise RuntimeError(f"Solo se encontraron {len(unicos)} fotogramas distintos del personaje; hacen falta {o.minimo}. "
+                               "Probá con un video donde aparezca más.")
         elegidos = repartir(unicos, o.cantidad)
         tipos = Counter(c["tipo"] for c in elegidos)
         detalle(f"Elegidos: {len(elegidos)} · del {reloj(elegidos[0]['segundo'])} al {reloj(elegidos[-1]['segundo'])}"

@@ -17,10 +17,18 @@
 | APK | 2.71, publicada en `datos\movil` (23-12); «Agregar personaje» necesita la PC en la 1.6.216 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
-| Entrenamientos | ninguno en curso; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
+| Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.217: EN CURSO (23-12-2026), sin compilar
+
+- [x] Prompteador medido con 108 ideas: 60 (de 27 bien a 59) y 48 nuevas que no había visto (47). «Hinata Hyuga», «Tanjiro», «Ryuko Matoi» (vocales largas y los dos órdenes), «Miku Nakano» ya no es Hatsune Miku, «sin lentes» no pone lentes, «barco/fiesta/piso/té/cola» traducidos (el traductor va fijo en castellano), «Zelda con el pelo corto» le gana a su diseño, y Danbooru se reintenta ante un 429.
+- [x] Entrenador, personajes secundarios (Laila: 6 imágenes de las 12 que hacen falta): escenas de la web oficial sin extensión de archivo (se perdían todas), dibujos de Danbooru con más gente (recortados), video oficial del personaje (`official_videos`, `_video_oficial`), descarga de Danbooru sin 403, y el filtro de traje compara medio cuerpo con medio cuerpo. Plumas, pergaminos y fotos de cosplay quedan afuera.
+- [ ] Laila entrenada (Anima + WAI) y revisada contra el arte oficial.
+- [ ] Tanda 1 de LoRA viejas (OK del usuario, unas pocas por noche): Suou Yuki y Hoshimachi Suisei. Las 27 marcadas «antigua» las da `Entrenador.reentrenables`.
+- [ ] Prueba con imágenes, compilar, instalar, verificar y pedir el OK para publicar.
 
 ## 1.6.216 + APK 2.71: INSTALADA (23-12-2026, 03:38) y publicada con el OK del usuario
 
@@ -116,8 +124,8 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 ## Lo que falta
 
 ### Para decidir (el usuario)
-- [ ] Reentrenar o no las ~32 LoRA propias anteriores a la 1.6.185, que se entrenaron con el error de los latentes. Incluye a Alina Clover (aprendió texto) y a Suou Yuki.
-- [ ] Poner al día la carpeta principal: su `main` quedó en la 1.6.108, con 20 archivos cambiados. Su `.gitignore` viejo no excluye `datos/`: no usar `git add -A` ahí.
+- [x] (decidido el 23-12: sí, unas pocas por noche) Reentrenar o no las ~32 LoRA propias anteriores a la 1.6.185, que se entrenaron con el error de los latentes. Incluye a Alina Clover (aprendió texto) y a Suou Yuki.
+- [x] (hecho el 23-12) Poner al día la carpeta principal: su `main` quedó en la 1.6.108, con 20 archivos cambiados. Su `.gitignore` viejo no excluye `datos/`: no usar `git add -A` ahí.
 - [ ] Borrar o no el borrador de release v1.6.187, los 0,5 GB de `datos\entrenamientos\respaldos` y las compilaciones viejas de `dist\windows` (5,9 GB con todas).
 - [ ] En Turbo, si vuelve el contraste fuerte de «Dramática», «Iluminación dinámica», «Luz lateral dramática», «Luz Rembrandt», «Halo solar» y «Cine negro» (hoy se saca porque quemaba la imagen).
 - [ ] «Sacar la otra IA» (pedido del 18-12): falta saber cuál; el programa no tenía otra IA de búsqueda.

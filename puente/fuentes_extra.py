@@ -568,7 +568,74 @@ def official_stills(site, limit=900, max_pages=40):
             full = urljoin(url, image)
             if urlsplit(full).netloc == host:
                 found.append(full)
+        # las webs de Aniplex sirven las escenas sin extensión («SYS/CONTENTS/story_3774_photo_1735…»)
+        for image in re.findall(r"""<img\b[^>]*?\b(?:data-src|data-original|src)=["']([^"']+)["']""", text, re.IGNORECASE):
+            full = urljoin(url, image)
+            if "." not in urlsplit(full).path.rsplit("/", 1)[-1] and urlsplit(full).netloc == host \
+                    and not STILL_SKIP.search(image):
+                found.append(full)
     return list(dict.fromkeys(found))[:limit]
+
+
+YOUTUBE = re.compile(r"(?:youtu\.be/|/vi/|/embed/|watch\?v=|youtube:)([\w-]{11})(?![\w-])")
+
+
+def official_videos(site, names, native):
+    """Los videos oficiales dedicados al personaje («キャラクターPV ライラVer.») de la página de videos de su web: los
+    que llevan su nombre en el título. Devuelve enlaces de YouTube."""
+    wanted = {n for n in [native, *re.split(r"[\s・=＝]+", native or "")] if len(n) > 1}
+    wanted |= {n.casefold() for n in names if len(n) > 2}
+    links, root = [], f"{urlsplit(site).scheme}://{urlsplit(site).netloc}/"
+    for path in ("movie/", "movies/", "video/", ""):
+        try:
+            text, _ = _page(root + path, timeout=10)
+        except OSError:
+            continue
+        marks = list(YOUTUBE.finditer(text))
+        for i, mark in enumerate(marks):
+            # el título va entre un video y el siguiente
+            end = marks[i + 1].start() if i + 1 < len(marks) else mark.end() + 600
+            title = re.sub(r"<[^>]*>?", " ", text[mark.end():min(end, mark.end() + 1500)].partition(">")[2]).casefold()
+            if any(n.casefold() in title for n in wanted):
+                links.append(f"https://www.youtube.com/watch?v={mark[1]}")
+        if links:
+            break
+    return list(dict.fromkeys(links))[:3]
+
+
+def episode_videos(site, limit=13):
+    """Los avances de cada episodio (YouTube) de las páginas de historia de la web oficial."""
+    from urllib.parse import urljoin
+    root = f"{urlsplit(site).scheme}://{urlsplit(site).netloc}/"
+    try:
+        text, base = _page(root + "story/", timeout=10)
+    except OSError:
+        return []
+    pages = [base] + [urljoin(base, link) for link in re.findall(r"""<a\b[^>]*\bhref=["']([^"'#]+)["']""", text, re.I)]
+    pages = [p for p in dict.fromkeys(pages) if urlsplit(p).netloc == urlsplit(root).netloc and "story" in urlsplit(p).path]
+    found = []
+    for page in pages[:limit + 3]:
+        try:
+            text, _ = _page(page, timeout=10)
+        except OSError:
+            continue
+        found += [f"https://www.youtube.com/watch?v={m[1]}" for m in YOUTUBE.finditer(text)]
+    return list(dict.fromkeys(found))[:limit]
+
+
+def danbooru_groups(tag, limit=60):
+    """Dibujos de Danbooru donde el personaje sale con otros (la búsqueda de imágenes solo toma los de una persona):
+    un secundario casi no tiene dibujos a solas. El entrenador recorta cada figura y deja las del personaje."""
+    from puente.danbooru import AGENT
+    query = urlencode({"tags": f"{tag} rating:g,s", "limit": limit,
+                       "only": "file_ext,file_url,tag_string_general,score"})
+    with urlopen(Request(f"https://danbooru.donmai.us/posts.json?{query}", headers={"User-Agent": AGENT}),
+                 timeout=TIMEOUT) as response:
+        posts = json.loads(response.read(4_000_000))
+    bad = {"comic", "monochrome", "greyscale", "chibi", "cosplay", "photo_(medium)", "4koma", "ai-generated"}
+    good = [p for p in posts if p.get("file_url") and p.get("file_ext") in ("jpg", "png", "webp")
+            and not bad & set(p["tag_string_general"].split()) and "solo" not in p["tag_string_general"].split()]
+    return [p["file_url"] for p in sorted(good, key=lambda p: -(p.get("score") or 0))]
 
 
 def official_images(site, names, native, limit=20):
