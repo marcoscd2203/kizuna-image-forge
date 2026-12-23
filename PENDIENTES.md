@@ -13,11 +13,11 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.225 instalada (23-12, 19:24) y publicada en GitHub (v1.6.225, Latest) |
-| APK | 2.73 en `datos\movil` y dentro del setup |
+| PC | 1.6.226 instalada (23-12, 20:30), sin publicar; en GitHub sigue la v1.6.225 |
+| APK | 2.74 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
-| Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Hoshimachi Suisei, si el usuario quiere |
+| Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière en curso; Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
@@ -28,8 +28,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] «Idol · estilo militar de gala» decía solo «military-inspired formal idol costume» y la LoRA rellenaba con su traje: ahora va prenda por prenda y con colores (18 imágenes de Tenka y Yuki; con eso no hace falta bajar la fuerza).
 - [x] Trece vestimentas «Idol · militar con minifalda …» (cinco colores y ocho diseños: marina, aviadora, camuflaje, húsar, oficial con abrigo, gótica, banda de desfile, futurista) para cualquier personaje (pedido del usuario), probadas con Miku, Louise, Tenka, Yuki, Sakiko y Marin. La LoRA del personaje va a 0,6 como mucho (`TRAJE_ARMADO`): con más se mezclaba con el traje propio si compartían colores.
 - [ ] Otras vestimentas de `escena_catalogo.py` igual de vagas: revisarlas y describirlas por prendas.
-- [ ] Louise de La Vallière: entrenar su propia LoRA (pedido del usuario, Anima), en la cola del programa apuntando a su ficha `2ad493ae86db`; arranca al instalar la 1.6.226.
-- [ ] Instalar (pedido del usuario del 23-12). Publicar necesita otro OK.
+- [ ] Louise de La Vallière: entrenar su propia LoRA (pedido del usuario, Anima), con `build/entrenar_louise.py` y el programa abierto, que arma la ficha `2ad493ae86db`. Respaldo `personajes.json.antes-louise-propia`. En curso.
+- [x] Instalada el 23-12 a las 20:30 y verificada (puente 200, 140 fichas, APK 2.74 en `datos\movil`).
+- [ ] Publicar en GitHub: necesita otro OK.
 
 ## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada y publicada
 
