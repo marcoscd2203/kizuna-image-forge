@@ -24,7 +24,9 @@ def cuerpo_por_medidas(medidas):
         por_diferencia = 1 if diferencia < 18 else 2 if diferencia < 21 else 3 if diferencia < 28 else 5 if diferencia < 37 else 8
         # una copa que no cuadra con las medidas es un error de lectura: Nico Yazawa, 74-57-79, salía «copa E» por un
         # «(E)» suelto de la wiki francesa (22-12-2026). Horikita (79-54, D) e Ichinose (95-61, F) quedan con la suya.
-        if nivel < 0 or abs(nivel - por_diferencia) >= 2:
+        origen = (medidas.get("origen") or {}).get("copa") or medidas.get("fuente", "")
+        verificada = str(origen).lower().startswith(("hoja", "notas del usuario", "oficial ·", "ficha (el usuario)"))
+        if nivel < 0 or (not verificada and abs(nivel - por_diferencia) >= 2):
             nivel = por_diferencia
     if nivel < 0 and busto:               # solo el busto (pocas wikis traen más): por centímetros
         nivel = 1 if busto < 76 else 2 if busto < 80 else 3 if busto < 83 else 5 if busto < 100 else 8
@@ -60,7 +62,17 @@ def cuerpo_por_medidas(medidas):
             positivas.append("wide_hips")
         else:
             negativas += ["wide_hips", "thick_thighs", "plump"]
-    return positivas, ", ".join(dict.fromkeys(negativas))
+    # Una estimación de vestuario no corrige rasgos que ya se conocen del diseño.
+    aproximadas = set(medidas.get("estimadas") or [])
+    previas = medidas.get("proporciones") or []
+    if "busto" in aproximadas:
+        talles = {"flat_chest", "small_breasts", "medium_breasts", "large_breasts", "huge_breasts"}
+        anterior = next((t for t in previas if t in talles), None)
+        if anterior:
+            positivas = [anterior if t in talles else t for t in positivas]
+    if "cadera" in aproximadas:
+        positivas.extend(t for t in previas if t in {"wide_hips", "thick_thighs", "plump"} and t not in positivas)
+    return positivas, ", ".join(t for t in dict.fromkeys(negativas) if t not in positivas)
 
 
 CUERPO_DESCRIPCION = re.compile(r"^\(?(flat_chest|small_breasts|medium_breasts|large_breasts|huge_breasts|gigantic_breasts|"
@@ -151,7 +163,7 @@ def resumen(m):
     m = combinar(m)
     valores = [f"{k} {'≈' if k in m.get('estimadas', []) else ''}{m[k]} cm" for k in ("altura", "busto", "cintura", "cadera") if k in m]
     if m.get("copa"):
-        valores.append("copa " + m["copa"])
+        valores.append("copa " + ("≈" if "copa" in m.get("estimadas", []) else "") + m["copa"])
     inferidas = [t for t in m.get("proporciones", []) if t not in cuerpo_por_medidas(m)[0]]
     texto = ", ".join(valores)
     if texto:

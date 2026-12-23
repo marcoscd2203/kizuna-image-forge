@@ -64,3 +64,20 @@ class Pruebas(unittest.TestCase):
                                     [original, "adult, personaje_b, petite"])
         self.assertEqual(pos, "personaje_a, (tall_female:1.2), personaje_b, petite")
         self.assertFalse(neg)
+
+    def test_prioridad_de_la_hoja(self):
+        e = {"positivo":"adult, slender, medium_breasts", "negativo":"large_breasts"}
+        actualizar(e,dict(busto=83,cintura=55,cadera=84,copa='C',fuente='Hoja de personaje'))
+        self.assertIn('medium_breasts',e['positivo'])
+        self.assertNotIn('large_breasts',e['positivo'])
+
+    def test_estimacion_no_borra_diseno(self):
+        e = {"positivo":"adult, small_breasts, thick_thighs"}
+        actualizar(e,dict(busto=80,cintura=55,cadera=84,estimadas=['busto','cintura','cadera'],
+                          proporciones=['small_breasts','thick_thighs']))
+        for tag in ['small_breasts','thick_thighs']:
+            self.assertIn(tag,e['positivo'])
+            self.assertNotIn(tag,e['negativo'])
+        actualizar(e,dict(busto=86,cintura=56,cadera=86,fuente='Oficial · prueba'))
+        self.assertIn('large_breasts',e['positivo'])
+        self.assertNotIn('estimadas',e['medidas'])
