@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.219 instalada (23-12, 13:49), sin publicar; en GitHub sigue la 1.6.216 |
+| PC | 1.6.220 instalada (23-12, 15:39), sin publicar; en GitHub sigue la 1.6.216 |
 | APK | 2.72 en `datos\movil` (23-12), sin publicar; en GitHub, la 2.71 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
@@ -22,13 +22,18 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.219 (23-12-2026, 13:49): instalada en la PC, sin publicar: el entrenador mide cuánto deja cambiar el diseño
+## 1.6.220 (23-12-2026): el entrenador mide cuánto deja cambiar la ropa y el pelo (reemplaza a la 1.6.219, instalada unas horas y sin publicar)
 
-- [x] `entrenador/obediencia.py`: al terminar la calibración pinta un vestido, otro color de pelo y una campera, WD mira si aparecen, y la fuerza más alta que los respeta queda en la cabecera de la LoRA (`kif_fuerza_cambios`; los pesos no se tocan, comprobado). Medido: Laila 0,50 (a 1,00 tapaba los cambios) y Suisei 0,70.
-- [x] `puente/comfy.py`: con otra ropa u otro diseño manda la fuerza medida; sin medir, los topes de antes. Con el diseño propio no cambia nada.
-- [x] Confirmado en `datos\comfyui.log`: el motor instalado arranca con «Enabled fp16 accumulation».
-- [ ] `entrenador/medir_loras.py`: medir las 43 LoRA de Anima ya hechas, sin reentrenar (~20 s cada una).
-- [ ] Pelo de Laila sobre fondo blanco: las pruebas sin lugar salen sobre blanco, heredado del dataset.
+- [x] `entrenador/obediencia.py`: tras calibrar pide otro vestido y otro color de pelo, WD mira si aparecen (se exige el color del vestido) y cada fuerza queda en la cabecera de la LoRA (`kif_fuerza_ropa`, `kif_fuerza_diseno`; 0 = con ninguna). La 1.6.219 mezclaba las dos y guardaba 0,40 cuando no obedecía nunca: bajaba la ropa por culpa del pelo.
+- [x] `puente/comfy.py`, `a_mano.otro_aspecto`: cada pedido usa su medida; sin medida, los topes de antes. Con el diseño propio no cambia nada.
+- [x] `compilar.py` encuentra las LoRA desde un worktree sin el enlace `motor`.
+- [x] El motor instalado arranca con «Enabled fp16 accumulation» (visto en `datos\comfyui.log`).
+- [x] `entrenador/medir_loras.py --rehacer`: las 43 LoRA de Anima medidas; pesos idénticos al respaldo. 12 no dejan cambiar el pelo con ninguna fuerza.
+- [x] Instalada y verificada (15:39: versión, puente 200, 139 fichas); 6 pedidos mirados en imágenes.
+- [ ] Publicar en GitHub con la APK 2.72: necesita el OK del usuario.
+- [ ] Laila: con «pelo corto y azul» sale azul pero no corto; con ojos verdes le aparecen orejas en punta.
+- [ ] Muchas LoRA no dejan cambiar el color de pelo con ninguna fuerza (Teto, Miku V6, Kuroko…): el dataset siempre nombra o muestra el mismo pelo.
+- [ ] Laila sin lugar pedido sale sobre fondo blanco, heredado del dataset.
 
 ## 1.6.218 (23-12-2026): instalada en la PC, sin publicar en GitHub (la 1.6.217 quedó adentro de esta)
 
