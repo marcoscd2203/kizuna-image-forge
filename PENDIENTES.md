@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.215 instalada (22-12), sin publicar; la 1.6.214, subiéndose a GitHub (22-12, 23:27) |
+| PC | 1.6.215 instalada (22-12), sin publicar; publicada la 1.6.214 (main + release v1.6.214, 22-12) |
 | APK | 2.70, publicada en `datos\movil` |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
@@ -28,6 +28,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `cobertura_ropa`: lo faltante es solo lo que entra en el encuadre (con la muestra de medio cuerpo reforzaba los zapatos y dejaba afuera el broche); los adornos van primero y se miden de cerca.
 - [x] Funnel activado con el OK del usuario (22-12): `la dirección .ts.net de la PC, puerto 10000` → 8870; probado por internet (200; sin código, 401). El puente que arranca con Windows no sabía la dirección: `BridgeOnly.buscar_funnel`.
 - [ ] Confirmar con el usuario que el celular conecta por Wi‑Fi y por datos. El último pedido de un celular fue el 21-12 a las 13:35.
+- [ ] App: una dirección `.ts.net` sin puerto va al 443 y no conecta (Funnel usa el 10000); el ejemplo del campo tampoco lo muestra y el error habla solo del Wi‑Fi.
 - [ ] Probar los adornos en un entrenamiento real (hasta ahora, solo la detección y el control de la muestra).
 
 ## 1.6.214: INSTALADA (22-12-2026), sin subir a GitHub
