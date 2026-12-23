@@ -4,7 +4,15 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (22/12/2026): 1.6.214 INSTALADA, un solo traje y medidas de la ficha (nada subido a GitHub)
+## 0. ÚLTIMO (22/12/2026): 1.6.215 INSTALADA (sin publicar), adornos chicos y Funnel
+
+- `entrenador/entrenar_lora.py`: `adornos_en` / `adornos_del_diseno` (recortes ampliados ubicados por la cara; piso 0,55 en
+  uno y 0,3 en otro); `cobertura_ropa` solo cuenta lo que entra en el encuadre.
+- `windows/__main__.py`: `BridgeOnly.buscar_funnel`, con `Connection.funnel_publica` (`windows/ajustes.py`). Funnel activo
+  en el puerto 10000 → 8870, con el OK del usuario.
+- La publicación de la 1.6.214 salió del commit 14a01e7.
+
+## 0. Anterior (22/12/2026): 1.6.214 INSTALADA, un solo traje y medidas de la ficha (nada subido a GitHub)
 
 - `entrenador/entrenar_lora.py`: `un_solo_traje` (Jaccard de prendas ≥ 0,3 contra las imágenes del usuario o el traje
   más repetido) antes de `ropa_del_diseno`; las prendas de las imágenes del usuario siempre cuentan.
