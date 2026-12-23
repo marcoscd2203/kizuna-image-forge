@@ -1030,16 +1030,47 @@ final class EstudioNativo extends FrameLayout {
     /** Con «Servicios en segundo plano» desactivado en la PC, el puente se cierra con el programa: no hay qué elegir. */
     void confirmarApagado(String titulo, String aviso) {
         String cuerpo = avisoEntrenador() + AVISO_APAGAR;
+        String[][] entrenador = opcionesEntrenador();
         if (estado != null && !estado.optBoolean("segundo_plano", true)) {
-            capas.confirmar(titulo, cuerpo + "El puente móvil también se cierra, porque «Servicios en segundo plano» está "
-                    + "desactivado en la PC: para volver a conectarte hay que abrir el programa allá.", "Apagar", true,
-                    () -> motor("apagar", aviso, 1500, false));
+            capas.confirmarConOpciones(titulo, cuerpo + "El puente móvil también se cierra, porque «Servicios en segundo plano» está "
+                    + "desactivado en la PC: para volver a conectarte hay que abrir el programa allá.", textos(entrenador), DETALLE_ENTRENADOR, null, null, "Apagar",
+                    (i, tambien) -> motor("apagar", aviso, 1500, false, modo(entrenador, i)));
             return;
         }
-        capas.confirmarConCasilla(titulo, cuerpo + "El puente móvil queda activo para volver a encender todo desde acá.",
+        capas.confirmarConOpciones(titulo, cuerpo + "El puente móvil queda activo para volver a encender todo desde acá.",
+                textos(entrenador), DETALLE_ENTRENADOR,
                 "Apagar también el puente móvil",
                 "Perdés la conexión hasta que se abra el programa en la PC o se reinicie Windows.", "Apagar",
-                tambien -> motor("apagar", aviso, 1500, tambien));
+                (i, tambien) -> motor("apagar", aviso, 1500, tambien, modo(entrenador, i)));
+    }
+
+    private static final String DETALLE_ENTRENADOR = "Detener un entrenamiento en curso pierde lo avanzado. Lo que todavía "
+            + "no empezó a entrenar queda guardado y sigue cuando abras el programa.";
+
+    /** {modo, texto} de lo que se puede hacer con el entrenador al apagar (igual que windows/entrenamiento.py). */
+    private String[][] opcionesEntrenador() {
+        if (estado == null) return new String[0][];
+        boolean corre = estado.optJSONObject("entrenando") != null, prepara = estado.optJSONObject("preparando_lora") != null;
+        int esperan = estado.optInt("cola_loras") + (corre && prepara ? 1 : 0);
+        if ((corre || prepara) && esperan > 0) return new String[][]{
+                {"seguir", "Seguir entrenando hasta terminar la cola"},
+                {"actual", "Detener el que está en curso y seguir con la cola"},
+                {"cola", "Terminar el que está en curso y detener la cola"},
+                {"todo", "Detener todo"}};
+        if (corre || prepara) return new String[][]{
+                {"seguir", "Seguir con el entrenamiento"}, {"todo", "Detener el entrenamiento"}};
+        if (esperan > 0) return new String[][]{{"seguir", "Seguir con la cola"}, {"todo", "Detener la cola"}};
+        return new String[0][];
+    }
+
+    private static String[] textos(String[][] opciones) {
+        String[] r = new String[opciones.length];
+        for (int i = 0; i < r.length; i++) r[i] = opciones[i][1];
+        return r;
+    }
+
+    private static String modo(String[][] opciones, int i) {
+        return i >= 0 && i < opciones.length ? opciones[i][0] : "seguir";
     }
 
     /** Con un entrenamiento en curso, preparándose o en cola: apagar no lo corta, sigue solo en la PC. */
@@ -1051,8 +1082,8 @@ final class EstudioNativo extends FrameLayout {
         String nombre = t != null ? t.optString("nombre") : p != null ? p.optString("nombre") : "";
         return "🧠 Hay un entrenamiento en curso" + (nombre.isEmpty() ? "" : ": «" + nombre + "»")
                 + (cola > 0 ? " y " + cola + " en cola" : "")
-                + ". El entrenador sigue solo hasta terminar todo y después se cierra; mientras tanto usa la placa y la "
-                + "memoria. Para cortarlo, cancelalo en Entrenar antes de apagar.\n\n";
+                + ". Lo que siga se entrena solo en la PC, usando la placa y la memoria, y al terminar el entrenador se "
+                + "cierra.\n\n";
     }
 
     private void botonEncendido() {
@@ -1070,11 +1101,15 @@ final class EstudioNativo extends FrameLayout {
     }
 
     private void motor(String accion, String aviso, int espera, boolean puente) {
+        motor(accion, aviso, espera, puente, "seguir");
+    }
+
+    private void motor(String accion, String aviso, int espera, boolean puente, String entrenador) {
         if (Build.VERSION.SDK_INT >= 30) encendido.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         transicion = "iniciar".equals(accion) ? "iniciando" : "apagando";
         transicionHasta = System.currentTimeMillis() + ("iniciar".equals(accion) ? 240000 : 90000);
         pintarEncendido(transicion);  // anima hasta que la PC confirme el estado nuevo
-        api.post("/api/movil/motor", obj("accion", accion, "puente", puente), (r, b, e) -> {
+        api.post("/api/movil/motor", obj("accion", accion, "puente", puente, "entrenador", entrenador), (r, b, e) -> {
             if (e != null) { transicion = null; error(e); } else tostada(aviso);
             main.postDelayed(this::consultarEstado, espera);
         });

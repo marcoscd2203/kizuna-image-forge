@@ -111,7 +111,10 @@ QPushButton#chip:checked {{ background: rgba(139, 92, 246, 0.25); border: 1px so
 QPushButton#status {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; padding: 9px 12px; text-align: left; }}
 QPushButton#status:hover {{ border-color: {BORDER_HOVER}; }}
 
-QCheckBox {{ spacing: 8px; background: transparent; }}
+QCheckBox, QRadioButton {{ spacing: 8px; background: transparent; }}
+QRadioButton::indicator {{ width: 14px; height: 14px; border: 1px solid #4a4a66; border-radius: 8px; background: {FIELD}; }}
+QRadioButton::indicator:hover {{ border-color: {ACCENT_HOVER}; }}
+QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 5px solid {ACCENT}; background: #ffffff; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid #4a4a66; border-radius: 5px; background: {FIELD}; }}
 QCheckBox::indicator:hover {{ border-color: {ACCENT_HOVER}; }}
 QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; image: url("{CHECK}"); }}

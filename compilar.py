@@ -91,8 +91,9 @@ def ensure_apk(sdk, jdk):
     before = built_info()
     if apk_al_dia(before):
         print(f"APK {before.get('version')} ({before.get('codigo')}) sin cambios desde la última compilación: se reusa.")
-        if not (PUBLICADA / "KizunaImageForge.apk").is_file() or \
-                (PUBLICADA / "KizunaImageForge.apk").stat().st_size != (DIST / "android" / "KizunaImageForge.apk").stat().st_size:
+        # por contenido: dos versiones seguidas pueden pesar lo mismo (les pasó a la 2.72 y la 2.73)
+        publicada = PUBLICADA / "KizunaImageForge.apk"
+        if not publicada.is_file() or publicada.read_bytes() != (DIST / "android" / "KizunaImageForge.apk").read_bytes():
             publish_apk()
         return
     android(sdk, jdk)

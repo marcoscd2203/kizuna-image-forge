@@ -89,8 +89,63 @@ class Cola(Base):
         t.ceder()
         self.assertFalse((self.jobs / "cola.json").exists() and self.cola())
 
+    def con_cola(self):
+        """Uno entrenando, otro preparándose y otro esperando."""
+        _, entreno = self.entrenando(60)
+        t = self.entrenador()
+        t.tarea, t.cola = {"consulta": "Dos"}, [{"consulta": "Tres"}]
+        return t, entreno
+
+    def test_detener_el_actual_sigue_con_la_cola(self):
+        t, entreno = self.con_cola()
+        self.assertEqual((True, 0), t.ceder("actual"))
+        self.assertTrue(esperar(lambda: entreno.poll() is not None))
+        self.assertEqual(["Dos", "Tres"], self.cola())
+
+    def test_detener_el_que_se_preparaba(self):
+        t = self.entrenador()
+        t.tarea, t.cola = {"consulta": "Dos"}, [{"consulta": "Tres"}]
+        self.assertEqual((True, 0), t.ceder("actual"))
+        self.assertEqual(["Tres"], self.cola())
+
+    def test_detener_la_cola_termina_el_actual_y_la_devuelve_al_abrir(self):
+        t, entreno = self.con_cola()
+        self.assertEqual((True, entreno.pid), t.ceder("cola"))
+        self.assertIsNone(entreno.poll())
+        self.assertFalse((self.jobs / "cola.json").exists() and self.cola())   # el relevo no la ve
+        relevo.recuperar()
+        self.assertEqual(["Dos", "Tres"], self.cola())
+        self.assertFalse((self.jobs / entrenamiento.COLA_GUARDADA).exists())
+
+    def test_detener_todo_guarda_la_cola_y_no_deja_relevo(self):
+        t, entreno = self.con_cola()
+        self.assertEqual((False, 0), t.ceder("todo"))
+        self.assertTrue(esperar(lambda: entreno.poll() is not None))
+        self.assertEqual(["Dos", "Tres"], self.cola())
+
+    def test_opciones_al_apagar(self):
+        modos = lambda *a: [m for m, _ in entrenamiento.opciones_al_apagar(*a)]  # noqa: E731
+        self.assertEqual(["seguir", "actual", "cola", "todo"], modos(True, 2))
+        self.assertEqual(["seguir", "todo"], modos(True, 0))
+        self.assertEqual(["seguir", "todo"], modos(False, 1))
+        self.assertEqual([], modos(False, 0))
+
     def test_sin_trabajo_no_hay_relevo(self):
         self.assertEqual((False, 0), self.entrenador().ceder())
+
+
+class Corte(Base):
+    def test_dice_cuando_falto_memoria(self):
+        motivo = entrenamiento.Entrenador._motivo_corte
+        self.assertIn("sin memoria", motivo({"memoria_disponible": 6.2}, "Cargando anima-base-v1.0…"))
+        self.assertIn("sin memoria", motivo({}, "RuntimeError: not enough memory: you tried to allocate"))
+        for info, texto in (({"memoria_disponible": 20}, "Cargando"), ({}, "Cargando"),
+                            ({"memoria_disponible": 6}, "Training LoRA:  28% | 280/1000"),
+                            ({"memoria_disponible": 6}, "Traceback\nSyntaxError: expected ':'")):
+            self.assertIn("Mirá el registro", motivo(info, texto))
+
+    def test_mide_la_memoria(self):
+        self.assertTrue(os.name != "nt" or procesos.memoria_disponible() > 0)
 
 
 class Relevo(Base):
@@ -151,7 +206,7 @@ class Apagado(Base):
         self.assertTrue(ventana.keep_training)
 
     def test_actualizar_lo_corta(self):
-        ventana, entreno = self.apagar(keep_training=False)
+        ventana, entreno = self.apagar(training="todo")
         self.assertTrue(esperar(lambda: entreno.poll() is not None))
         self.assertFalse(ventana.keep_training)
 

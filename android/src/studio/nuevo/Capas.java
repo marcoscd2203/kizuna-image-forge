@@ -286,6 +286,53 @@ final class Capas extends FrameLayout {
         hoja(t, espacio(10), n, espacio(10), marca, d, espacio(12), botones);
     }
 
+    /** Como confirmarConCasilla, con opciones de una sola elección (la primera ya marcada); sin opciones o sin casilla no se ven. */
+    void confirmarConOpciones(String titulo, String texto, String[] opciones, String detalleOpciones, String casilla,
+                              String detalle, String accion, java.util.function.BiConsumer<Integer, Boolean> si) {
+        TextView t = Estilo.texto(c, titulo, 18, Estilo.TEXTO, Estilo.NEGRITA);
+        TextView n = Estilo.nota(c, texto);
+        n.setTextSize(14);
+        android.widget.RadioGroup grupo = null;
+        TextView nota = null;
+        if (opciones.length > 0) {
+            grupo = new android.widget.RadioGroup(c);
+            for (int i = 0; i < opciones.length; i++) {
+                android.widget.RadioButton b = new android.widget.RadioButton(c);
+                b.setId(i + 1);
+                b.setText(opciones[i]);
+                b.setTextColor(Estilo.TEXTO);
+                b.setTextSize(14);
+                b.setButtonTintList(new android.content.res.ColorStateList(
+                        new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Estilo.VIOLETA, Estilo.SUAVE}));
+                b.setMinHeight(Estilo.dp(c, 44));
+                grupo.addView(b, new android.widget.RadioGroup.LayoutParams(-1, -2));
+            }
+            grupo.check(1);
+            nota = Estilo.nota(c, detalleOpciones);
+        }
+        android.widget.CheckBox marca = casilla == null ? null : Estilo.interruptor(c, casilla, false);
+        TextView d = casilla == null ? null : Estilo.nota(c, detalle);
+        if (marca != null) {
+            d.setTextColor(Estilo.PELIGRO_TEXTO);
+            d.setVisibility(View.GONE);
+            marca.setOnCheckedChangeListener((v, si2) -> d.setVisibility(si2 ? View.VISIBLE : View.GONE));
+        }
+        LinearLayout botones = Estilo.fila(c);
+        TextView ok = Estilo.peligro(c, accion), no = Estilo.secundario(c, "Cancelar");
+        botones.addView(ok, new LinearLayout.LayoutParams(-2, -2));
+        botones.addView(no, Estilo.margen(c, -2, -2, 0, 8));
+        final android.widget.RadioGroup elegidas = grupo;
+        ok.setOnClickListener(v -> {
+            int i = elegidas == null ? -1 : elegidas.getCheckedRadioButtonId() - 1;
+            boolean m = marca != null && marca.isChecked();
+            cerrarHoja();
+            si.accept(i, m);
+        });
+        no.setOnClickListener(v -> cerrarHoja());
+        hoja(t, espacio(10), n, grupo == null ? null : espacio(8), grupo, nota, marca == null ? null : espacio(10), marca, d,
+                espacio(12), botones);
+    }
+
     void pedirTexto(String titulo, String valor, String accion, List<String> sugerencias, Consumer<String> listo) {
         pedirTexto(titulo, valor, accion, sugerencias, null, listo);
     }

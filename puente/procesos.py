@@ -211,6 +211,21 @@ def marca_entrenamiento():
     return Path(base) / "entrenando.json"
 
 
+def memoria_disponible():
+    """GB que Windows todavía puede reservar (RAM más archivo de paginación), o None si no se puede saber."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Estado(ctypes.Structure):
+        _fields_ = [("largo", ctypes.c_ulong), ("carga", ctypes.c_ulong)] + [
+            (n, ctypes.c_ulonglong) for n in ("ram", "ram_libre", "reserva", "reserva_libre", "virtual", "virtual_libre", "extra")]
+    datos = Estado(largo=ctypes.sizeof(Estado))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(datos)):
+        return None
+    return round(datos.reserva_libre / 1024 ** 3, 1)
+
+
 def marca_relevo():
     return marca_entrenamiento().with_name("relevo.json")
 

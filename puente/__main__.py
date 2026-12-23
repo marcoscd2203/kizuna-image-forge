@@ -500,7 +500,10 @@ class Handler(BaseHTTPRequestHandler):
             if action not in ("iniciar", "apagar") or not desktop or not getattr(desktop, "motor_request", None):
                 raise EngineError("La PC no permite administrar el motor desde el celular.", 400)
             # «puente»: el celular marcó «Apagar también el puente móvil»
-            desktop.motor_request("apagar_todo" if action == "apagar" and body.get("puente") is True else action)
+            # «entrenador»: qué hacer con el entrenamiento en curso y la cola; una APK anterior no lo manda y sigue todo
+            training = body.get("entrenador")
+            desktop.motor_request("apagar_todo" if action == "apagar" and body.get("puente") is True else action,
+                                  training if training in ("actual", "cola", "todo") else "seguir")
             self.respond(202, {"ok": True})
         elif route == "/api/movil/pc":
             # Con el programa de PC cerrado, el celular lo vuelve a abrir (queda en la bandeja).

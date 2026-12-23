@@ -35,7 +35,7 @@ from windows import asistente
 from windows.asistente import Wizard
 from windows.catalogo import Catalog, Scene
 from windows.crear import Create
-from windows.entrenamiento import Entrenador
+from windows.entrenamiento import Entrenador, opciones_al_apagar
 from windows.entrenar import TrainPage
 from windows.deteccion import models_folder, output_folder
 from windows.galeria import Gallery, load_folder
@@ -51,7 +51,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QImage, QImageReader, QLine
                            QBrush, QConicalGradient, QRadialGradient)
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QBoxLayout, QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
-                               QMessageBox, QPushButton, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QRadioButton, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
 
 ROOT = Path(__file__).resolve().parent.parent
 NAV = [("crear", "Crear"), ("personajes", "Personajes"), ("escena", "Escena"), ("galeria", "Galería"),
@@ -110,7 +110,7 @@ def thumbnail(path, side, kind="jpg"):
 
 class Desktop(QObject):
     """Lo que el puente le pide al escritorio cuando atiende al celular."""
-    motor_requested = Signal(str)
+    motor_requested = Signal(str, str)   # acción y qué hacer con el entrenador al apagar
     settings_requested = Signal(object, object)   # modelo, valores (None = recomendados)
     cleanup_settings_changed = Signal()            # el celular cambió los ajustes de limpieza
 
@@ -138,8 +138,8 @@ class Desktop(QObject):
         settings = QSettings(self.preferences.fileName(), self.preferences.format())
         return settings.value("civitai/clave", "", type=str).strip()
 
-    def motor_request(self, action):
-        self.motor_requested.emit(action)
+    def motor_request(self, action, training="seguir"):
+        self.motor_requested.emit(action, training)
 
     def background(self):
         # Desde el hilo del puente: QSettings propio sobre el mismo archivo.
@@ -461,7 +461,7 @@ class StudioWindow(QMainWindow):
         desactivada, el puente se cierra con el programa (pedido del 18-12-2026)."""
         return self.background_enabled() and not also_bridge
 
-    def exit_studio(self, keep_bridge=None, keep_training=True):
+    def exit_studio(self, keep_bridge=None, training="seguir"):
         """Cierra el programa entero. El puente queda solo, sin ventana, con «Servicios en segundo plano» activada."""
         self.exiting = True
         guardian.cierre_limpio(user_data())   # salida pedida: si algo falla al cerrar, el guardián no lo relanza
@@ -469,7 +469,7 @@ class StudioWindow(QMainWindow):
         if not self.motor_done:
             # Salir de la bandeja, cerrar la ventana o actualizar: primero el mismo apagado que el botón de
             # encendido (ComfyUI, entrenamientos, procesos hijos), con la ventana y el icono todavía a la vista.
-            self.shutdown_softly(keep_bridge=self.keep_bridge, keep_training=keep_training)
+            self.shutdown_softly(keep_bridge=self.keep_bridge, training=training)
             return
         if self.tray is not None:
             self.tray.hide()
@@ -500,13 +500,23 @@ class StudioWindow(QMainWindow):
         box.addWidget(detail)
         busy = self.active_work()
         if busy:
-            warning = label("Hay " + ", ".join(busy) + ". El entrenador sigue solo, sin ventana, hasta terminar todo y "
-                            "después se cierra. Mientras tanto usa la placa y la memoria. Para cortarlo, cancelalo "
-                            "en Entrenar antes de apagar.", None)
+            warning = label("Hay " + ", ".join(busy) + ". Lo que siga se entrena solo, sin ventana, usando la placa y la "
+                            "memoria, y al terminar el entrenador se cierra.", None)
             warning.setWordWrap(True)
             warning.setStyleSheet("color: #fbbf24; font-weight: 650; background: rgba(251, 191, 36, 0.10);"
                                   " border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px; padding: 8px 10px;")
             box.addWidget(warning)
+        choices = []
+        for mode, text in self.training_choices():
+            choice = QRadioButton(text)
+            choice.setChecked(mode == "seguir")
+            choices.append((mode, choice))
+            box.addWidget(choice)
+        if choices:
+            hint = label("Detener un entrenamiento en curso pierde lo avanzado. Lo que todavía no empezó a entrenar queda "
+                         "guardado y sigue cuando abras el programa.", "muted")
+            hint.setWordWrap(True)
+            box.addWidget(hint)
         check = QCheckBox("Apagar también el puente móvil")
         box.addWidget(check)
 
@@ -527,7 +537,7 @@ class StudioWindow(QMainWindow):
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = button("Cancelar", None, "ghost")
-        shutdown = button("Apagar y seguir entrenando" if busy else "Apagar", "power", "danger")
+        shutdown = button("Apagar", "power", "danger")
         cancel.clicked.connect(dialog.reject)
         shutdown.clicked.connect(dialog.accept)
         buttons.addWidget(cancel)
@@ -543,7 +553,20 @@ class StudioWindow(QMainWindow):
             preferences.sync()
         if getattr(self, "bridge_check", None) is not None:
             self.bridge_check.setChecked(check.isChecked())   # el check de la barra queda igual al del diálogo
-        self.shutdown_softly(keep_bridge=self.bridge_stays(check.isChecked()))
+        self.shutdown_softly(keep_bridge=self.bridge_stays(check.isChecked()),
+                             training=next((mode for mode, choice in choices if choice.isChecked()), "seguir"))
+
+    def training_choices(self):
+        """Qué se puede hacer con el entrenador al apagar: [(modo, texto)], vacío si no hay nada."""
+        trainer = getattr(self, "trainer", None)
+        if trainer is None:
+            return []
+        try:
+            running, auto = trainer.corriendo(), trainer.estado_auto()
+            preparing = bool(auto.get("actual"))
+            return opciones_al_apagar(running or preparing, len(auto.get("cola") or []) + (1 if running and preparing else 0))
+        except Exception:
+            return []
 
     def active_work(self):
         """Lo que sigue solo después de apagar: entrenamiento en curso y personajes automáticos en preparación o en cola."""
@@ -598,13 +621,13 @@ class StudioWindow(QMainWindow):
         timer.start()
         self.tray_pulse = timer
 
-    def shutdown_softly(self, keep_bridge, keep_training=True):
+    def shutdown_softly(self, keep_bridge, training="seguir"):
         """Cierra todos los procesos de la app en otro hilo mientras el botón pasa de verde a rojo.
 
-        El entrenamiento en curso y la cola no se cortan: los sigue un proceso sin ventana (windows/relevo.py) que se
-        cierra solo al terminar. Con keep_training=False (al instalar una versión, que reemplaza los archivos) el
-        entrenamiento se corta y la cola queda guardada para cuando el programa vuelva a abrir. Se cierran ComfyUI (el propio y uno que haya quedado suelto),
-        instalaciones en curso y cualquier otro proceso que haya abierto el programa. El puente móvil vive
+        El entrenamiento en curso y la cola los sigue un proceso sin ventana (windows/relevo.py) que se cierra solo al
+        terminar, según lo elegido en «training» (Entrenador.ceder). Con «todo» (también al instalar una versión, que
+        reemplaza los archivos) el entrenamiento se corta y la cola queda guardada para cuando el programa vuelva a
+        abrir. Se cierran ComfyUI (el propio y uno que haya quedado suelto), instalaciones en curso y cualquier otro proceso que haya abierto el programa. El puente móvil vive
         dentro de este proceso: se va con él salvo que keep_bridge pida dejarlo solo.
         """
         if getattr(self, "shutting_down", False):
@@ -656,10 +679,8 @@ class StudioWindow(QMainWindow):
                 self.shutdown_step.emit("Revisando los entrenamientos…")
 
                 def hand_over():
-                    pending_work, pid = trainer.ceder()
-                    if not keep_training:
-                        trainer.detener()
-                    elif pending_work:
+                    pending_work, pid = trainer.ceder(training)
+                    if pending_work:
                         if pid:
                             PROTEGIDOS.add(pid)
                         self.keep_training = True   # main() abre el relevo cuando este proceso ya soltó todo
@@ -1056,7 +1077,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     def closing():
         return bool(getattr(window, "exiting", False) or getattr(window, "shutting_down", False))
 
-    def phone_motor(action):
+    def phone_motor(action, training="seguir"):
         if action == "iniciar" and engine.configured() and not closing():
             engine.start()
         elif action in ("apagar", "apagar_todo"):
@@ -1064,7 +1085,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
             # libera la memoria, con la misma animación en la PC. «apagar_todo»: con «Apagar también el puente móvil»
             # marcado en el celular. La demora deja salir la respuesta al teléfono.
             QTimer.singleShot(400, lambda: window.shutdown_softly(
-                keep_bridge=window.bridge_stays(action == "apagar_todo")))
+                keep_bridge=window.bridge_stays(action == "apagar_todo"), training=training))
 
     desktop.motor_requested.connect(phone_motor)
     create.open_motor.connect(lambda: stack.setCurrentWidget(motor_page))
@@ -1092,7 +1113,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     settings.background_changed.connect(window.bridge_check.setVisible)
     updater = Updater(preferences, lambda: studio.busy() or bool(studio.training()),
                       lambda: "ventana" if window.isVisible() and not window.isMinimized() else "bandeja",
-                      lambda: window.exit_studio(keep_bridge=False, keep_training=False), window)
+                      lambda: window.exit_studio(keep_bridge=False, training="todo"), window)
     context.updater = updater
     settings.set_updater(updater)
     banner = UpdateBanner(updater)
@@ -1369,7 +1390,7 @@ class BridgeOnly:
         folder = models_folder(self.paths()[1])
         return folder / "loras" if folder else None
 
-    def motor_request(self, action):
+    def motor_request(self, action, training="seguir"):
         if action in ("apagar", "apagar_todo"):
             # Mismo apagado que el botón de la barra: con el programa de PC ya cerrado solo puede quedar ComfyUI
             # (propio o suelto); el entrenador que quedó solo termina y se cierra, y el puente sigue para volver a encender desde el celular.

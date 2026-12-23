@@ -21,7 +21,7 @@ from http.client import HTTPException
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from puente.procesos import (congelar, entrenamiento_activo, fase_entrenamiento, marca_entrenamiento,
+from puente.procesos import (congelar, entrenamiento_activo, fase_entrenamiento, marca_entrenamiento, memoria_disponible,
                              progreso_entrenamiento, terminar, vivo)
 from puente.proporciones import (COPAS, ALTURA_PETITE, ALTURA_ALTA, CUERPO_DESCRIPCION,
                                  cuerpo_por_medidas, combinar, actualizar, campos)
@@ -405,6 +405,23 @@ def hay_internet():
     return False
 
 
+MEMORIA_ENTRENAR = 14   # GB que reserva el entrenador de Anima al cargar (medido el 23-12-2026: pico de 13,8)
+MODOS_AL_APAGAR = ("seguir", "actual", "cola", "todo")
+COLA_GUARDADA = "cola-guardada.json"   # la cola detenida al apagar: vuelve cuando se abre el programa
+
+
+def opciones_al_apagar(en_curso, esperan):
+    """[(modo, texto)] para el diálogo de apagado, según haya algo en curso y cuántos esperen."""
+    if en_curso and esperan:
+        return [("seguir", "Seguir entrenando hasta terminar la cola"),
+                ("actual", "Detener el que está en curso y seguir con la cola"),
+                ("cola", "Terminar el que está en curso y detener la cola"),
+                ("todo", "Detener todo")]
+    if en_curso:
+        return [("seguir", "Seguir con el entrenamiento"), ("todo", "Detener el entrenamiento")]
+    return [("seguir", "Seguir con la cola"), ("todo", "Detener la cola")] if esperan else []
+
+
 class Entrenador:
     def __init__(self, paths, busy, data_dir, carpeta_pc=lambda: ""):
         self.paths = paths            # () -> (python, main); se puede llamar desde cualquier hilo
@@ -744,6 +761,7 @@ class Entrenador:
             if o.get("descarga"):
                 args.append("--descarga")
             env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+            memoria = memoria_disponible()   # si se corta, dice si fue por falta de memoria
             try:
                 with log.open("wb") as out:
                     banderas = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
@@ -759,6 +777,7 @@ class Entrenador:
             except OSError as error:
                 raise ValueError(f"No se pudo iniciar el entrenamiento. {error}") from None
             info["pid"] = self.process.pid
+            info["memoria_disponible"] = memoria
             escribir_json(job / "trabajo.json", info)
             escribir_json(self.puntero, {"trabajo": str(job)})
             return info
@@ -2313,6 +2332,18 @@ class Entrenador:
         return {"ok": True, "pausado": bool(self.pausa), "automatico": self.estado_auto()}
 
     @staticmethod
+    def _motivo_corte(info, texto):
+        """Por qué se cerró sin dejar resultado. Sin memoria, Windows lo mata mientras carga el modelo y no queda nada escrito."""
+        memoria = info.get("memoria_disponible")
+        if any(t in texto for t in ("MemoryError", "not enough memory", "os error 1455", "WinError 1455")) or (
+                isinstance(memoria, (int, float)) and memoria < MEMORIA_ENTRENAR
+                and "Training LoRA:" not in texto and "Traceback" not in texto and "Error:" not in texto):
+            return ("Windows se quedó sin memoria al cargar el modelo"
+                    + (f" (había {memoria:g} GB disponibles y hacen falta unos {MEMORIA_ENTRENAR})" if memoria is not None else "")
+                    + ". Cerrá juegos u otros programas pesados y volvé a intentar.")
+        return "El entrenador se cerró sin terminar. Mirá el registro."
+
+    @staticmethod
     def _sin_terminar(job, motivo):
         """El resultado de un trabajo cortado: si iba por la segunda LoRA (WAI), la de Anima ya estaba lista y vale."""
         parcial = leer_json(job / "resultado-anima.json")
@@ -2352,14 +2383,33 @@ class Entrenador:
             result = leer_json(job / "resultado.json") if job else None
             return bool(info and result and result.get("ok") and not info.get("procesado"))
 
-    def ceder(self):
+    def ceder(self, modo="seguir"):
         """Deja la cola en disco para otro proceso y no la toca más. El personaje que se estaba preparando vuelve al
-        principio (sus imágenes ya descargadas se reutilizan) y el entrenamiento en curso sigue, porque es un proceso
-        aparte. Devuelve (hay trabajo, PID del entrenamiento o 0)."""
+        principio (sus imágenes ya descargadas se reutilizan). Lo elegido al apagar (MODOS_AL_APAGAR):
+
+        «seguir»: el entrenamiento en curso sigue, porque es un proceso aparte, y después la cola.
+        «actual»: se corta el que está en curso (o el que se preparaba, si no hay ninguno) y sigue la cola.
+        «cola»: se termina el que está en curso; el resto queda guardado hasta que se abra el programa.
+        «todo»: se corta el entrenamiento y la cola queda guardada hasta que se abra el programa.
+
+        Devuelve (queda trabajo para el relevo, PID del entrenamiento que sigue o 0)."""
         with self.lock:
             if self.pausa:
                 self.pausar(False)   # congelado no terminaría nunca
-            pendiente = self.hay_trabajo()
+            if modo in ("actual", "todo"):
+                detenido = self.detener()
+                if modo == "actual" and not detenido:
+                    self.tarea = None
+            elif modo == "cola":
+                espera = list(self.cola)
+                if self.corriendo() and self.tarea:
+                    espera.insert(0, self.tarea)
+                    self.tarea = None
+                if espera:
+                    self.jobs.mkdir(parents=True, exist_ok=True)
+                    escribir_json(self.jobs / COLA_GUARDADA, {"pendientes": espera})
+                self.cola = []
+            pendiente = modo != "todo" and self.hay_trabajo()
             self._guardar_cola()
             self.cedido = self.cancelar_auto = True
             self.cola = []
@@ -2491,7 +2541,7 @@ class Entrenador:
         if info and not result and not running and not (job / "resultado.json").exists():
             pid = int(info.get("pid") or 0)
             if not (pid and vivo(pid)):   # el proceso puede seguir escribiendo: solo si de verdad terminó
-                result = self._sin_terminar(job, "El entrenador se cerró sin terminar. Mirá el registro.")
+                result = self._sin_terminar(job, self._motivo_corte(info, texto))
                 escribir_json(job / "resultado.json", result)
         salida = {"corriendo": running, "pausado": bool(self.pausa), "trabajo": info,
                   "resultado": None if running else result,

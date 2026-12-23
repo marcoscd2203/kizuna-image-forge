@@ -58,6 +58,7 @@ def recuperar(espera=20):
         pass
     activo = relevo_activo()
     if not activo:
+        _devolver_cola()
         return False
     pid = int(activo["pid"])
     fin = time.monotonic() + espera
@@ -69,7 +70,23 @@ def recuperar(espera=20):
         marca_relevo().unlink()
     except OSError:
         pass
+    _devolver_cola()
     return True
+
+
+def _devolver_cola():
+    """La cola que se detuvo al apagar vuelve atrás de lo que haya quedado, antes de que el programa la lea."""
+    from windows.entrenamiento import COLA_GUARDADA, escribir_json, leer_json
+    jobs = marca_relevo().parent / "entrenamientos"
+    guardada = jobs / COLA_GUARDADA
+    try:
+        espera = (leer_json(guardada) or {}).get("pendientes") or []
+        if espera:
+            cola = leer_json(jobs / "cola.json") or {}
+            escribir_json(jobs / "cola.json", {**cola, "pendientes": [*(cola.get("pendientes") or []), *espera]})
+        guardada.unlink(missing_ok=True)
+    except (OSError, ValueError, AttributeError):
+        traceback.print_exc()   # el archivo queda: se vuelve a intentar la próxima vez
 
 
 def _anotar(entrenador):
