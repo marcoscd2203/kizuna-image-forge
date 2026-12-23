@@ -17,7 +17,7 @@
 | APK | 2.73 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.225 y la APK 2.73, sin subir a `main` |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
-| Entrenamientos | Suou Yuki en curso con el programa instalado (retomó la cola sola a las 19:25); Hoshimachi Suisei, si el usuario quiere |
+| Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
@@ -43,9 +43,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
 - [x] Yatogami Tenka (imagen del usuario, solo Anima): terminada el 23-12 a las 19:19 al tercer intento, fuerza 1,0, fidelidad 0,027, detalles 92 %, ficha nueva (140 en total). Los dos primeros se cortaron: memoria virtual y Apagar desde el celular. Respaldo: `personajes.json.antes-tenka`.
 - [x] Lo que el traje deja ver (`navel`, `see-through`, `bare_shoulders`…) va con la ropa y no con el cuerpo: corregido en `entrenar_lora.ROPA` con su prueba, y en la ficha viva de Tenka (respaldo `personajes.json.antes-tenka-rasgos`).
-- [ ] Tenka con otra ropa: prueba pedida por el usuario, cuando termine Suou Yuki.
+- [x] Tenka con otra ropa (6 imágenes): uniforme escolar bien, sin restos de la armadura; con «Casual» conserva la falda violeta de picos (la LoRA va a 0,85, su medida).
 - [ ] Tenka: el pelo sale más negro que en el arte oficial (violeta oscuro, puntas claras).
-- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima): en curso con la 1.6.225 instalada.
+- [x] Suou Yuki reentrenada con la 1.6.225 instalada (23-12, 19:46): fuerza 1,0, detalles 93 %, 0,342 contra 0,521 de la anterior (menos es mejor). Cambia bien de ropa; el pelo no lo deja cambiar. La anterior está en `datos\entrenamientos\respaldos\Suou-Yuki-20261223-192945.safetensors`.
+- [ ] El instructivo se edita en `instalador/instructivo.html`, no en el de la raíz. El de adentro del programa 1.6.225 y de la APK 2.73 no trae lo de Apagar: sale en la próxima versión (subir el número de la APK).
 - [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
 - [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
