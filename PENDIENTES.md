@@ -43,6 +43,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
 - [x] Yatogami Tenka (imagen del usuario, solo Anima): terminada el 23-12 a las 19:19 al tercer intento, fuerza 1,0, fidelidad 0,027, detalles 92 %, ficha nueva (140 en total). Los dos primeros se cortaron: memoria virtual y Apagar desde el celular. Respaldo: `personajes.json.antes-tenka`.
 - [x] Lo que el traje deja ver (`navel`, `see-through`, `bare_shoulders`…) va con la ropa y no con el cuerpo: corregido en `entrenar_lora.ROPA` con su prueba, y en la ficha viva de Tenka (respaldo `personajes.json.antes-tenka-rasgos`).
+- [ ] Tenka con otra ropa: prueba pedida por el usuario, cuando termine Suou Yuki y antes de instalar la 1.6.225.
 - [ ] Tenka: el pelo sale más negro que en el arte oficial (violeta oscuro, puntas claras).
 - [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima); espera a que termine Tenka (`build/entrenar_reentreno.py`, ya lanzado).
 - [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
