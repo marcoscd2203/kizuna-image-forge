@@ -12,6 +12,8 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - Para probar imágenes sin el código de acceso ni ventanas: ComfyUI propio en el puerto 8189 y `puente.comfy.Comfy(8189)`.
 - Compilar o publicar mandando la salida a un archivo: con `PYTHONUTF8=1`.
 - Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
+- 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
+- Entrenar sin abrir el programa: dejar el pedido en `datos\entrenamientos\cola.json` y correr `build\entrenar_cola.py` (no va a git): usa `Entrenador` y `finalizar` con `KIF_DATOS`, sin ventana ni código de acceso.
 - El código sin guardar de la carpeta principal es una versión anterior de esto mismo: ya está integrado.
 
 ## 0. Anterior (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)

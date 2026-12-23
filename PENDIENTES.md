@@ -13,14 +13,24 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.223 instalada (23-12, 16:35) y publicada en GitHub (main + release v1.6.223): la 1.6.220 más las medidas por ficha (1.6.221 y 1.6.222) y sus correcciones |
+| PC | 1.6.224 instalada (23-12, 18:21), sin publicar. En GitHub la última es la v1.6.223 |
 | APK | 2.72 en `datos\movil` y dentro del setup; sin cambios desde la 1.6.220 |
-| Rama | `claude/version-1.6.223` (worktree `build\kif221`) = `main` en GitHub |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.224, sin subir a `main` |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.224 (23-12-2026): la ficha del entrenador sin contradicciones; instalada, sin publicar
+
+- [x] `un_solo_traje` y `refs_del_traje`: con dos imágenes oficiales de trajes distintos manda el que más se ve en el dataset; antes se sumaban (Suou Yuki: pollera y pantalón, dos peinados).
+- [x] Color de pelo: el negro, el blanco y el gris cuentan como color (`etiquetas_comunes`); un solo largo (`un_largo_de_pelo`).
+- [x] `GESTO`: `skirt_hold`, `floating_hair`, `v-shaped_eyebrows` y parecidos no van a la ficha. `pantyhose` sale si está `white_pantyhose`.
+- [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
+- [ ] Yatogami Tenka, entrenamiento de prueba pedido por el usuario con su imagen (solo Anima): en marcha desde las 18:24. Respaldo de fichas: `personajes.json.antes-tenka`.
+- [ ] Reentrenar Suou Yuki y Hoshimachi Suisei con esto, si el usuario quiere: sus fichas vivas no se tocaron.
+- [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
 ## 1.6.223 (23-12-2026): medidas por ficha, sin tapar lo escrito a mano
 
