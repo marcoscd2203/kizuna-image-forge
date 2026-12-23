@@ -423,6 +423,7 @@ class Entrenador:
         self.auto_fallos = []    # preparaciones que no llegaron a entrenar, para avisar al celular
         self.hilo = None
         self.cancelar_auto = False  # pide cortar la preparación del personaje automático en curso
+        self.cedido = False         # la cola quedó en disco para otro proceso (el relevo o el programa): acá no se toca más
         self.tarea = None           # el pedido de self.auto tal como se encoló, para guardarlo
         self.pausa = None           # time.time() desde que está en pausa (entrenamiento congelado y cola quieta)
         self.revisados = False      # ya se buscaron entrenamientos terminados que quedaron sin ficha
@@ -455,6 +456,8 @@ class Entrenador:
 
     def _guardar_cola(self):
         with self.lock:
+            if self.cedido:
+                return
             pendientes = ([self.tarea] if self.tarea else []) + self.cola
             ultimo = {k: v for k, v in (self.auto_ultimo or {}).items() if k != "video"} or None
             fallos = list(self.auto_fallos)
@@ -743,10 +746,16 @@ class Entrenador:
             env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
             try:
                 with log.open("wb") as out:
-                    self.process = subprocess.Popen(
-                        args, cwd=comfy, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
-                        creationflags=(subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
-                        if os.name == "nt" else 0)
+                    banderas = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+
+                    def abrir(extra=0):
+                        return subprocess.Popen(args, cwd=comfy, stdin=subprocess.DEVNULL, stdout=out,
+                                                stderr=subprocess.STDOUT, env=env, creationflags=banderas | extra)
+                    try:
+                        # fuera del grupo (job) de la tarea programada que abrió el programa: si no, Windows lo mata al cerrarse
+                        self.process = abrir(0x01000000 if os.name == "nt" else 0)
+                    except OSError:
+                        self.process = abrir()   # el grupo no deja salir
             except OSError as error:
                 raise ValueError(f"No se pudo iniciar el entrenamiento. {error}") from None
             info["pid"] = self.process.pid
@@ -810,6 +819,8 @@ class Entrenador:
         if video and not script_entrenador("video_dataset.py").is_file():
             raise ValueError("Falta el módulo de video del entrenador. Reinstalá Kizuna Image Forge.")
         with self.lock:
+            if self.cedido:
+                raise ValueError("El programa se está cerrando: pedilo cuando vuelva a abrir.")
             pedidos = [c["consulta"] for c in self.cola] + ([self.auto["consulta"]] if self.auto else [])
             if any(mismo_pedido(consulta, p) for p in pedidos):
                 raise ValueError(f"«{consulta}» ya está en la cola.")
@@ -1004,6 +1015,9 @@ class Entrenador:
     def _trabajar_cola(self):
         while True:
             with self.lock:
+                if self.cedido:
+                    self.auto = self.tarea = None
+                    return
                 if not self.cola:
                     self.auto = self.tarea = None
                     self._guardar_cola()
@@ -2187,6 +2201,8 @@ class Entrenador:
                               "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
                               "retrato_nuevo": bool(tarea.get("retrato_nuevo"))})
+                self.tarea = None   # ya es un entrenamiento: si el programa se cierra ahora, no se vuelve a pedir
+                self._guardar_cola()
                 break
 
     def _fuerza_en_ficha(self, archivo):
@@ -2325,6 +2341,29 @@ class Entrenador:
             except OSError:
                 pass
             return True
+
+    def hay_trabajo(self):
+        """¿Queda algo por hacer: un entrenamiento, uno terminado sin ficha, un personaje preparándose o la cola?"""
+        with self.lock:
+            if self.corriendo() or self.tarea or self.cola:
+                return True
+            job = self.trabajo()
+            info = leer_json(job / "trabajo.json") if job else None
+            result = leer_json(job / "resultado.json") if job else None
+            return bool(info and result and result.get("ok") and not info.get("procesado"))
+
+    def ceder(self):
+        """Deja la cola en disco para otro proceso y no la toca más. El personaje que se estaba preparando vuelve al
+        principio (sus imágenes ya descargadas se reutilizan) y el entrenamiento en curso sigue, porque es un proceso
+        aparte. Devuelve (hay trabajo, PID del entrenamiento o 0)."""
+        with self.lock:
+            if self.pausa:
+                self.pausar(False)   # congelado no terminaría nunca
+            pendiente = self.hay_trabajo()
+            self._guardar_cola()
+            self.cedido = self.cancelar_auto = True
+            self.cola = []
+            return pendiente, self._pid_entrenando()[0]
 
     def cancelar(self, todos=False):
         """Cancelar en curso: corta el entrenamiento que corre o, si no hay ninguno, el personaje automático que
@@ -2747,7 +2786,7 @@ class Entrenador:
                     library.save_character(entry)
             except Exception:  # noqa: BLE001 — queda la parte de WAI automática
                 pass
-        threading.Thread(target=revisar, daemon=True).start()
+        threading.Thread(target=revisar, name="diseno-anime", daemon=True).start()
 
     @staticmethod
     def ficha_intacta(entry, info):

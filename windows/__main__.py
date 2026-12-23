@@ -19,11 +19,12 @@ from puente.__main__ import bridge
 from puente.biblioteca import Library
 from puente.comfy import Comfy, EngineError
 from puente.motor import ManagedMotor
-from puente.procesos import cerrar_descendientes, entrenamiento_activo, terminar
+from puente.procesos import PROTEGIDOS, cerrar_descendientes, relevo_activo
 
 from windows import ayuda
 from windows import actualizador
 from windows import guardian
+from windows import relevo
 from windows import limpieza
 from windows import disposicion
 from windows.disposicion import Barra
@@ -355,7 +356,7 @@ class PowerButton(QPushButton):
 class ShutdownOverlay(QWidget):
     """Tapa la ventana mientras se apaga: cada paso del cierre con su estado (✓ hecho, ● en curso, ○ falta).
     La ventana no se va hasta que todo quedó cerrado."""
-    STEPS = ("Cortando el entrenamiento…", "Cerrando ComfyUI y liberando la VRAM…",
+    STEPS = ("Revisando los entrenamientos…", "Cerrando ComfyUI y liberando la VRAM…",
              "Cerrando los procesos de la app…", "Listo")
 
     def __init__(self, window):
@@ -420,6 +421,7 @@ class StudioWindow(QMainWindow):
     shutdown_step = Signal(str)   # qué está cerrando ahora el hilo de apagado
     tray = None
     exiting = False
+    keep_training = False   # queda trabajo del entrenador: al salir se abre el relevo sin ventana
     motor_done = False   # ComfyUI y los procesos de la app ya se cerraron: recién ahí se van la ventana y el icono
 
     def background_enabled(self):
@@ -459,7 +461,7 @@ class StudioWindow(QMainWindow):
         desactivada, el puente se cierra con el programa (pedido del 18-12-2026)."""
         return self.background_enabled() and not also_bridge
 
-    def exit_studio(self, keep_bridge=None):
+    def exit_studio(self, keep_bridge=None, keep_training=True):
         """Cierra el programa entero. El puente queda solo, sin ventana, con «Servicios en segundo plano» activada."""
         self.exiting = True
         guardian.cierre_limpio(user_data())   # salida pedida: si algo falla al cerrar, el guardián no lo relanza
@@ -467,7 +469,7 @@ class StudioWindow(QMainWindow):
         if not self.motor_done:
             # Salir de la bandeja, cerrar la ventana o actualizar: primero el mismo apagado que el botón de
             # encendido (ComfyUI, entrenamientos, procesos hijos), con la ventana y el icono todavía a la vista.
-            self.shutdown_softly(keep_bridge=self.keep_bridge)
+            self.shutdown_softly(keep_bridge=self.keep_bridge, keep_training=keep_training)
             return
         if self.tray is not None:
             self.tray.hide()
@@ -488,7 +490,7 @@ class StudioWindow(QMainWindow):
         head.setSpacing(12)
         head.addWidget(glyph("power", 18, "#f87171"), 0, Qt.AlignmentFlag.AlignTop)
         main_text = label("Se cierran todos los procesos de la app y se libera la memoria que ocupan en la PC: "
-                           "el programa, ComfyUI, la generación, los entrenamientos y las instalaciones en curso.", None)
+                           "el programa, ComfyUI, la generación y las instalaciones en curso.", None)
         main_text.setStyleSheet("font-weight: 650;")
         main_text.setWordWrap(True)
         head.addWidget(main_text, 1)
@@ -498,7 +500,9 @@ class StudioWindow(QMainWindow):
         box.addWidget(detail)
         busy = self.active_work()
         if busy:
-            warning = label("Ahora mismo hay " + ", ".join(busy) + ": se corta y no se guarda.", None)
+            warning = label("Hay " + ", ".join(busy) + ". El entrenador sigue solo, sin ventana, hasta terminar todo y "
+                            "después se cierra. Mientras tanto usa la placa y la memoria. Para cortarlo, cancelalo "
+                            "en Entrenar antes de apagar.", None)
             warning.setWordWrap(True)
             warning.setStyleSheet("color: #fbbf24; font-weight: 650; background: rgba(251, 191, 36, 0.10);"
                                   " border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px; padding: 8px 10px;")
@@ -523,7 +527,7 @@ class StudioWindow(QMainWindow):
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = button("Cancelar", None, "ghost")
-        shutdown = button("Apagar igual" if busy else "Apagar", "power", "danger")
+        shutdown = button("Apagar y seguir entrenando" if busy else "Apagar", "power", "danger")
         cancel.clicked.connect(dialog.reject)
         shutdown.clicked.connect(dialog.accept)
         buttons.addWidget(cancel)
@@ -542,7 +546,7 @@ class StudioWindow(QMainWindow):
         self.shutdown_softly(keep_bridge=self.bridge_stays(check.isChecked()))
 
     def active_work(self):
-        """Lo que se perdería al apagar: entrenamiento en curso y personajes automáticos en preparación o en cola."""
+        """Lo que sigue solo después de apagar: entrenamiento en curso y personajes automáticos en preparación o en cola."""
         busy = []
         trainer = getattr(self, "trainer", None)
         if trainer is None:
@@ -594,10 +598,12 @@ class StudioWindow(QMainWindow):
         timer.start()
         self.tray_pulse = timer
 
-    def shutdown_softly(self, keep_bridge):
+    def shutdown_softly(self, keep_bridge, keep_training=True):
         """Cierra todos los procesos de la app en otro hilo mientras el botón pasa de verde a rojo.
 
-        Entrenamientos y su preparación automática, ComfyUI (el propio y uno que haya quedado suelto),
+        El entrenamiento en curso y la cola no se cortan: los sigue un proceso sin ventana (windows/relevo.py) que se
+        cierra solo al terminar. Con keep_training=False (al instalar una versión, que reemplaza los archivos) el
+        entrenamiento se corta y la cola queda guardada para cuando el programa vuelva a abrir. Se cierran ComfyUI (el propio y uno que haya quedado suelto),
         instalaciones en curso y cualquier otro proceso que haya abierto el programa. El puente móvil vive
         dentro de este proceso: se va con él salvo que keep_bridge pida dejarlo solo.
         """
@@ -647,9 +653,17 @@ class StudioWindow(QMainWindow):
         def close_motor():
             trainer = getattr(self, "trainer", None)
             if trainer is not None:
-                self.shutdown_step.emit("Cortando el entrenamiento…")
-                trainer.cancelar_auto = True   # corta la preparación automática (dataset, video)
-                attempt(trainer.detener)
+                self.shutdown_step.emit("Revisando los entrenamientos…")
+
+                def hand_over():
+                    pending_work, pid = trainer.ceder()
+                    if not keep_training:
+                        trainer.detener()
+                    elif pending_work:
+                        if pid:
+                            PROTEGIDOS.add(pid)
+                        self.keep_training = True   # main() abre el relevo cuando este proceso ya soltó todo
+                attempt(hand_over)
             motor = getattr(self, "managed_motor", None)
             if motor is not None:
                 self.shutdown_step.emit("Cerrando ComfyUI y liberando la VRAM…")
@@ -970,7 +984,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
 
     trainer = Entrenador(lambda: (fresh_value("motor/python"), fresh_value("motor/main")), studio.busy, data_dir,
                          lambda: fresh_value("entrenar/carpeta"))
-    window.trainer = trainer   # el botón de encendido corta el entrenamiento al apagar
+    window.trainer = trainer   # el botón de encendido le deja el entrenamiento al relevo
 
     def completar_colores():
         try:
@@ -1078,7 +1092,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     settings.background_changed.connect(window.bridge_check.setVisible)
     updater = Updater(preferences, lambda: studio.busy() or bool(studio.training()),
                       lambda: "ventana" if window.isVisible() and not window.isMinimized() else "bandeja",
-                      lambda: window.exit_studio(keep_bridge=False), window)
+                      lambda: window.exit_studio(keep_bridge=False, keep_training=False), window)
     context.updater = updater
     settings.set_updater(updater)
     banner = UpdateBanner(updater)
@@ -1309,13 +1323,6 @@ def launch_self(*args):
     return launch()
 
 
-def stop_training():
-    """Corta un entrenamiento de LoRA que siga corriendo aunque lo haya empezado otra copia del programa."""
-    active = entrenamiento_activo()
-    if active and int(active.get("pid") or 0):
-        terminar(int(active["pid"]), 10)
-
-
 def launch_bridge_only(funnel=""):
     """Modo puente: sin ventana ni icono; el celular puede volver a abrir el programa desde ahí."""
     launch_self("--solo-puente", *(["--funnel", funnel] if funnel else []))
@@ -1365,8 +1372,8 @@ class BridgeOnly:
     def motor_request(self, action):
         if action in ("apagar", "apagar_todo"):
             # Mismo apagado que el botón de la barra: con el programa de PC ya cerrado solo puede quedar ComfyUI
-            # (propio o suelto) o un entrenamiento; el puente sigue para volver a encender desde el celular.
-            for action_ in (self.motor.stop, self.motor.stop_external, stop_training,
+            # (propio o suelto); el entrenador que quedó solo termina y se cierra, y el puente sigue para volver a encender desde el celular.
+            for action_ in (self.motor.stop, self.motor.stop_external,
                             lambda: cerrar_descendientes(os.getpid(), ("explorer.exe", "kizunaimageforge.exe"))):
                 try:
                     action_()
@@ -1549,6 +1556,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
     app.setApplicationVersion(VERSION)
     app.setQuitOnLastWindowClosed(False)
     apply_theme(app)
+    relevo.recuperar()   # si el entrenador quedó solo, devuelve la cola antes de que el programa la lea
     window = build_window()
     window.instance_server = listen_for_copies(window)
     guardian.recortar_log(user_data())
@@ -1610,6 +1618,9 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
             pass
         return 1
     finally:
+        if getattr(window, "keep_training", False):
+            relevo.soltar()
+            launch_self("--entrenador")
         if getattr(window, "keep_bridge", False):
             launch_bridge_only(getattr(context.connection, "funnel_url", ""))
     return result
@@ -1619,6 +1630,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--bandeja", action="store_true")
     parser.add_argument("--solo-puente", action="store_true")
+    parser.add_argument("--entrenador", action="store_true")   # sigue entrenando con el programa cerrado
     parser.add_argument("--inicio", action="store_true")
     parser.add_argument("--funnel", default="")
     parser.add_argument("--motor", action="store_true")
@@ -1677,7 +1689,11 @@ if __name__ == "__main__":
             work = state.get("trabajo") if isinstance(state, dict) else None
             return (isinstance(work, dict) and work.get("estado") in BUSY) or bool(state.get("entrenando"))
 
-        raise SystemExit(actualizador.headless(program_running, lambda: not port_free(), bridge_busy))
+        raise SystemExit(actualizador.headless(lambda: program_running() or bool(relevo_activo()), lambda: not port_free(), bridge_busy))
+    if args.entrenador:
+        record_errors()
+        QCoreApplication(sys.argv[:1])   # miniaturas y retratos
+        raise SystemExit(relevo.correr(user_data(), thumbnail))
     if args.solo_puente:
         raise SystemExit(bridge_only(args.funnel, at_logon=args.inicio))
     code = main(start_in_tray=args.bandeja, start_motor=args.motor)

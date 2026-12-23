@@ -1025,20 +1025,34 @@ final class EstudioNativo extends FrameLayout {
 
     /** Mismo apagado que el botón de encendido del programa de PC, con el mismo check para apagar también el puente. */
     static final String AVISO_APAGAR = "Se cierran todos los procesos de la app en la PC y se libera la memoria que ocupan: "
-            + "el programa, ComfyUI, lo que esté generando, los entrenamientos y las instalaciones en curso. ";
+            + "el programa, ComfyUI, lo que esté generando y las instalaciones en curso. ";
 
     /** Con «Servicios en segundo plano» desactivado en la PC, el puente se cierra con el programa: no hay qué elegir. */
     void confirmarApagado(String titulo, String aviso) {
+        String cuerpo = avisoEntrenador() + AVISO_APAGAR;
         if (estado != null && !estado.optBoolean("segundo_plano", true)) {
-            capas.confirmar(titulo, AVISO_APAGAR + "El puente móvil también se cierra, porque «Servicios en segundo plano» está "
+            capas.confirmar(titulo, cuerpo + "El puente móvil también se cierra, porque «Servicios en segundo plano» está "
                     + "desactivado en la PC: para volver a conectarte hay que abrir el programa allá.", "Apagar", true,
                     () -> motor("apagar", aviso, 1500, false));
             return;
         }
-        capas.confirmarConCasilla(titulo, AVISO_APAGAR + "El puente móvil queda activo para volver a encender todo desde acá.",
+        capas.confirmarConCasilla(titulo, cuerpo + "El puente móvil queda activo para volver a encender todo desde acá.",
                 "Apagar también el puente móvil",
                 "Perdés la conexión hasta que se abra el programa en la PC o se reinicie Windows.", "Apagar",
                 tambien -> motor("apagar", aviso, 1500, tambien));
+    }
+
+    /** Con un entrenamiento en curso, preparándose o en cola: apagar no lo corta, sigue solo en la PC. */
+    private String avisoEntrenador() {
+        JSONObject t = estado == null ? null : estado.optJSONObject("entrenando");
+        JSONObject p = estado == null ? null : estado.optJSONObject("preparando_lora");
+        int cola = estado == null ? 0 : estado.optInt("cola_loras");
+        if (t == null && p == null && cola <= 0) return "";
+        String nombre = t != null ? t.optString("nombre") : p != null ? p.optString("nombre") : "";
+        return "🧠 Hay un entrenamiento en curso" + (nombre.isEmpty() ? "" : ": «" + nombre + "»")
+                + (cola > 0 ? " y " + cola + " en cola" : "")
+                + ". El entrenador sigue solo hasta terminar todo y después se cierra; mientras tanto usa la placa y la "
+                + "memoria. Para cortarlo, cancelalo en Entrenar antes de apagar.\n\n";
     }
 
     private void botonEncendido() {

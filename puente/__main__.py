@@ -26,7 +26,7 @@ from puente.express_movil import ExpressMovil
 from puente import danbooru, gemini_refinar, personaje_web
 from puente.loras import family_of
 from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
-from puente.procesos import (entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
+from puente.procesos import (relevo_activo, entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
                              fase_entrenamiento, progreso_entrenamiento)
 from puente.refinador import character_suggestions, ficha_named, plain, suggestion_detail
 from puente.refinador import _web_design as web_design
@@ -542,7 +542,9 @@ class Handler(BaseHTTPRequestHandler):
         if trainer is None:
             if post:
                 self.drain()
-            raise EngineError("Para entrenar tiene que estar abierto el programa de PC.", 409)
+            raise EngineError("El entrenador sigue solo con el programa cerrado. Abrí el programa de PC para verlo, "
+                              "cancelarlo o pedir otro." if relevo_activo() else
+                              "Para entrenar tiene que estar abierto el programa de PC.", 409)
         action = route.rsplit("/", 1)[1]
         query = self.query
         try:
@@ -813,6 +815,14 @@ class Handler(BaseHTTPRequestHandler):
                     {"id": str(f.get("id")), "nombre": str(f.get("nombre") or "")[:80],
                      "mensaje": str(f.get("mensaje") or "")[:300], "fin": int(f.get("hora") or 0)}
                     for f in reversed(auto.get("fallos") or []) if (f.get("hora") or 0) >= limite]
+        elif getattr(server.desktop, "bridge_only", False):
+            relevo = relevo_activo()   # el programa está cerrado y el entrenador sigue solo
+            if relevo:
+                if relevo.get("nombre") and not training:
+                    status["preparando_lora"] = {"nombre": str(relevo["nombre"])[:80], "pausado": False,
+                                                 "etapa": str(relevo.get("etapa") or "")[:120]}
+                if relevo.get("cola"):
+                    status["cola_loras"] = int(relevo["cola"])
         if self.local():
             now = time.time()
             with server.guard:

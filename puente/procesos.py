@@ -211,6 +211,19 @@ def marca_entrenamiento():
     return Path(base) / "entrenando.json"
 
 
+def marca_relevo():
+    return marca_entrenamiento().with_name("relevo.json")
+
+
+def relevo_activo():
+    """El proceso que sigue entrenando con el programa cerrado (windows/relevo.py): {"pid", "nombre", "etapa", "cola"} o None."""
+    try:
+        datos = json.loads(marca_relevo().read_text(encoding="utf-8"))
+        return datos if vivo(int(datos.get("pid") or 0)) else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def entrenamiento_activo():
     """Datos del entrenamiento en curso ({"pid", "nombre", "inicio"}) o None.
 

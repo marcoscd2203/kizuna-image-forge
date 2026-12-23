@@ -1,0 +1,160 @@
+"""El entrenador sigue con el programa cerrado: cola cedida sin perder ni repetir pedidos, relevo que termina y se cierra."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from puente import procesos  # noqa: E402
+from windows import entrenamiento, relevo  # noqa: E402
+
+SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+FALSO = """import json,sys,time
+from pathlib import Path
+time.sleep(float(sys.argv[2])); Path(sys.argv[1],'resultado.json').write_text(json.dumps({'ok':True,'fuerza':.8,'rasgos':['black_hair'],'ropa':['dress']}))"""
+
+
+def esperar(condicion, segundos=15):
+    fin = time.monotonic() + segundos
+    while not condicion() and time.monotonic() < fin:
+        time.sleep(.05)
+    return condicion()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        carpeta = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(carpeta.cleanup)
+        self.datos = Path(carpeta.name)
+        entorno = patch.dict(os.environ, {"KIF_DATOS": str(self.datos)})
+        entorno.start()
+        self.addCleanup(entorno.stop)
+        self.jobs = self.datos / "entrenamientos"
+        self.jobs.mkdir()
+
+    def entrenador(self):
+        return entrenamiento.Entrenador(lambda: ("", ""), lambda: False, self.datos)
+
+    def cola(self):
+        return [t["consulta"] for t in json.loads((self.jobs / "cola.json").read_text(encoding="utf-8"))["pendientes"]]
+
+    def entrenando(self, segundos=60, nombre="Prueba"):
+        """Un entrenamiento de mentira: un proceso aparte que al rato deja su resultado, como el de verdad."""
+        job = self.jobs / "20260101-000000-Prueba"
+        job.mkdir()
+        p = subprocess.Popen([sys.executable, "-c", FALSO, str(job), str(segundos)], creationflags=SIN_VENTANA)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        (job / "trabajo.json").write_text(json.dumps({
+            "nombre": nombre, "archivo": "Prueba.safetensors", "disparador": "prueba", "carpeta": "", "pid": p.pid,
+            "ficha": "auto:" + nombre, "inicio": time.time(), "procesado": False}), encoding="utf-8")
+        (self.jobs / "actual.json").write_text(json.dumps({"trabajo": str(job)}), encoding="utf-8")
+        procesos.marca_entrenamiento().write_text(json.dumps({"pid": p.pid, "nombre": nombre}), encoding="utf-8")
+        return job, p
+
+
+class Cola(Base):
+    def test_ceder_guarda_el_que_se_preparaba_y_los_que_esperan(self):
+        t = self.entrenador()
+        adentro = threading.Event()
+
+        def preparar(tarea):
+            adentro.set()
+            while True:
+                t._revisar()
+                time.sleep(.02)
+        with patch.object(t, "_automatico", preparar), patch.object(t, "problema_motor", return_value=""):
+            t.encolar("Uno", 10)
+            self.assertTrue(adentro.wait(5))
+            t.encolar("Dos", 10)
+            self.assertEqual((True, 0), t.ceder())
+            self.assertTrue(esperar(lambda: not t.hilo.is_alive()))
+            self.assertEqual(["Uno", "Dos"], self.cola())   # ni cancelado ni perdido al frenar el hilo
+            with self.assertRaises(ValueError):
+                t.encolar("Tres", 10)
+
+    def test_el_que_ya_entrena_no_se_vuelve_a_pedir(self):
+        t = self.entrenador()
+        t.tarea = {"consulta": "Uno", "origen": "pc", "destino": "anima"}
+        with patch.object(t, "carpeta_loras", return_value=self.datos), patch.object(t, "iniciar"):
+            t._entrenar_auto(t.tarea, self.datos, "Uno", "", "", 5)
+        t.ceder()
+        self.assertFalse((self.jobs / "cola.json").exists() and self.cola())
+
+    def test_sin_trabajo_no_hay_relevo(self):
+        self.assertEqual((False, 0), self.entrenador().ceder())
+
+
+class Relevo(Base):
+    def lanzar(self):
+        p = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "windows", "--entrenador"], cwd=RAIZ,
+                             creationflags=SIN_VENTANA, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def test_termina_arma_la_ficha_y_se_cierra_solo(self):
+        with patch.dict(os.environ, {"HTTPS_PROXY": "http://127.0.0.1:9", "HTTP_PROXY": "http://127.0.0.1:9"}):
+            job, _ = self.entrenando(6)
+            p = self.lanzar()
+            self.assertTrue(esperar(procesos.relevo_activo), "no arrancó")
+            salida = p.communicate(timeout=60)[0].decode("utf-8", "replace")
+        self.assertEqual(0, p.returncode, salida)
+        self.assertTrue(json.loads((job / "trabajo.json").read_text(encoding="utf-8"))["procesado"], salida)
+        fichas = json.loads((self.datos / "personajes.json").read_text(encoding="utf-8"))
+        ficha = next(f for f in fichas if f["nombre"] == "Prueba")
+        self.assertEqual([{"nombre": "Prueba.safetensors", "fuerza": .8}], ficha["loras"])
+        self.assertFalse(procesos.marca_relevo().exists())
+
+    def test_al_abrir_el_programa_devuelve_sin_cortar(self):
+        _, entreno = self.entrenando(60)
+        p = self.lanzar()
+        self.assertTrue(esperar(procesos.relevo_activo), "no arrancó")
+        self.assertTrue(relevo.recuperar())
+        self.assertEqual(0, p.wait(10))
+        self.assertIsNone(entreno.poll())
+        self.assertTrue(self.entrenador().corriendo())   # el programa lo adopta
+
+    def test_un_programa_abierto_no_deja_arrancar_otro(self):
+        _, entreno = self.entrenando(60)
+        relevo.recuperar()   # este proceso hace de programa abierto
+        self.assertEqual(0, self.lanzar().wait(20))
+        self.assertIsNone(entreno.poll())
+
+
+class Apagado(Base):
+    def apagar(self, **opciones):
+        from PySide6.QtWidgets import QApplication
+        from windows.__main__ import StudioWindow
+        app = QApplication.instance() or QApplication([])
+        _, entreno = self.entrenando(60)
+        ventana = StudioWindow()
+        ventana.trainer, salidas = self.entrenador(), []
+        with patch.object(ventana, "exit_studio", lambda **k: salidas.append(k)):
+            ventana.shutdown_softly(keep_bridge=True, **opciones)
+            esperar(lambda: app.processEvents() or salidas)
+        self.assertTrue(salidas)
+        return ventana, entreno
+
+    def test_apagar_deja_vivo_el_entrenamiento(self):
+        ventana, entreno = self.apagar()   # el entrenamiento es hijo de este proceso, como en el programa
+        self.assertIsNone(entreno.poll())
+        self.assertTrue(ventana.keep_training)
+
+    def test_actualizar_lo_corta(self):
+        ventana, entreno = self.apagar(keep_training=False)
+        self.assertTrue(esperar(lambda: entreno.poll() is not None))
+        self.assertFalse(ventana.keep_training)
+
+
+if __name__ == "__main__":
+    unittest.main()
