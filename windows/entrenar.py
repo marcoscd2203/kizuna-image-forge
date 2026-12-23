@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QImageReader, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
                                QSpinBox, QVBoxLayout, QWidget)
 
@@ -742,7 +742,7 @@ class TrainPage(Page):
     def build_tests(self):
         """Las imágenes de prueba de las LoRA recién entrenadas, de la más nueva a la más vieja."""
         card = Card("Pruebas de las LoRA nuevas", "La imagen que el programa genera con cada LoRA al terminar de "
-                    "entrenar. Doble clic para abrirla grande.", icon="spark", margins=14, spacing=8)
+                    "entrenar. Doble clic para abrirla grande o, si dice «elegir», para quedarte con la nueva o la anterior.", icon="spark", margins=14, spacing=8)
         self.tests = QListWidget()
         self.tests.setViewMode(QListWidget.ViewMode.IconMode)
         self.tests.setFlow(QListWidget.Flow.LeftToRight)
@@ -752,8 +752,7 @@ class TrainPage(Page):
         self.tests.setGridSize(QSize(132, 196))
         self.tests.setFixedHeight(220)
         self.tests.setWordWrap(True)
-        self.tests.itemDoubleClicked.connect(lambda item: QDesktopServices.openUrl(
-            QUrl.fromLocalFile(str(item.data(Qt.ItemDataRole.UserRole)))))
+        self.tests.itemDoubleClicked.connect(self.open_test)
         self.tests_empty = label("Todavía no hay LoRA entrenadas con imagen de prueba.", "faint", True)
         card.add(self.tests_empty)
         card.add(self.tests)
@@ -766,7 +765,7 @@ class TrainPage(Page):
             pruebas = self.trainer.muestras()
         except Exception:  # noqa: BLE001 — la lista es un extra: un trabajo dañado no rompe la página
             pruebas = []
-        key = tuple(p["id"] for p in pruebas)
+        key = tuple((p["id"], (p.get("comparacion") or {}).get("puesta")) for p in pruebas)
         if key == self.tests_key:
             return
         self.tests_key = key
@@ -779,7 +778,8 @@ class TrainPage(Page):
             size = reader.size()
             if size.isValid():
                 reader.setScaledSize(size.scaled(QSize(224, 296), Qt.AspectRatioMode.KeepAspectRatioByExpanding))
-            item = QListWidgetItem(QIcon(QPixmap.fromImage(reader.read())), p["nombre"])
+            item = QListWidgetItem(QIcon(QPixmap.fromImage(reader.read())),
+                                   p["nombre"] + (" · elegir" if p.get("comparacion") else ""))
             datos = [p.get("archivo") or ""]
             if p.get("fuerza") is not None:
                 datos.append(f"fuerza {p['fuerza']}")
@@ -787,9 +787,64 @@ class TrainPage(Page):
                 datos.append(f"{p['pasos']} pasos")
             item.setToolTip(" · ".join(d for d in datos if d))
             item.setData(Qt.ItemDataRole.UserRole, str(path))
+            item.setData(Qt.ItemDataRole.UserRole + 1, p["id"] if p.get("comparacion") else "")
             self.tests.addItem(item)
         self.tests.setVisible(bool(pruebas))
         self.tests_empty.setVisible(not pruebas)
+
+    def open_test(self, item):
+        ident = item.data(Qt.ItemDataRole.UserRole + 1)
+        if ident:
+            self.choose_lora(ident)
+        else:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.data(Qt.ItemDataRole.UserRole))))
+
+    def choose_lora(self, ident=None):
+        """Las dos muestras lado a lado, la nueva y la anterior: queda puesta la que se elija."""
+        job = self.trainer.trabajo()
+        ident = ident or (job.name if job else "")
+        datos = self.trainer.comparacion(ident) if ident else None
+        if not datos:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Elegir la LoRA")
+        layout = QVBoxLayout(dialog)
+        layout.setSpacing(12)
+        layout.addWidget(label("¿Con cuál te quedás?", "h2"))
+        layout.addWidget(label("Misma escena y misma semilla con las dos. La otra queda guardada: podés cambiar después.",
+                               "muted", True))
+        columnas = []
+        for cual, titulo in (("nueva", "Nueva"), ("anterior", "Anterior")):
+            box = QVBoxLayout()
+            foto = QLabel()
+            foto.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            foto.setPixmap(QPixmap(str(self.trainer.muestra_de(ident, cual))).scaled(
+                QSize(380, 520), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            marcas = [m for m, si in (("puesta ahora", datos["puesta"] == cual),
+                                      ("la que mide más fiel", datos["recomendada"] == cual)) if si]
+            box.addWidget(foto)
+            box.addWidget(label(titulo + (f" · {' · '.join(marcas)}" if marcas else ""), "h3"))
+            box.addWidget(label(f"Fuerza {datos[cual]['fuerza']} · diferencia con el diseño {datos[cual]['medida']} "
+                                "(menos es mejor)", "faint", True))
+            elegir = button(f"Usar la {titulo.lower()}", "play", "accent" if datos["puesta"] != cual else None)
+            elegir.clicked.connect(lambda _=False, c=cual: self.apply_lora(ident, c, dialog))
+            box.addWidget(elegir)
+            columnas.append(box)
+        layout.addLayout(row(*columnas))
+        dialog.exec()
+
+    def apply_lora(self, ident, cual, dialog=None):
+        try:
+            self.trainer.elegir_lora(self.library, ident, cual)
+        except ValueError as error:
+            QMessageBox.warning(self, "Elegir la LoRA", str(error))
+            return
+        if dialog:
+            dialog.accept()
+        self.studio.load_catalog()
+        self.sample_key = None
+        self.refresh()
+        self.fill_tests()
 
     def build_progress(self):
         card = Card("Entrenamiento", icon="spark")
@@ -827,6 +882,10 @@ class TrainPage(Page):
         self.sample.mouseDoubleClickEvent = lambda _event: self.open_sample()
         self.sample.hide()
         card.add(self.sample)
+        self.choose_button = button("Elegir entre la nueva y la anterior…", "image" if "image" in ICONS else None)
+        self.choose_button.clicked.connect(lambda: self.choose_lora())
+        self.choose_button.hide()
+        card.add(self.choose_button)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(400)
@@ -1238,6 +1297,7 @@ class TrainPage(Page):
                 if size.isValid():
                     reader.setScaledSize(size.scaled(QSize(420, 300), Qt.AspectRatioMode.KeepAspectRatio))
                 self.sample.setPixmap(QPixmap.fromImage(reader.read()))
+            self.choose_button.setVisible(bool(path) and bool(self.trainer.comparacion()))
         self.sample.setVisible(bool(path))
 
     def refresh(self):

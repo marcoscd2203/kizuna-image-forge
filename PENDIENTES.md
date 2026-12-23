@@ -29,7 +29,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Laila entrenada (solo Anima, pedido del usuario) y ficha corregida. Al instalar la 1.6.217, reponerle `identidad` si la 1.6.216 la borró.
 - [x] «Lo escrito a mano manda» (`puente/a_mano.py`): 22 de 22 pedidos bien en Anima y WAI (antes 9 de 16 mal). Medido en prompts; falta verlo en imágenes.
 - [x] Refinador: «sin medias/guantes», «campera de cuero», «moto», «columpio», «manos en la cadera».
-- [ ] Gemini en el refinador (`puente/gemini_refinar.py`): probado con respuestas simuladas. El servicio de Kizuna no atiende el pedido hasta que el usuario pegue `nube/kizuna-ia/worker.js` en Cloudflare; el worker está sin probar (no hay Node en la PC). Falta el aviso en la interfaz de qué aportó.
+- [x] Gemini en el refinador (`puente/gemini_refinar.py`): Worker `kizuna-ia` publicado en Cloudflare el 23-12 (versión a45e2046) y contestó de verdad una vez; ese día Gemini estaba saturado (503). Espera 12 s; la respuesta tardía queda en memoria. La APK no muestra todavía el aviso de qué sumó.
+- [x] Elegir entre la LoRA nueva y la anterior (`windows/elegir_lora.py`, `/api/entrenar/elegir`), PC y APK 2.72 (compilada; publicada en `datos\movil`; la elección necesita la PC en la 1.6.217). Probado con una copia, falta verlo en la app instalada.
+- [ ] Suou Yuki reentrenada: el programa dejó la LoRA anterior (0,522 contra 0,561). El usuario tiene que elegir.
 - [ ] La prueba de interfaz de Crear se cerró una vez con error de memoria (salida 139) y cuatro veces terminó bien: causa sin encontrar.
 - [ ] Tanda 1 de LoRA viejas (OK del usuario, unas pocas por noche): Suou Yuki y Hoshimachi Suisei. Las 27 marcadas «antigua» las da `Entrenador.reentrenables`.
 - [ ] Prueba con imágenes, compilar, instalar, verificar y pedir el OK para publicar.

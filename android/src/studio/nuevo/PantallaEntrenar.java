@@ -1122,7 +1122,10 @@ final class PantallaEntrenar {
             JSONArray lista = r.optJSONArray("muestras");
             int n = lista == null ? 0 : lista.length();
             StringBuilder clave = new StringBuilder();
-            for (int i = 0; i < n; i++) clave.append(lista.optJSONObject(i).optString("id")).append('|');
+            for (int i = 0; i < n; i++) {
+                JSONObject par = lista.optJSONObject(i).optJSONObject("comparacion");
+                clave.append(lista.optJSONObject(i).optString("id")).append(par == null ? "" : par.optString("puesta")).append('|');
+            }
             pruebas.setVisibility(View.VISIBLE);
             pruebasNota.setText(n == 0 ? "Todavía no hay LoRA entrenadas con imagen de prueba."
                     : "La imagen que la PC genera con cada LoRA al terminar de entrenar, de la más nueva a la más vieja. "
@@ -1141,7 +1144,9 @@ final class PantallaEntrenar {
         foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
         foto.setBackground(Estilo.redondo(Estilo.ITEM, dp(12)));
         foto.setClipToOutline(true);
-        String ruta = "/api/entrenar/muestra?id=" + Uri.encode(p.optString("id"));
+        JSONObject par = p.optJSONObject("comparacion");
+        String ruta = "/api/entrenar/muestra?id=" + Uri.encode(p.optString("id"))
+                + (par == null ? "" : "&cual=" + par.optString("puesta"));   // al elegir la otra cambia la imagen
         e.img.en(foto, ruta, 360, null);
         celda.addView(foto, new LinearLayout.LayoutParams(dp(112), dp(148)));
         TextView nombre = Estilo.texto(c, p.optString("nombre"), 12, Estilo.TEXTO, Estilo.NORMAL);
@@ -1151,7 +1156,8 @@ final class PantallaEntrenar {
         celda.addView(nombre, Estilo.arriba(c, 4));
         TextView cuando = Estilo.texto(c, haceCuanto(p.optDouble("hora")), 11, Estilo.SUAVE, Estilo.NORMAL);
         celda.addView(cuando);
-        celda.setOnClickListener(v -> { Vibra.toque(v); verPrueba(p, ruta); });
+        if (par != null) celda.addView(Estilo.texto(c, "Elegir LoRA", 11, Estilo.TEXTO, Estilo.NEGRITA));
+        celda.setOnClickListener(v -> { Vibra.toque(v); if (par != null) elegirLora(p, par); else verPrueba(p, ruta); });
         return celda;
     }
 
@@ -1162,6 +1168,45 @@ final class PantallaEntrenar {
         if (seg < 86400) return "hace " + seg / 3600 + " h";
         long dias = seg / 86400;
         return dias == 1 ? "ayer" : "hace " + dias + " días";
+    }
+
+    /** Reentrenado: la muestra de la LoRA nueva y la de la anterior, para dejar puesta la que se elija. */
+    private void elegirLora(JSONObject p, JSONObject par) {
+        LinearLayout fila = Estilo.fila(c);
+        for (String cual : new String[]{"nueva", "anterior"}) {
+            JSONObject d = par.optJSONObject(cual);
+            if (d == null) return;
+            LinearLayout lado = Estilo.columna(c);
+            ImageView foto = new ImageView(c);
+            foto.setAdjustViewBounds(true);
+            foto.setMaxHeight(dp(380));
+            foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            String ruta = "/api/entrenar/muestra?id=" + Uri.encode(p.optString("id")) + "&cual=" + cual;
+            e.img.en(foto, ruta, 900, null);
+            foto.setOnClickListener(v -> verPrueba(p, ruta));
+            lado.addView(foto, new LinearLayout.LayoutParams(-1, -2));
+            boolean puesta = cual.equals(par.optString("puesta"));
+            lado.addView(Estilo.texto(c, cual.equals("nueva") ? "Nueva" : "Anterior", 15, Estilo.TEXTO, Estilo.NEGRITA), Estilo.arriba(c, 6));
+            lado.addView(Estilo.nota(c, (puesta ? "Puesta ahora. " : "") + (cual.equals(par.optString("recomendada")) ? "La que mide más fiel. " : "")
+                    + "Fuerza " + d.optDouble("fuerza")));
+            TextView usar = puesta ? Estilo.secundarioChico(c, "Dejar esta") : Estilo.botonChico(c, "Usar esta");
+            usar.setOnClickListener(v -> {
+                usar.setEnabled(false);
+                e.api.post("/api/entrenar/elegir", EstudioNativo.obj("id", p.optString("id"), "cual", cual), (r, b, x) -> {
+                    usar.setEnabled(true);
+                    if (x != null) { e.error(x); return; }
+                    e.capas.cerrarHoja();
+                    e.tostada(cual.equals("nueva") ? "Quedó la LoRA nueva." : "Quedó la LoRA anterior.");
+                    cargarPruebas();
+                });
+            });
+            lado.addView(usar, Estilo.arriba(c, 8));
+            LinearLayout.LayoutParams medida = new LinearLayout.LayoutParams(0, -2, 1);
+            if (cual.equals("anterior")) medida.leftMargin = dp(10);
+            fila.addView(lado, medida);
+        }
+        e.capas.hoja(Estilo.texto(c, "¿Con cuál LoRA de " + p.optString("nombre") + " te quedás?", 18, Estilo.TEXTO, Estilo.NEGRITA),
+                Estilo.nota(c, "Misma escena con las dos. La otra queda guardada: podés cambiar después."), fila);
     }
 
     /** Hoja con la prueba grande y sus datos (fuerza, pasos, imágenes). */

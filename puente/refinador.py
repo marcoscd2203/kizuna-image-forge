@@ -1403,6 +1403,8 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
                     continue
                 if words <= named:   # la serie de una ficha ya nombrada («Rem de Re:Zero»)
                     chunk = chunk.replace(source, " ", 1)
+                elif " " not in source and source.islower() and plain(translate(source) or source) != plain(source):
+                    continue   # «un paraguas roto»: una palabra que se traduce no es el Roto de Dragon Quest
                 elif sumar(_web_design(name, minimum), source):
                     chunk = chunk.replace(source, " ", 1)
                 elif source[:1].isupper() and (not _online() or _failures != failures):

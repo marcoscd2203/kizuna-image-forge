@@ -14,7 +14,8 @@ from puente.danbooru import AGE_ANCHORS, DanbooruError, lookup, to_tag
 from puente.etiquetas import split
 from puente.gemini_pulido import NO_MANDAR
 
-ESPERA = 14          # segundos que se lo espera como mucho
+ESPERA = 12          # segundos que se lo espera como mucho: el 23-12-2026, saturado, ni 25 alcanzaban
+TOPE = 60            # si contesta más tarde, queda guardado para la próxima vez que se refine la misma idea
 MINIMO = 100         # publicaciones en Danbooru: menos es un invento o una rareza que el modelo no conoce
 MAXIMO = 14          # etiquetas nuevas: con más, el prompt pierde lo importante
 POR_DIA = 20         # con el servicio de Kizuna, que comparte los pedidos con el entrenador
@@ -62,7 +63,7 @@ def preguntar(idea, ficha=""):
     cuerpo = {"contents": [{"role": "user", "parts": [{"text": texto}]}],
               "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}
     try:
-        hallado = gemini._json_de(gemini._texto(gemini._pedir(cuerpo, gemini.clave(), ESPERA)))
+        hallado = gemini._json_de(gemini._texto(gemini._pedir(cuerpo, gemini.clave(), TOPE)))
     except gemini.GeminiError as error:
         # el servicio que todavía no atiende este pedido, o sin cupo: no se insiste con cada idea. No toca al entrenador
         if not gemini.clave() or getattr(error, "codigo", 0) == 429:
@@ -147,7 +148,8 @@ def sumar(resultado, hallado, elegido="", familia="anima", buscar=lookup, idea="
         cierre = []
     if not nuevas and not cierre:
         return resultado
-    return {**resultado, "positivo": ", ".join([*partes, *(t.replace("_", " ") for t in nuevas), *cierre]),
+    aviso = "Gemini sumó: " + ", ".join(t.replace("_", " ") for t in nuevas) if nuevas else "Gemini mejoró la frase de la escena."
+    return {**resultado, "aviso": aviso, "positivo": ", ".join([*partes, *(t.replace("_", " ") for t in nuevas), *cierre]),
             "sin_traducir": [] if nuevas and frase else resultado.get("sin_traducir") or [],
             "entendido": [*resultado.get("entendido", []), {"texto": "Gemini", "etiquetas": ", ".join(t.replace("_", " ") for t in nuevas)}],
             "web": sorted({*resultado.get("web", []), "Gemini"})}
@@ -166,7 +168,7 @@ def refinar(texto, familia, fichas, elegido, web=True):
         try:
             hallado = pedido.result(max(0.5, ESPERA - (time.time() - inicio)))
         except Tarde:
-            return resultado
+            return {**resultado, "aviso": "Gemini está tardando: volvé a tocar «Refinar idea» en un rato para sumar su ayuda."}
         return sumar(resultado, hallado, elegido, familia, idea=texto) if hallado else resultado
     finally:
         grupo.shutdown(wait=False)

@@ -573,7 +573,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == "muestras":
                     self.respond(200, {"muestras": trainer.muestras()})
                 elif action == "muestra":
-                    path = trainer.muestra(query.get("id") or None)
+                    path = trainer.muestra_de(query.get("id"), query["cual"]) if query.get("cual") \
+                        else trainer.muestra(query.get("id") or None)
                     if not path:
                         self.respond(404, {"error": "No hay imagen de muestra."})
                     else:
@@ -669,6 +670,10 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "cantidad":
                 # cuántas imágenes junta cada personaje; se recuerda para la PC y el celular
                 self.respond(200, {"ok": True, "cantidad_imagenes": trainer.guardar_cantidad(body.get("cantidad"))})
+            elif action == "elegir":
+                # la LoRA nueva o la anterior de un reentrenamiento
+                self.respond(200, {"ok": True, "comparacion": trainer.elegir_lora(self.server.library, ident,
+                                                                                    str(body.get("cual", "")))})
             elif action == "destino":
                 # para qué modelo se entrena (Anima, WAI o las dos); se recuerda para la PC y el celular
                 self.respond(200, {"ok": True, "destino": trainer.guardar_destino(body.get("destino"))})

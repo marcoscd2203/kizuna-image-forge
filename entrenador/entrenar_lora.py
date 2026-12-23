@@ -3208,7 +3208,8 @@ def contra_anterior(o, trabajo, resultado):
     except Exception:  # noqa: BLE001 — sin poder comparar queda la nueva, como siempre
         logging.exception("No se pudo comparar con la LoRA anterior")
         return
-    resultado["contra_anterior"] = {"nueva": round(notas[0], 3), "anterior": round(notas[1], 3)}
+    resultado["contra_anterior"] = {"nueva": round(notas[0], 3), "anterior": round(notas[1], 3),
+                                    "fuerza_nueva": resultado.get("fuerza")}
     if notas[1] >= notas[0] * VENTAJA_ANTERIOR:
         o.notas.append(f"Más fiel que la LoRA anterior ({notas[0]:.3f} contra {notas[1]:.3f}; menos es mejor).")
         print(o.notas[-1], flush=True)

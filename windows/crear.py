@@ -1105,6 +1105,9 @@ class Create(Page):
             if missing:
                 self.notice.setText("Sin traducir (revisalo a mano): " + ", ".join(missing))
                 self.notice.show()
+            elif data.get("aviso"):
+                self.notice.setText(data["aviso"])
+                self.notice.show()
 
         self.studio.request("/api/prompt/refinar", done, {"texto": extras, "personajes_prompt": character,
                                                          "modelo": self.models.currentData()}, timeout=45_000)

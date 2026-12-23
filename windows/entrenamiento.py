@@ -2396,6 +2396,49 @@ class Entrenador:
             return {"ok": bool(detenido or preparacion or quitados), "detenido": detenido,
                     "preparacion": preparacion, "quitados": quitados, "automatico": self.estado_auto()}
 
+    def _ultimo_de(self, job):
+        """¿Es el último entrenamiento terminado de esa LoRA? Solo en ese se puede elegir entre la nueva y la anterior."""
+        archivo = (leer_json(job / "trabajo.json") or {}).get("archivo")
+        for otro in self.jobs.glob("*/trabajo.json"):
+            if otro.parent.name > job.name and (leer_json(otro) or {}).get("archivo") == archivo \
+                    and (leer_json(otro.parent / "resultado.json") or {}).get("ok"):
+                return False
+        return True
+
+    def _trabajo_de(self, carpeta):
+        nombre = Path(str(carpeta or "")).name
+        job = self.jobs / nombre
+        return job if nombre and nombre == str(carpeta) and job.is_dir() else None
+
+    def comparacion(self, carpeta=None):
+        """La LoRA nueva y la anterior de un reentrenamiento, para elegir (windows/elegir_lora.py), o None."""
+        from windows import elegir_lora
+        job = self._trabajo_de(carpeta) if carpeta else self.trabajo()
+        if not job or not (leer_json(job / "resultado.json") or {}).get("contra_anterior"):
+            return None
+        return elegir_lora.comparacion(job, self.carpeta_loras(), self._ultimo_de(job))
+
+    def elegir_lora(self, library, carpeta, cual):
+        """Deja puesta la LoRA «nueva» o la «anterior» de ese entrenamiento."""
+        from windows import elegir_lora
+        job = self._trabajo_de(carpeta)
+        if not job:
+            raise ValueError("Ese entrenamiento ya no está.")
+        with self.lock:
+            archivo = (leer_json(job / "trabajo.json") or {}).get("archivo")
+            activo = self.trabajo()
+            if self.corriendo() and activo and (leer_json(activo / "trabajo.json") or {}).get("archivo") == archivo:
+                raise ValueError("Ese personaje se está entrenando ahora: elegí cuando termine.")
+            # con otro entrenamiento en curso el motor no se toca: está usando la placa, y al terminar la libera él
+            opciones = {"liberar": lambda: None} if self.corriendo() else {}
+            return elegir_lora.elegir(job, self.carpeta_loras(), library, cual, self._ultimo_de(job), **opciones)
+
+    def muestra_de(self, carpeta, cual):
+        """La muestra de la LoRA nueva o de la anterior de ese entrenamiento."""
+        job = self._trabajo_de(carpeta)
+        foto = job / "comparar" / cual / "muestra.png" if job and cual in ("nueva", "anterior") else None
+        return foto if foto and foto.is_file() else None
+
     def muestra(self, carpeta=None):
         """Ruta de la imagen de muestra del último trabajo (o del de esa carpeta), si terminó bien y la generó."""
         job = self.trabajo()
@@ -2435,9 +2478,14 @@ class Entrenador:
                            "fuerza": result.get("fuerza") or info.get("fuerza"), "pasos": result.get("pasos"),
                            "imagenes": result.get("imagenes"), "hora": hora,
                            "prompt": result.get("prompt_muestra", "")})
+            if result.get("contra_anterior"):
+                elegible = self.comparacion(job.name)
+                if elegible:
+                    salida[-1]["comparacion"] = {k: v if isinstance(v, str) else {"fuerza": v["fuerza"], "medida": v["medida"]}
+                                                 for k, v in elegible.items()}
             wai = result.get("wai") or {}
             if wai.get("ok") and wai.get("muestra") and (job / "wai" / wai["muestra"]).is_file():
-                salida.append({**salida[-1], "id": job.name + "@wai", "nombre": salida[-1]["nombre"] + " · WAI",
+                salida.append({**{k: v for k, v in salida[-1].items() if k != "comparacion"}, "id": job.name + "@wai", "nombre": salida[-1]["nombre"] + " · WAI",
                                "archivo": wai.get("archivo", ""), "fuerza": wai.get("fuerza"), "pasos": wai.get("pasos"),
                                "imagenes": wai.get("imagenes"), "prompt": wai.get("prompt_muestra", "")})
         return salida
