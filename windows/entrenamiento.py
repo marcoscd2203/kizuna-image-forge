@@ -2721,7 +2721,7 @@ class Entrenador:
             if info.get("ropa_negativo"):
                 # lo que el fan art repite y el diseño original contradice: fuera de la ropa, al negativo de ropa
                 fuera = {t.strip().lower().replace(" ", "_") for t in info["ropa_negativo"]}
-                entry["ropa"] = ", ".join(t for t in str(entry.get("ropa") or "").split(",")
+                entry["ropa"] = ", ".join(t.strip() for t in str(entry.get("ropa") or "").split(",")
                                           if t.strip() and t.strip().lower().replace(" ", "_").strip("()").split(":")[0] not in fuera)
                 entry["ropa_negativo"] = unir_etiquetas(entry.get("ropa_negativo"), ", ".join(info["ropa_negativo"]))
             if trajes:
