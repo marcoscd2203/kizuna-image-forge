@@ -11,7 +11,12 @@ from puente.danbooru import to_tag
 from puente.etiquetas import split
 
 CAMPOS = ("positivo", "ropa", "danbooru", "illustrious")
-PESO = 1.2   # el rasgo pedido compite con lo que la LoRA aprendió
+PESO = 1.4   # el rasgo o la prenda pedidos compiten con lo que la LoRA aprendió
+# En Turbo (CFG 1) el negativo no actúa y una LoRA a 1,00 dibuja su diseño encima de lo escrito. Mirado en imágenes el
+# 23-12-2026 con Laila y Suisei: pelo azul, vestido rojo y campera recién salen a 0,6; el bar de fondo, desde 0,8.
+TOPE_DISENO, TOPE_ESCENA = 0.6, 0.8
+CALIDAD = re.compile(r"quality|^score_|^(?:masterpiece|absurdres|highres|general|sensitive|very_aesthetic|aesthetic|newest|recent|"
+                     r"\d?\+?(?:girl|boy|other)s?|solo|adult|mature_female|anime_coloring|anime_screencap|official_art|safe)$")
 _COLOR = (r"(?:(?:light|dark|pale|platinum)_)?(?:black|white|blonde|brown|red|blue|green|pink|purple|orange|grey|gray|silver|"
           r"aqua|yellow|lavender|violet|teal|cyan|golden|gold|beige)")
 COLOR_PRENDA = re.compile(rf"^({_COLOR})_(.+)$")
@@ -125,7 +130,49 @@ def pedidas(positivo, texto_personaje):
 
 
 def _reforzada(t):
-    return t if t.strip().startswith("(") else f"({t.strip()}:{PESO})"
+    """Con el peso que hace falta; el que alguien escribió a propósito queda (el 1,1 lo pone el refinador)."""
+    t = t.strip()
+    suave = re.fullmatch(r"\((.+):1\.1\)", t)
+    return f"({suave.group(1)}:{PESO})" if suave else t if t.startswith("(") else f"({t}:{PESO})"
+
+
+def _prenda(t):
+    k = to_tag(t)
+    return bool(lugar(k)) and lugar(k) != "detalle"
+
+
+ADENTRO = re.compile(r"^(?:bar_\(place\)|bar|cafe|restaurant|classroom|library|kitchen|bathroom|bedroom|living_room|office|hallway|gym|"
+                     r"shop|convenience_store|supermarket|hospital|infirmary|museum|theater|church|train_interior|bus_interior|"
+                     r"car_interior|hotel_room|dressing_room|locker_room|dungeon|laboratory|arcade|nightclub|karaoke_box|bakery|"
+                     r"bookstore|izakaya|art_studio|clubroom|storage_room|elevator|aquarium|ballroom)$")
+AFUERA = re.compile(r"^(?:street|city|park|beach|forest|garden|festival|summer_festival|rooftop|alley|field|flower_field|mountain|"
+                    r"river|lake|bridge|road|playground|shrine|desert|snow_field|market|courtyard|crosswalk|town|village|meadow)$")
+
+
+def con_lugar(positivo, texto_personaje):
+    """El lugar nombrado a mano, con su «indoors» u «outdoors»: sin eso «tomando café en un bar» salía sobre fondo blanco
+    (Suisei, 23-12-2026) y con eso el bar se dibuja entero."""
+    todas = {to_tag(t) for t in split(positivo)}
+    propias = {to_tag(t) for t in pedidas(positivo, texto_personaje)}
+    if todas & {"indoors", "outdoors", "white_background", "simple_background", "grey_background", "transparent_background"}:
+        return positivo
+    donde = ("indoors" if any(ADENTRO.match(t) for t in propias)
+             else "outdoors" if any(AFUERA.match(t) for t in propias) else "")
+    return f"{positivo.rstrip().rstrip(',')}, {donde}" if donde else positivo
+
+
+def tope_lora(entry, positivo, texto_personaje):
+    """Hasta qué fuerza puede ir la LoRA del personaje para que se vea lo escrito a mano, o None si no pide nada propio."""
+    propias = [t for t in pedidas(positivo, texto_personaje) if not CALIDAD.search(to_tag(t))]
+    if not propias:
+        return None
+    ficha = split(texto_personaje) + [t for c in CAMPOS[:2] for t in split(str(entry.get(c) or ""))]
+    fuera, entran = choques(propias, ficha)
+    suyas = {to_tag(t) for t in ficha}
+    if entran or any(_prenda(t) and to_tag(t) not in suyas for t in propias) or any(
+            not RASGOS["expresión"].match(t) for t in fuera):
+        return TOPE_DISENO
+    return TOPE_ESCENA
 
 
 def aplicar(entry, positivo, texto_personaje, negativo=""):
@@ -135,6 +182,9 @@ def aplicar(entry, positivo, texto_personaje, negativo=""):
     niega = {to_tag(t) for t in propias if SIN.match(to_tag(t)) and (lugar(SIN.match(to_tag(t)).group(1)) or SIN.match(to_tag(t)).group(1)
                                                                 in ("bow", "ribbon", "brooch", "belt"))}
     escritas = {to_tag(t) for t in propias}
+    suyas = {to_tag(t) for c in CAMPOS[:2] for t in split(str(entry.get(c) or ""))}
+    nuevas = {to_tag(t) for t in propias if _prenda(t) and to_tag(t) not in suyas}
+    positivo = ", ".join(_reforzada(t) if to_tag(t) in nuevas else t for t in split(positivo)) if nuevas else positivo
     if not fuera and not entran and not niega:
         limpio = [t for t in split(negativo) if to_tag(t) not in escritas]   # lo pedido no puede ir también en el negativo
         return entry, positivo, texto_personaje, (negativo if len(limpio) == len(split(negativo)) else ", ".join(limpio)), []

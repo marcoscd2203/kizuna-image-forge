@@ -420,9 +420,12 @@ class Comfy:
                 positive, character_text, negative, chain = self.refine_prompt(
                     positive, character_text, negative, chain, family, fichas, available)
             # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
-            hand_outfit = False
+            hand_outfit, hand_limit = False, None
             alone = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             if len(alone) == 1:
+                if not scene.get("fondo"):
+                    positive = a_mano.con_lugar(positive, character_text)
+                hand_limit = a_mano.tope_lora(alone[0], positive, character_text)
                 altered, positive, character_text, negative, dropped = a_mano.aplicar(
                     alone[0], positive, character_text, negative)
                 if dropped:
@@ -491,6 +494,9 @@ class Comfy:
                 each_chain = [(lora_name, round(strength * (BAKED_OUTFIT_STRENGTH if (swapped or hand_outfit) and lora_name in outfit_locked
                                                             else SPRITE_STRENGTH if staged and lora_name in sprites else 1), 2))
                               for lora_name, strength in chain]
+                if hand_limit and each["cfg"] <= 1:   # lo escrito a mano se tiene que ver: la LoRA del personaje no lo tapa
+                    each_chain = [(lora_name, min(strength, hand_limit) if lora_name in character_loras else strength)
+                                  for lora_name, strength in each_chain]
                 asked_tags = set()
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),

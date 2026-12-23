@@ -22,7 +22,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.217: EN CURSO (23-12-2026), sin compilar
+## 1.6.218 (23-12-2026): instalada en la PC, sin publicar en GitHub (la 1.6.217 quedó adentro de esta)
 
 - [x] Prompteador medido con 108 ideas: 60 (de 27 bien a 59) y 48 nuevas que no había visto (47). «Hinata Hyuga», «Tanjiro», «Ryuko Matoi» (vocales largas y los dos órdenes), «Miku Nakano» ya no es Hatsune Miku, «sin lentes» no pone lentes, «barco/fiesta/piso/té/cola» traducidos (el traductor va fijo en castellano), «Zelda con el pelo corto» le gana a su diseño, y Danbooru se reintenta ante un 429.
 - [x] Entrenador, personajes secundarios (Laila: 6 imágenes de las 12 que hacen falta): escenas de la web oficial sin extensión de archivo (se perdían todas), dibujos de Danbooru con más gente (recortados), video oficial del personaje (`official_videos`, `_video_oficial`), descarga de Danbooru sin 403, y el filtro de traje compara medio cuerpo con medio cuerpo. Plumas, pergaminos y fotos de cosplay quedan afuera.
@@ -31,6 +31,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Refinador: «sin medias/guantes», «campera de cuero», «moto», «columpio», «manos en la cadera».
 - [x] Gemini en el refinador (`puente/gemini_refinar.py`): Worker `kizuna-ia` publicado en Cloudflare el 23-12 (versión a45e2046) y contestó de verdad una vez; ese día Gemini estaba saturado (503). Espera 12 s; la respuesta tardía queda en memoria. La APK no muestra todavía el aviso de qué sumó.
 - [x] Elegir entre la LoRA nueva y la anterior (`windows/elegir_lora.py`, `/api/entrenar/elegir`), PC y APK 2.72 (compilada; publicada en `datos\movil`; la elección necesita la PC en la 1.6.217). Probado con una copia, falta verlo en la app instalada.
+- [x] Lo escrito a mano, mirado en imágenes (23-12): la LoRA a 1,00 tapaba el pelo, la prenda y el lugar pedidos. Tope de fuerza 0,6 (otro diseño) o 0,8 (solo escena) con CFG 1, peso 1,4 e `indoors`/`outdoors` solos (`puente/a_mano.py`). `drop_stale_scene` ya no borra acciones escritas («leyendo un libro»).
+- [ ] El refinador deja `hand.` suelto en «saludando con la mano». Con poca escena, Suou Yuki puede salir con letras de cartel de fondo (dataset).
 - [x] Velocidad (23-12): el motor calcula en fp16 en las placas RTX (`puente/motor.py`, `opciones_placa`): de 2,05 a 2,71 pasos/s, 5,3 → 4,2 s por imagen, misma calidad. Las muestras del entrenador igual (5,8 → 4,3 s) y la memoria de análisis (`entrenador/memoria_modelos.py`) evita repetir la preparación. Probado y descartado: entrenar en fp16 (pérdida nan y el triple de lento) y apagar la memoria dinámica (más lento). Codificador, VAE y Anima Turbo quedan sin comprimir.
 - [ ] Suou Yuki reentrenada: el programa dejó la LoRA anterior (0,522 contra 0,561). El usuario tiene que elegir.
 - [x] La prueba de interfaz de Crear se cerraba a veces con salida 139: era `os._exit` del script de prueba con Qt abierto, después de terminar. No es del programa.

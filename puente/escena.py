@@ -937,13 +937,21 @@ def stale_scene_phrases():
     return _STALE
 
 
-def drop_stale_scene(positive, current_text, character_text=""):
-    """Quita del positivo las frases de Escena que no son de la escena elegida ahora (ver _STALE)."""
+def drop_stale_scene(positive, current_text, character_text="", choices=None):
+    """Quita del positivo las frases de Escena que la escena elegida ahora reemplaza (ver _STALE).
+
+    Solo las del mismo grupo (una pose vieja con otra pose elegida) y, con una pose elegida, el contexto y los efectos de
+    entonces. Lo demás lo escribió alguien: «leyendo un libro» o «comiendo un helado» se borraban sin nada elegido en
+    Escena, porque el refinador los traduce con las mismas palabras del catálogo (23-12-2026)."""
+    elegidos = None if choices is None else {k for k, v in choices.items() if v}
+    if elegidos is not None and "pose" in elegidos:
+        elegidos |= {"contexto", "efectos", "efecto"}
     stale = stale_scene_phrases()
     keep = {to_tag(part) for part in split(current_text)} | {to_tag(part) for part in split(character_text)}
     keep |= {to_tag(t) for part in split(current_text) for t in split(DANBOORU.get(to_tag(part), "") or "")}
     parts = split(positive)
-    old = {to_tag(part) for part in parts if to_tag(part) in stale and to_tag(part) not in keep}
+    old = {to_tag(part) for part in parts if to_tag(part) in stale and to_tag(part) not in keep
+           and (elegidos is None or stale[to_tag(part)] in elegidos)}
     if not old:
         return positive
     gone = old | {to_tag(t) for tag in old for t in split(DANBOORU.get(tag, "") or "")} - keep
@@ -1299,7 +1307,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     figure = {to_tag(part) for part in split(character_text) if FIGURE_TAG.match(to_tag(part))}
     raw = scene_tags(choices, rng, routine, figure)
     current = ", ".join(raw.values())
-    positive = drop_stale_scene(positive, f"{current}, {to_danbooru(current, family)}", character_text)
+    positive = drop_stale_scene(positive, f"{current}, {to_danbooru(current, family)}", character_text, choices)
     pose_name = choices.get("pose")
     rear_bed_barefoot = False
     rear_bed = pose_name in BED_OPTIONS and pose_name not in CUSTOM_STATE["data"].get("pose", {})
