@@ -30,7 +30,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `compilar.py`: la APK publicada se compara por contenido; la 2.72 y la 2.73 pesan igual y el celular se quedaba con la vieja.
 - [x] Pruebas: 15 en `test_relevo.py`, 18 de medidas y fichas, 653.300 cruces de Escena.
 - [x] Revisión de registros: los cierres graves terminan en la 1.6.174; las LoRA de SDXL cargadas con Anima son de antes del filtro de la 1.6.210.
-- [ ] Instalar cuando terminen Tenka y Suou Yuki, con la placa libre. Hasta entonces `datos\movil` queda con la 2.72: con la 2.73 y la PC en 1.6.224, «seguir entrenando» cortaría el entrenamiento. `compilar.py android` publica la APK apenas compila.
+- [ ] Instalar cuando terminen Tenka y Suou Yuki, con la placa libre (OK del usuario el 23-12; publicar necesita otro). Hasta entonces `datos\movil` queda con la 2.72: con la 2.73 y la PC en 1.6.224, «seguir entrenando» cortaría el entrenamiento. `compilar.py android` publica la APK apenas compila.
 - [ ] Probar en el programa instalado y en el celular: apagar con cada opción y volver a abrir.
 - [ ] Con el programa cerrado, el celular ve el avance pero no puede cancelar.
 - [x] Louise de La Vallière: sacada la LoRA de Alina Clover (0,45) de la ficha viva, a pedido del usuario (respaldo `personajes.json.antes-louise-lora`). La ficha del repo no la tenía.
