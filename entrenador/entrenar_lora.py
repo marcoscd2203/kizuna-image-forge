@@ -1200,6 +1200,8 @@ def muestra_y_retrato(o, trabajo, resultado):
         if (trabajo / "retrato.png").is_file():
             resultado["retrato"] = "retrato.png"
             resultado["prompt_retrato"] = prompt_retrato(o)
+        if getattr(o, "fuerza_cambios", None):
+            resultado["fuerza_cambios"] = o.fuerza_cambios
         if getattr(o, "calibracion_fuga", None):
             resultado["fuga_traje"] = o.calibracion_fuga
     except Exception:  # noqa: BLE001 — la LoRA ya está guardada; la muestra es un extra
@@ -3073,6 +3075,19 @@ def _generar_muestra(o, destino):
         negativo_retrato = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (
             NEGATIVO, NEGATIVO_RETRATO, negativo_cuerpo(o.etiquetas))))))[0]
         vae = vae or nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
+        libres_cambios = []   # cuánto deja cambiarle el diseño (entrenador/obediencia.py); con CFG alto alcanza el negativo
+        if turbo and not es_wai(o) and not getattr(o, "una_sola", None):
+            try:
+                import obediencia
+                rasgos_, ropa_ = rasgos_y_ropa(o.etiquetas)
+                sujeto = [t.strip() for t in o.base_texto.split(",") if t.strip().lower() in SUJETOS - {"solo"}]
+                antes = ", ".join(t for t in ("masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto,
+                                              "adult, solo", o.disparador) if t)
+                libres_cambios = [(prueba_, nodes.CLIPTextEncode().encode(
+                    clip, para_modelo(o, f"{antes}, {', '.join(prueba_[1])}", True))[0])
+                    for prueba_ in obediencia.pruebas(rasgos_, ropa_)]
+            except Exception:  # noqa: BLE001 — es una medida extra: sin ella el generador usa su tope de siempre
+                logging.exception("No se pudieron preparar las pruebas de cambio de diseño")
         del clip
         cache = {}
 
@@ -3173,8 +3188,26 @@ def _generar_muestra(o, destino):
             fase("retrato", 1, "Retrato listo")
         except Exception:  # noqa: BLE001 — sin retrato queda la muestra recortada, como antes
             logging.exception("No se pudo pintar el retrato")
+        if libres_cambios:
+            try:
+                fase("retrato", 1, "Midiendo hasta qué fuerza se le puede cambiar el diseño")
+                o.fuerza_cambios = obediencia.medir(
+                    lambda f, i: pintar(f, libres_cambios[i][1], negativo, o.semilla + 20 + i), etiquetador_wd(o),
+                    [p for p, _ in libres_cambios], elegida, lambda t: print(t, flush=True))
+                print(f"Para cambiarle la ropa, el pelo o el color, la fuerza es {o.fuerza_cambios:.2f} "
+                      f"(con su diseño, {elegida:.2f}).", flush=True)
+            except Exception:  # noqa: BLE001
+                logging.exception("No se pudo medir hasta qué fuerza se le puede cambiar el diseño")
         cache.clear()
+    del lora   # suelta el archivo: con él abierto Windows no deja reemplazarlo
     memoria.unload_all_models()
+    gc.collect()
+    if getattr(o, "fuerza_cambios", None):
+        try:
+            obediencia.guardar(o.salida, o.fuerza_cambios)
+            comprimir(o.salida)
+        except (OSError, ValueError):
+            logging.exception("No se pudo guardar la fuerza para cambios en la LoRA")
     arriba = [f for f in serie if f > elegida]
     if arriba and elegida == serie[-1] and tabla[f"{arriba[-1]:.2f}"] < QUEMADA:
         o.notas.append(f"La LoRA quema la imagen ya a {arriba[-1]:.2f}: quedó sobreentrenada. "

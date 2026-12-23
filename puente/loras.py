@@ -76,6 +76,32 @@ PRESENTATION = {"simple background", "grey background", "gray background", "whit
 _counts = {}
 
 
+def fuerza_cambios(folder, name):
+    """Hasta qué fuerza la LoRA deja cambiarle el diseño al personaje, medido al entrenarla (entrenador/obediencia.py).
+    None si no se midió."""
+    if not folder or not name:
+        return None
+    path = Path(folder) / name
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    key = ("cambios", str(path))
+    if key in _cache and _cache[key][0] == stamp:
+        return _cache[key][1]
+    value = None
+    try:
+        with path.open("rb") as file:
+            size = int.from_bytes(file.read(8), "little")
+            if size < 50_000_000:
+                number = float(json.loads(file.read(size)).get("__metadata__", {}).get("kif_fuerza_cambios") or 0)
+                value = number if 0.2 <= number <= 1.5 else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    _cache[key] = (stamp, value)
+    return value
+
+
 def _tag_counts(folder, name):
     """(imágenes, {etiqueta: veces}) del entrenamiento del LoRA según su ss_tag_frequency; (0, {}) sin datos."""
     path = Path(folder) / name if folder else None

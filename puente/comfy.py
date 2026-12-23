@@ -22,7 +22,7 @@ from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_a
                            valid_scene)
 from puente.etiquetas import split
 from puente import para_illustrious
-from puente.loras import baked_outfit, compatible, family_of, training_bias
+from puente.loras import baked_outfit, compatible, family_of, fuerza_cambios, training_bias
 from puente import personaje_web
 from puente.refinador import character_prompt, needs_refining, refine
 from puente.etiquetas import for_model
@@ -494,9 +494,19 @@ class Comfy:
                 each_chain = [(lora_name, round(strength * (BAKED_OUTFIT_STRENGTH if (swapped or hand_outfit) and lora_name in outfit_locked
                                                             else SPRITE_STRENGTH if staged and lora_name in sprites else 1), 2))
                               for lora_name, strength in chain]
-                if hand_limit and each["cfg"] <= 1:   # lo escrito a mano se tiene que ver: la LoRA del personaje no lo tapa
-                    each_chain = [(lora_name, min(strength, hand_limit) if lora_name in character_loras else strength)
-                                  for lora_name, strength in each_chain]
+                # Lo pedido se tiene que ver: la LoRA del personaje no lo tapa. Manda lo medido al entrenarla; sin medir, el tope.
+                if (hand_limit or swapped) and each["cfg"] <= 1:
+                    own = dict(chain)
+                    changes = swapped or hand_limit == a_mano.TOPE_DISENO
+                    limited = []
+                    for lora_name, strength in each_chain:
+                        measured = fuerza_cambios(folder, lora_name) if changes and lora_name in character_loras else None
+                        if measured:   # reemplaza la rebaja general por traje, no la de los sprites
+                            strength = min(strength if staged and lora_name in sprites else own[lora_name], measured)
+                        elif hand_limit and lora_name in character_loras:
+                            strength = min(strength, hand_limit)
+                        limited.append((lora_name, strength))
+                    each_chain = limited
                 asked_tags = set()
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),
