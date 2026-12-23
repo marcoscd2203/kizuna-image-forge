@@ -23,6 +23,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from puente.a_mano import lugar
 from puente.danbooru import AGE_ANCHORS, AGENT, CHARACTER, COPYRIGHT, DanbooruError, lookup, name_guesses, to_tag
 from puente.escena import CHARACTER_COUNT, SCENE_OPTIONS, correct, is_trait, to_danbooru
 from puente.escena_danbooru import TAGS as SCENE_PHRASES
@@ -140,6 +141,9 @@ camisa ; ropa ; shirt
 camiseta|remera|playera ; ropa ; t-shirt
 blusa ; ropa ; blouse
 chaqueta|campera|chamarra ; ropa ; jacket
+chaqueta de cuero|campera de cuero|chamarra de cuero ; ropa ; leather jacket
+campera de jean|chaqueta de jean|chaqueta vaquera ; ropa ; denim jacket
+pantalon de cuero|pantalones de cuero ; ropa ; leather pants
 abrigo|tapado ; ropa ; coat
 gabardina|trench ; ropa ; trench coat
 sueter|jersey|pulover|chompa ; ropa ; sweater
@@ -249,13 +253,15 @@ besando|beso|besa ; pose ; kiss
 tomados de la mano|de la mano ; pose ; holding hands
 brazos arriba|con los brazos arriba ; pose ; arms up
 brazos cruzados ; pose ; crossed arms
-manos en la cadera ; pose ; hands on hips
+manos en la cadera ; pose ; hands on own hips
 mano en la cadera ; pose ; hand on hip
 signo de paz|haciendo la v|v con los dedos ; pose ; peace sign, v
 selfie|tomandose una selfie ; pose ; selfie
 sosteniendo|con un|con una|lleva|llevando ; pose ; HOLD
 espada|una espada ; pose ; sword
 katana ; pose ; katana
+moto|motocicleta ; pose ; motorcycle
+columpio|hamaca ; pose ; swing
 arco ; pose ; bow (weapon)
 pistola|arma ; pose ; gun
 baculo|vara magica|varita ; pose ; staff
@@ -1114,7 +1120,12 @@ def _parse(words, result, original_words):
                 saca = next((n for n in range(largo - 1, 0, -1) if " ".join(words[i + 1:i + 1 + n]) in LEXICON), 0)
                 if saca:
                     flush()
-                    result.understood.append((" ".join(original_words[i:i + 1 + saca]), "fuera"))
+                    fuente = " ".join(original_words[i:i + 1 + saca])
+                    categoria, prenda = LEXICON[" ".join(words[i + 1:i + 1 + saca])]
+                    nombre = split(prenda)[0] if split(prenda) else ""
+                    if categoria == "ropa" and lugar(nombre):   # «sin guantes»: la ficha los trae y hay que sacarlos
+                        result.add("ropa", "bare legs" if lugar(nombre) == "piernas" else f"no {nombre}")
+                    result.understood.append((fuente, "fuera"))
                     i += 1 + saca
                     continue
         match = None

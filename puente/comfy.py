@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
-from puente import autocontrol, gemini, gemini_pulido
+from puente import a_mano, autocontrol, gemini, gemini_pulido
 from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
                            valid_scene)
 from puente.etiquetas import split
@@ -419,6 +419,17 @@ class Comfy:
             if parameters.get("refinar", True) is not False:
                 positive, character_text, negative, chain = self.refine_prompt(
                     positive, character_text, negative, chain, family, fichas, available)
+            # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
+            hand_outfit = False
+            alone = chosen(character_text, fichas, lambda e: character_prompt(e, family))
+            if len(alone) == 1:
+                altered, positive, character_text, negative, dropped = a_mano.aplicar(
+                    alone[0], positive, character_text, negative)
+                if dropped:
+                    fichas = [altered if entry is alone[0] else entry for entry in fichas]
+                    worn = {to_tag(part) for part in split(original_outfit)}
+                    original_outfit = ", ".join(part for part in split(original_outfit) if to_tag(part) not in dropped)
+                    hand_outfit = bool(worn) and len(worn & set(dropped)) * 2 > len(worn)
             # Un personaje sin ficha que Crear armó desde Danbooru cuenta como uno elegido: Escena le cambia la ropa,
             # suma a la cantidad de personas y el autocontrol lo compara con su diseño.
             for hallado in personaje_web.en_prompt(positive, character_text, fichas):
@@ -476,14 +487,15 @@ class Comfy:
                 staged = any(each_scene.get(key) for key in SPRITE_KEYS)
                 # Turbo (CFG 1): el negativo no actúa y el LoRA del personaje dibuja su traje de siempre encima de la
                 # vestimenta de Escena (Hitori con la campera rosa sobre el uniforme). Va como un LoRA con traje.
-                outfit_locked = baked | (character_loras if swapped and each["cfg"] <= 1 else set())
-                each_chain = [(lora_name, round(strength * (BAKED_OUTFIT_STRENGTH if swapped and lora_name in outfit_locked
+                outfit_locked = baked | (character_loras if (swapped or hand_outfit) and each["cfg"] <= 1 else set())
+                each_chain = [(lora_name, round(strength * (BAKED_OUTFIT_STRENGTH if (swapped or hand_outfit) and lora_name in outfit_locked
                                                             else SPRITE_STRENGTH if staged and lora_name in sprites else 1), 2))
                               for lora_name, strength in chain]
                 asked_tags = set()
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),
-                                           routine=routine_of(picked[0]) if len(picked) == 1 else (), asked_tags=asked_tags)
+                                           routine=routine_of(picked[0]) if len(picked) == 1 else (), asked_tags=asked_tags,
+                                           hand_solved=len(alone) == 1)
                 pos = shared_expression(pos, each_scene, len(picked), family, randbits(31) if fixed else seed + 11)  # para todos
                 # La personalidad de la ficha: expresión y gesto propios si Escena / lo escrito no los eligieron.
                 if len(picked) == 1 and parameters.get("personalidad", True) is not False:

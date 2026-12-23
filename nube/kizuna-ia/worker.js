@@ -30,7 +30,10 @@ const PEDIDOS = [
   "Busca en internet cómo se llama este personaje",
   "Estas imágenes son del diseño oficial de «",
   "Las primeras ",
+  "Pasá a etiquetas de Danbooru esta idea",
 ];
+// Los que van sin imágenes; el resto las necesita. Solo el primero usa el buscador de Google.
+const SIN_IMAGENES = new Set([0, 3]);
 
 const json = (datos, estado = 200) => new Response(JSON.stringify(datos), {
   status: estado,
@@ -56,7 +59,7 @@ export function limpiar(cuerpo) {
   }
   const pedido = salida.at(-1)?.text ?? "";
   const cual = PEDIDOS.findIndex((inicio) => pedido.startsWith(inicio));
-  if (cual < 0 || texto > MAX_TEXTO || imagenes > MAX_IMAGENES || (cual === 0) !== (imagenes === 0)) return null;
+  if (cual < 0 || texto > MAX_TEXTO || imagenes > MAX_IMAGENES || SIN_IMAGENES.has(cual) !== (imagenes === 0)) return null;
   const limpio = {
     contents: [{ role: "user", parts: salida }],
     generationConfig: { temperature: cual === 0 ? 0.2 : 0.1, maxOutputTokens: MAX_RESPUESTA },

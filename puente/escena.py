@@ -10,6 +10,7 @@ from puente.danbooru import AGE_ANCHORS, name_guesses, to_tag
 from puente.escena_catalogo import CATALOG, MOVED_CAMERA, OPTION_NEGATIVE, VERBATIM, VERBATIM_ROLES
 from puente.escena_danbooru import TAGS as DANBOORU
 from puente.frases import to_tags as to_phrase_tags
+from puente.a_mano import lugar
 from puente.etiquetas import EXPLICIT, split
 
 
@@ -1275,7 +1276,7 @@ def to_danbooru(value, family="anima"):
 
 
 def condition_scene(positive, negative, choices, seed, original_outfit="", character_text="", fichas=None,
-                    family="anima", original_outfit_negative="", lora_bias=(), guidance=None, baked_outfit=False,
+                    family="anima", original_outfit_negative="", lora_bias=(), guidance=None, baked_outfit=False, hand_solved=False,
                     routine=(), asked_tags=None):
     """Escena y lo escrito en Crear mandan sobre la ficha, al pie de la letra.
 
@@ -1591,6 +1592,10 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     user_garments = {_garment(tag) for tag in user} - {None}
     official = choices.get("ropa") in ORIGINAL_OUTFITS and not user_garments & UNDRESSED
     user_outfit = bool(user_garments) and not official and not user_garments <= {_garment(tag) for tag in tag_set(original_outfit)}
+    if user_outfit and hand_solved:
+        # puente/a_mano ya sacó de la ficha lo que la prenda reemplaza: «una campera» o «pantalones» no se llevan el resto
+        worn = {lugar(tag) for tag in user}
+        user_outfit = "entero" in worn or {"arriba", "abajo"} <= worn or bool(user_garments & UNDRESSED)
     undress = "fondo" in selected and "nude" in tag_set(selected["fondo"])  # «Bañándose»: sin ropa por defecto
     undress_scene = undress
     if undress and (choices.get("ropa") or user_outfit):

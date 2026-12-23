@@ -337,6 +337,9 @@ def _par_danbooru(entry):
     cosa (1girl, el estilo). Si esa primera etiqueta no está en el positivo y otra etiqueta de Danbooru más adelante
     sí (un campo que arrastró otro personaje: «sakuma mayu, idolmaster, mayu (vocaloid), vocaloid»), vale esa: es la
     que se genera. Solo una etiqueta con el nombre de la ficha y aclaración entre paréntesis («mayu_(vocaloid)»)."""
+    suya = [p.strip().lower().replace(" ", "_") for p in partes(entry.get("identidad"))]
+    if suya:   # la elegida al entrenar: por el nombre solo, a Laila le ponía los ojos violetas de una homónima
+        return suya[0], suya[1] if len(suya) > 1 else ""
     lista = [p.strip().lower().replace(" ", "_") for p in partes(entry.get("danbooru"))]
     if not lista or lista[0].startswith("(") or lista[0] in NO_PERSONAJE:
         return "", ""

@@ -23,12 +23,12 @@ from puente.escena import (FORMATS, ICONS as SCENE_ICONS, LOCKED_OPTIONS, RANDOM
                            delete_option, option_kind, refresh_custom, restore_options, save_option, valid_scene)
 from puente.express import ExpressError
 from puente.express_movil import ExpressMovil
-from puente import danbooru, personaje_web
+from puente import danbooru, gemini_refinar, personaje_web
 from puente.loras import family_of
 from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
 from puente.procesos import (entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
                              fase_entrenamiento, progreso_entrenamiento)
-from puente.refinador import character_suggestions, ficha_named, plain, refine, suggestion_detail
+from puente.refinador import character_suggestions, ficha_named, plain, suggestion_detail
 from puente.refinador import _web_design as web_design
 from puente.imagenes_web import WebImagesError, base_description, reference_links, save_outfits, search_images
 mimetypes.add_type("image/webp", ".webp")
@@ -289,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                                    if m["nombre"] == body["modelo"]), "")
                 except Exception:
                     family = ""
-            result = refine(text, family or "anima", library.characters(), selected, web=body.get("web", True) is not False)
+            result = gemini_refinar.refinar(text, family or "anima", library.characters(), selected, web=body.get("web", True) is not False)
             self.respond(200, {**result, "familia": family or "anima"})
         elif route == "/api/prompt/personaje":
             # El campo «Personaje» de Crear: si hay ficha, cuál es; si no, el prompt con el personaje armado desde Danbooru.

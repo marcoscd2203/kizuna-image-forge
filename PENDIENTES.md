@@ -26,7 +26,11 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] Prompteador medido con 108 ideas: 60 (de 27 bien a 59) y 48 nuevas que no había visto (47). «Hinata Hyuga», «Tanjiro», «Ryuko Matoi» (vocales largas y los dos órdenes), «Miku Nakano» ya no es Hatsune Miku, «sin lentes» no pone lentes, «barco/fiesta/piso/té/cola» traducidos (el traductor va fijo en castellano), «Zelda con el pelo corto» le gana a su diseño, y Danbooru se reintenta ante un 429.
 - [x] Entrenador, personajes secundarios (Laila: 6 imágenes de las 12 que hacen falta): escenas de la web oficial sin extensión de archivo (se perdían todas), dibujos de Danbooru con más gente (recortados), video oficial del personaje (`official_videos`, `_video_oficial`), descarga de Danbooru sin 403, y el filtro de traje compara medio cuerpo con medio cuerpo. Plumas, pergaminos y fotos de cosplay quedan afuera.
-- [ ] Laila entrenada (Anima + WAI) y revisada contra el arte oficial.
+- [x] Laila entrenada (solo Anima, pedido del usuario) y ficha corregida. Al instalar la 1.6.217, reponerle `identidad` si la 1.6.216 la borró.
+- [x] «Lo escrito a mano manda» (`puente/a_mano.py`): 22 de 22 pedidos bien en Anima y WAI (antes 9 de 16 mal). Medido en prompts; falta verlo en imágenes.
+- [x] Refinador: «sin medias/guantes», «campera de cuero», «moto», «columpio», «manos en la cadera».
+- [ ] Gemini en el refinador (`puente/gemini_refinar.py`): probado con respuestas simuladas. El servicio de Kizuna no atiende el pedido hasta que el usuario pegue `nube/kizuna-ia/worker.js` en Cloudflare; el worker está sin probar (no hay Node en la PC). Falta el aviso en la interfaz de qué aportó.
+- [ ] La prueba de interfaz de Crear se cerró una vez con error de memoria (salida 139) y cuatro veces terminó bien: causa sin encontrar.
 - [ ] Tanda 1 de LoRA viejas (OK del usuario, unas pocas por noche): Suou Yuki y Hoshimachi Suisei. Las 27 marcadas «antigua» las da `Entrenador.reentrenables`.
 - [ ] Prueba con imágenes, compilar, instalar, verificar y pedir el OK para publicar.
 
