@@ -76,9 +76,9 @@ PRESENTATION = {"simple background", "grey background", "gray background", "whit
 _counts = {}
 
 
-def fuerza_cambios(folder, name):
-    """Hasta qué fuerza la LoRA deja cambiarle el diseño al personaje, medido al entrenarla (entrenador/obediencia.py).
-    None si no se midió."""
+def fuerza_cambios(folder, name, que="ropa"):
+    """Hasta qué fuerza la LoRA deja cambiarle la «ropa» o el «diseno» (pelo) al personaje, medido al entrenarla
+    (entrenador/obediencia.py). None si no se midió o si no lo deja con ninguna."""
     if not folder or not name:
         return None
     path = Path(folder) / name
@@ -86,7 +86,7 @@ def fuerza_cambios(folder, name):
         stamp = path.stat().st_mtime_ns
     except OSError:
         return None
-    key = ("cambios", str(path))
+    key = (que, str(path))
     if key in _cache and _cache[key][0] == stamp:
         return _cache[key][1]
     value = None
@@ -94,7 +94,7 @@ def fuerza_cambios(folder, name):
         with path.open("rb") as file:
             size = int.from_bytes(file.read(8), "little")
             if size < 50_000_000:
-                number = float(json.loads(file.read(size)).get("__metadata__", {}).get("kif_fuerza_cambios") or 0)
+                number = float(json.loads(file.read(size)).get("__metadata__", {}).get("kif_fuerza_" + que) or 0)
                 value = number if 0.2 <= number <= 1.5 else None
     except (OSError, ValueError, TypeError, AttributeError):
         pass

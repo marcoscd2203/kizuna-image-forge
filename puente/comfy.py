@@ -420,12 +420,13 @@ class Comfy:
                 positive, character_text, negative, chain = self.refine_prompt(
                     positive, character_text, negative, chain, family, fichas, available)
             # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
-            hand_outfit, hand_limit = False, None
+            hand_outfit, hand_limit, hand_look = False, None, False
             alone = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             if len(alone) == 1:
                 if not scene.get("fondo"):
                     positive = a_mano.con_lugar(positive, character_text)
                 hand_limit = a_mano.tope_lora(alone[0], positive, character_text)
+                hand_look = a_mano.otro_aspecto(alone[0], positive, character_text)
                 altered, positive, character_text, negative, dropped = a_mano.aplicar(
                     alone[0], positive, character_text, negative)
                 if dropped:
@@ -497,13 +498,18 @@ class Comfy:
                 # Lo pedido se tiene que ver: la LoRA del personaje no lo tapa. Manda lo medido al entrenarla; sin medir, el tope.
                 if (hand_limit or swapped) and each["cfg"] <= 1:
                     own = dict(chain)
-                    changes = swapped or hand_limit == a_mano.TOPE_DISENO
+                    dressed = swapped or hand_outfit
+                    # otro pelo u otros ojos, o una prenda encima de su traje: cada pedido con su medida
+                    restyled = hand_limit == a_mano.TOPE_DISENO and (hand_look or not dressed)
                     limited = []
                     for lora_name, strength in each_chain:
-                        measured = fuerza_cambios(folder, lora_name) if changes and lora_name in character_loras else None
+                        mine = lora_name in character_loras
+                        limits = ([fuerza_cambios(folder, lora_name, "ropa")] if mine and dressed else []) + (
+                            [fuerza_cambios(folder, lora_name, "diseno") or hand_limit] if mine and restyled else [])
+                        measured = min(limits) if limits and all(limits) else None
                         if measured:   # reemplaza la rebaja general por traje, no la de los sprites
                             strength = min(strength if staged and lora_name in sprites else own[lora_name], measured)
-                        elif hand_limit and lora_name in character_loras:
+                        elif hand_limit and mine:
                             strength = min(strength, hand_limit)
                         limited.append((lora_name, strength))
                     each_chain = limited

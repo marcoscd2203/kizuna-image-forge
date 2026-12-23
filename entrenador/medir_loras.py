@@ -29,7 +29,7 @@ def ocupado(datos, puerto):
         return False
 
 
-def pendientes(datos, loras, solo=""):
+def pendientes(datos, loras, solo="", rehacer=False):
     """[(ficha, archivo, fuerza)] de Anima sin medir. Una LoRA que usan dos fichas se mide una vez."""
     import obediencia
     fichas = json.loads((datos / "personajes.json").read_text(encoding="utf-8-sig"))
@@ -44,7 +44,7 @@ def pendientes(datos, loras, solo=""):
                 _, cabeza = obediencia._cabecera(archivo)
             except (OSError, ValueError):
                 continue
-            if any(k.startswith("diffusion_model.blocks.") for k in cabeza) and not obediencia.leer(archivo):
+            if any(k.startswith("diffusion_model.blocks.") for k in cabeza) and (rehacer or not obediencia.leer(archivo)):
                 salida.append((f, archivo, float(item.get("fuerza") or 1.0)))
     return salida
 
@@ -56,10 +56,11 @@ def main():
     a.add_argument("--solo", default="")
     a.add_argument("--minutos", type=float, default=60)
     a.add_argument("--puerto", type=int, default=8188)
+    a.add_argument("--rehacer", action="store_true", help="medir también las ya medidas")
     a.add_argument("--listar", action="store_true")
     o = a.parse_args()
     datos, comfy = Path(o.datos).resolve(), Path(o.comfy).resolve()
-    lista = pendientes(datos, comfy / "models" / "loras", o.solo)
+    lista = pendientes(datos, comfy / "models" / "loras", o.solo, o.rehacer)
     print(f"{len(lista)} LoRA sin medir: " + ", ".join(f["nombre"] for f, _, _ in lista), flush=True)
     if o.listar or not lista:
         return
@@ -117,7 +118,7 @@ def main():
                 obediencia.guardar(archivo, valor)
                 os.utime(archivo, ns=(fecha.st_atime_ns, fecha.st_mtime_ns + 1_000_000))   # la fecha de entrenada no cambia
                 el.comprimir(archivo)
-                print(f"{ficha['nombre']}: {valor:.2f} (la ficha usa {fuerza:.2f})", flush=True)
+                print(f"{ficha['nombre']}: {obediencia.en_palabras(valor)} (la ficha usa {fuerza:.2f})", flush=True)
             except Exception as error:  # noqa: BLE001 — una LoRA rara no frena a las demás
                 print(f"{ficha['nombre']}: no se pudo medir ({type(error).__name__}: {str(error)[:120]})", flush=True)
 

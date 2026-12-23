@@ -3194,8 +3194,8 @@ def _generar_muestra(o, destino):
                 o.fuerza_cambios = obediencia.medir(
                     lambda f, i: pintar(f, libres_cambios[i][1], negativo, o.semilla + 20 + i), etiquetador_wd(o),
                     [p for p, _ in libres_cambios], elegida, lambda t: print(t, flush=True))
-                print(f"Para cambiarle la ropa, el pelo o el color, la fuerza es {o.fuerza_cambios:.2f} "
-                      f"(con su diseño, {elegida:.2f}).", flush=True)
+                print(f"Fuerza para cambiarle el diseño: {obediencia.en_palabras(o.fuerza_cambios)} "
+                      f"(con el suyo, {elegida:.2f}).", flush=True)
             except Exception:  # noqa: BLE001
                 logging.exception("No se pudo medir hasta qué fuerza se le puede cambiar el diseño")
         cache.clear()

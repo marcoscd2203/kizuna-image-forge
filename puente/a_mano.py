@@ -175,6 +175,13 @@ def tope_lora(entry, positivo, texto_personaje):
     return TOPE_ESCENA
 
 
+def otro_aspecto(entry, positivo, texto_personaje):
+    """¿Lo escrito a mano pide un pelo o unos ojos que no son los de la ficha?"""
+    suyas = {to_tag(t) for t in split(texto_personaje) + [t for c in CAMPOS[:2] for t in split(str(entry.get(c) or ""))]}
+    return any(re.search(r"[ _](?:hair|eyes)$", to_tag(t)) and to_tag(t) not in suyas and not CALIDAD.search(to_tag(t))
+               for t in pedidas(positivo, texto_personaje))
+
+
 def aplicar(entry, positivo, texto_personaje, negativo=""):
     """(ficha de esta imagen, positivo, texto del personaje, negativo, prendas y rasgos que salieron). Sin choques, todo igual."""
     propias = pedidas(positivo, texto_personaje)
