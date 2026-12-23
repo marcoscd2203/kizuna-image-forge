@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.223 (23-12): la 1.6.220 más las medidas por ficha (1.6.221 y 1.6.222) y sus correcciones |
+| PC | 1.6.223 instalada (23-12, 16:35) y publicada en GitHub (main + release v1.6.223): la 1.6.220 más las medidas por ficha (1.6.221 y 1.6.222) y sus correcciones |
 | APK | 2.72 en `datos\movil` y dentro del setup; sin cambios desde la 1.6.220 |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
@@ -28,6 +28,15 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Corregido antes de publicar: la 1.6.222 borraba el cuerpo escrito a mano («musculosa», «muslos gruesos», «alta»). `respetar_figuras(..., a_mano)` lo conserva y, con un solo personaje, sale lo que lo contradice.
 - [x] Corregido: Entrenar a mano con ficha buscaba medidas en la web en el hilo de la ventana. Usa las guardadas; la preparación automática sí busca.
 - [x] 7 pruebas en `pruebas/test_medidas.py` y 653.300 cruces de Escena por ficha (`pruebas/verificar_escenas.py`).
+- [x] Instalada y verificada: puente 200, 139 fichas con medidas y retrato, APK firmada. Publicada con el pedido del usuario.
+- [x] 8 imágenes de Miku con Anima Turbo (clásica, V6, Candy Cookie, PPPP y ropa casual de Escena): traje, peinado y proporciones bien; 5 a 8 s cada una.
+- [x] Ficha viva de Miku PPPP: `mature femenale` corregido a `mature female` (respaldo `personajes.json.antes-pppp-tipeo`). La imagen casi no cambia. El setup 1.6.223 lleva todavía el error: sale corregido en la próxima versión.
+- [ ] «Musculosa» a mano llega al motor con peso 1,1 y en la imagen se nota poco: probar con más peso para el cuerpo.
+- [ ] Miku PPPP con ropa casual sale con dos coletas aunque la ficha dice `hair down`: buscar la causa.
+- [ ] Miku V6 con fondo Ciudad: el cielo sale blanco.
+- [ ] Falta `sgb-bangdream-roselia-v1.safetensors` (ficha de Ako Udagawa; tampoco está en el respaldo del 21-12). Se le preguntó al usuario si la bajamos de Civitai.
+- [ ] Imágenes con WAI en esta versión: solo se probó el prompt.
+- [ ] `compilar.py` con la salida a un archivo falla por el «⏱» si no se corre con `PYTHONUTF8=1`.
 - [ ] Muchas medidas son estimadas («≈»): reemplazarlas cuando aparezca una fuente.
 
 ## 1.6.220 (23-12-2026): el entrenador mide cuánto deja cambiar la ropa y el pelo (reemplaza a la 1.6.219, instalada unas horas y sin publicar)

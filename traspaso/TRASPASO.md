@@ -1,14 +1,17 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **23/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (23/12/2026): 1.6.223 (APK 2.72, sin cambios)
+## 0. ÚLTIMO (23/12/2026): 1.6.223 instalada y publicada (APK 2.72, sin cambios)
 
 - Rama `claude/version-1.6.223`, sale de `integracion/medidas-221` más los documentos de `main`.
 - Medidas por ficha en `puente/proporciones.py` (`combinar`, `actualizar`, `cuerpo_por_medidas`), campo `medidas`.
 - `escena.respetar_figuras` es el filtro final del cuerpo: lo escrito a mano hay que pasárselo en `a_mano` o lo borra.
+- Para probar imágenes sin el código de acceso ni ventanas: ComfyUI propio en el puerto 8189 y `puente.comfy.Comfy(8189)`.
+- Compilar o publicar mandando la salida a un archivo: con `PYTHONUTF8=1`.
+- Abierto: peso del cuerpo escrito a mano, `hair down` de Miku PPPP y la LoRA de Roselia que falta (ver PENDIENTES).
 - El código sin guardar de la carpeta principal es una versión anterior de esto mismo: ya está integrado.
 
 ## 0. Anterior (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)
