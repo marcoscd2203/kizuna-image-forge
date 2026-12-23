@@ -304,6 +304,8 @@ def descripcion(imagen, disparador, base):
                      and not clave(t).startswith(("closed", "half", "one_")) else t for t in etiquetas]
     tiene = {clave(t) for t in etiquetas}
     etiquetas += [t for t in COLOR_ROPA.get(imagen, ()) if t not in tiene]
+    if COLOR_INTERIOR["valor"] and "colored_inner_hair" in tiene and COLOR_INTERIOR["valor"] not in etiquetas:
+        etiquetas.insert([clave(t) for t in etiquetas].index("colored_inner_hair") + 1, COLOR_INTERIOR["valor"])
     if not any(FONDO.search(t.lower()) for t in etiquetas):
         etiquetas += fondo_de(imagen)
     # la que quedó con texto lo nombra al final, sin recortar: así el texto no se ata al disparador
@@ -313,6 +315,7 @@ def descripcion(imagen, disparador, base):
 # Rasgos no humanos que el etiquetador vio y el personaje no tiene (puente/anatomia.py): fuera de toda descripción, así
 # no llegan a la LoRA, a sus recortes, a la muestra ni a la ficha.
 RASGOS_FALSOS = set()
+COLOR_INTERIOR = {"valor": ""}  # «blue inner hair»: el color interior del pelo medido en el diseño (color_interior)
 COLOR_ROPA = {}  # imagen del diseño -> prendas con el color medido (ver colores_prendas)
 CON_TEXTO = {}  # imagen -> etiquetas de texto o marco que se le dejaron nombradas (ver sin_texto)
 PISO_TEXTO = 8  # sin_texto no deja el dataset por debajo de esto: antes nombra el texto en las que quedan
@@ -519,6 +522,121 @@ def sobre_blanco(rgb, segmentador, elegir=None):
         cual = elegir(recortes) if elegir else None
         return None if cual is None else recortes[cual]
     return recortes[0] if recortes else None
+
+
+PARTE_SOMBRA = 0.18   # parte del contorno pintada con el mismo color plano y claro para tomarlo como sombra
+LINEA_SOMBRA = 0.15   # con línea de contorno en más de esta parte de su borde ya es piel o ropa, no una sombra
+
+
+def sin_sombra(rgb):
+    """El arte oficial sobre blanco sin la sombra plana corrida detrás de la figura (lila en Alina Clover: la LoRA la
+    dibujaba en cualquier fondo). Se reconoce porque toca el fondo sin línea de contorno: buena parte del borde de la
+    figura es de un mismo color claro y parejo. Devuelve la imagen limpia, o None si no hay sombra."""
+    import cv2
+    import numpy as np
+    parte, centro = plano(rgb)
+    if parte < 0.9 or float(centro.min()) < 0.93:
+        return None
+    claro = (np.abs(rgb.astype(np.int16) - (centro * 255).round().astype(np.int16)).max(2) < 14).astype(np.uint8)
+    _, zonas = cv2.connectedComponents(claro)
+    orilla = np.unique(np.concatenate([zonas[0], zonas[-1], zonas[:, 0], zonas[:, -1]]))
+    fondo = np.isin(zonas, orilla[orilla > 0])
+    # el anillo a 3-4 píxeles del fondo: pasado el suavizado del borde
+    lejos = cv2.distanceTransform((~fondo).astype(np.uint8), cv2.DIST_L2, 5)
+    anillo = rgb[(lejos >= 3) & (lejos < 5)].astype(np.int16)
+    if len(anillo) < 400:
+        return None
+    # lo más oscuro del borde al lado de cada píxel: la piel y la ropa clara tienen línea de contorno, la sombra no (sin
+    # esto borraba las piernas de Alina Clover; medido: la sombra tiene línea en 0-1 % del borde, lo demás en 55 % o más)
+    oscuro = cv2.erode(np.where((lejos > 0) & (lejos < 3), rgb.min(2), 255).astype(np.uint8), np.ones((5, 5), np.uint8))
+    oscuro = oscuro[(lejos >= 3) & (lejos < 5)].astype(np.int16)
+    q = anillo // 12
+    codigo = q[:, 0] * 1024 + q[:, 1] * 32 + q[:, 2]
+    valores, cuentas = np.unique(codigo, return_counts=True)
+    for i in cuentas.argsort()[::-1][:8]:
+        color = np.median(anillo[codigo == valores[i]], axis=0)
+        cerca = np.abs(anillo - color).max(1) < 14
+        if cerca.mean() >= PARTE_SOMBRA and color.min() >= 120 and np.abs(color - centro * 255).max() >= 20 \
+                and (oscuro[cerca] < color.min() - 25).mean() < LINEA_SOMBRA:
+            break
+    else:
+        return None
+    igual = (np.abs(rgb.astype(np.int16) - color).max(2) < 22).astype(np.uint8)
+    _, zonas = cv2.connectedComponents(igual)
+    tocan = np.unique(zonas[(lejos > 0) & (lejos < 5) & (igual > 0)])
+    sombra = np.isin(zonas, tocan[tocan > 0])
+    # la que quedó encerrada (entre el brazo y el torso): el mismo color y pegada al blanco de un hueco, sin línea
+    exacta = (np.abs(rgb.astype(np.int16) - color).max(2) < 12).astype(np.uint8)
+    cantidad, zonas, datos, _ = cv2.connectedComponentsWithStats(exacta)
+    hueco = cv2.dilate(claro, np.ones((5, 5), np.uint8)) > 0
+    for z in range(1, cantidad):
+        x, y, w, h, area = datos[z]
+        if area < 30:
+            continue
+        zona = zonas[y:y + h, x:x + w] == z
+        orilla = zona & (cv2.erode(np.pad(zona, 1).astype(np.uint8), np.ones((3, 3), np.uint8))[1:-1, 1:-1] == 0)
+        if hueco[y:y + h, x:x + w][orilla].mean() > 0.2:
+            sombra[y:y + h, x:x + w] |= zona
+    # el borde suavizado entre la sombra y el fondo, sin comerse la línea de la figura
+    borde = cv2.dilate(sombra.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & (rgb.min(2) > color.min() - 12)
+    limpia = rgb.copy()
+    cerca_blanco = cv2.distanceTransform((claro == 0).astype(np.uint8), cv2.DIST_L2, 5) < 4
+    limpia[sombra | borde & ~fondo & ((lejos < 4) | cerca_blanco & cv2.dilate(sombra.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))] = (centro * 255).round().astype(np.uint8)
+    return limpia
+
+
+SOBRA_FONDO = 0.3   # lo pintado fuera de la figura, en partes de la figura, para separarla en la imagen del usuario
+
+
+def diseno_limpio(m, o, segmentador, caras):
+    """La imagen del diseño sin lo que no es del personaje: letras, franjas o escenario de la que pasó el usuario (con
+    una sola cara: las hojas ya vienen separadas en vistas) y la sombra plana del arte oficial. Pesan varias veces en el
+    entrenamiento y la LoRA dibujaba esos restos sobre el blanco (Alina Clover, 22-12-2026). None si ya estaba limpia."""
+    import numpy as np
+    from PIL import Image
+    rgb = np.array(imagen_rgb(m))
+    nueva = None
+    if del_usuario(m) and segmentador and len(caras.caras(rgb)) == 1:
+        mascara = segmentador.mascara(rgb)
+        dentro = max(1, int((mascara > 0.5).sum()))
+        if (figura_de(rgb) & (mascara < 0.3)).sum() / dentro > SOBRA_FONDO:
+            nueva = sobre_blanco(rgb, segmentador)
+    sin = sin_sombra(rgb if nueva is None else nueva)
+    nueva = nueva if sin is None else sin
+    if nueva is None or min(nueva.shape[:2]) < LADO_MINIMO // 2:
+        return None
+    destino = Path(o.trabajo) / "figuras"
+    destino.mkdir(parents=True, exist_ok=True)
+    archivo = destino / f"{m.stem}-limpia.png"
+    Image.fromarray(nueva).save(archivo)
+    texto = m.with_suffix(".txt")
+    if texto.is_file():
+        etiquetas = [t.strip() for t in texto.read_text(encoding="utf-8-sig").replace(chr(10), ",").split(",")
+                     if t.strip() and not es_texto(t) and not FONDO.search(t.strip().lower())]
+        archivo.with_suffix(".txt").write_text(", ".join([*etiquetas, "simple_background", "white_background"]),
+                                               encoding="utf-8")
+    return archivo
+
+
+def disenos_limpios(muestras, o):
+    """Las muestras con las imágenes del diseño ya limpias (ver diseno_limpio)."""
+    cambiadas = {}
+    try:
+        from identificar_imagen import CarasYolo
+        segmentador, caras = abrir_segmentador(o), CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+        for m in muestras:
+            if m.stem.lower().startswith(("referencia-", "oficial-", "captura-oficial-")):
+                nueva = diseno_limpio(m, o, segmentador, caras)
+                if nueva:
+                    cambiadas[m] = nueva
+        del segmentador, caras
+        gc.collect()
+    except Exception as error:  # noqa: BLE001 — sin las herramientas quedan como están
+        print(f"Sin limpiar el fondo de las imágenes del diseño: {error}", flush=True)
+    if cambiadas:
+        print(f"{len(cambiadas)} imágenes del diseño sin las letras, el fondo o la sombra de atrás: "
+              f"{', '.join(m.name for m in cambiadas)}.", flush=True)
+    return [cambiadas.get(m, m) for m in muestras]
 
 
 def sin_texto(muestras, o):
@@ -1853,6 +1971,68 @@ def colores_prendas(o, muestras):
     return list(dict.fromkeys(t for lista in COLOR_ROPA.values() for t in lista))
 
 
+INTERIOR_MINIMO = 0.03   # parte de la zona del cuello pintada de ese color para contarla
+
+
+def color_interior(o, muestras):
+    """El color del interior del pelo en el arte oficial, como frase («blue inner hair»), o "". Danbooru solo dice
+    colored_inner_hair, sin el color: el de Alina Clover es azul y salía violáceo en Anima y turquesa en WAI. Se mide a los
+    costados del cuello, sin la cara ni lo que es del color del pelo de arriba, y lo tiene que decir la mayoría."""
+    import numpy as np
+    COLOR_INTERIOR["valor"] = ""
+    disenos = [m for m in dict.fromkeys(muestras) if referencia(m) or del_anime(m)]
+    textos = {m: {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")} for m in disenos}
+    con = [m for m in disenos if "colored_inner_hair" in textos[m] and m not in DEGRADADAS][:16]
+    if not con:
+        return ""
+    votos, medidas = Counter(), 0
+    try:
+        carpeta = herramientas(o)   # suma sus librerías (cv2)
+        import cv2
+        from identificar_imagen import CarasYolo
+        detector = CarasYolo(carpeta / "modelos" / "caras_yolo")
+        for m in con:
+            rgb = np.array(imagen_rgb(m))
+            caras = detector.caras(rgb)
+            if not caras:
+                continue
+            x, y, w, h = max(caras, key=lambda c: c[2] * c[3])
+            if w < 60:
+                continue
+            arriba = rgb[max(0, int(y - .1 * h)):max(1, int(y + .12 * h)), max(0, int(x + .2 * w)):int(x + .8 * w)]
+            if not arriba.size:
+                continue
+            base = np.median(arriba.reshape(-1, 3), axis=0)
+            y0, x0 = max(0, int(y + .55 * h)), max(0, int(x - .35 * w))
+            zona = rgb[y0:int(y + 1.4 * h), x0:int(x + 1.35 * w)]
+            hsv = cv2.cvtColor(zona, cv2.COLOR_RGB2HSV).astype(int)
+            sirve = (hsv[..., 1] > 50) & (hsv[..., 2] > 40) & (np.abs(zona.astype(int) - base).max(2) > 30)
+            sirve[:max(0, int(y + .95 * h) - y0), max(0, int(x + .1 * w) - x0):max(0, int(x + .9 * w) - x0)] = False
+            tono, partes = hsv[..., 0] * 2, {}
+            for color, (desde, hasta) in TONOS.items():
+                # la piel es roja y naranja: ahí solo vale si el etiquetador también vio ese color en el pelo
+                nombres = {color, "blonde"} if color == "yellow" else {color}
+                if color in ("red", "orange", "yellow") and not any(f"{n}_hair" in textos[m] for n in nombres):
+                    continue
+                en = (tono >= desde) & (tono < hasta) if desde < hasta else (tono >= desde) | (tono < hasta)
+                partes[color] = float((en & sirve).mean())
+            medidas += 1
+            color = max(partes, key=partes.get)
+            if partes[color] >= INTERIOR_MINIMO:
+                votos[color] += 1
+        del detector
+        gc.collect()
+    except Exception as error:  # noqa: BLE001 — sin las herramientas queda sin nombrar, como antes
+        print(f"Sin medir el color interior del pelo: {error}", flush=True)
+        return ""
+    if votos:
+        color, n = votos.most_common(1)[0]
+        segundo = max((v for c, v in votos.items() if c != color), default=0)
+        if n >= 2 and n >= max(0.5 * medidas, 2 * segundo) or n == medidas == 1 and del_usuario(con[0]):
+            COLOR_INTERIOR["valor"] = f"{'blonde' if color == 'yellow' else color} inner hair"
+    return COLOR_INTERIOR["valor"]
+
+
 # Adornos chicos del traje: en la imagen entera (el etiquetador la ve a 448 px) el broche con gema del moño de Alina
 # Clover daba 4-14 % y en un recorte del cuello, 61-73 %. Sin nombre, la LoRA no lo dibujaba (22-12-2026).
 ADORNO = re.compile(r"^(?:(?:%s|heart|star|flower|butterfly|wing|cross|crescent)_)?(?:brooch|pendant|gem|bell|jingle_bell|"
@@ -2084,7 +2264,7 @@ def entrenar(o):
         nota = f"Rasgos que el personaje no tiene, errores del etiquetador: {', '.join(sorted(RASGOS_FALSOS))}."
         o.notas.append(nota)
         print(nota, flush=True)
-    muestras = jerarquia(sin_texto(depurar(imagenes(o.dataset)), o), o)
+    muestras = jerarquia(disenos_limpios(sin_texto(depurar(imagenes(o.dataset)), o), o), o)
     muestras = una_figura(muestras, o)
     # Las dos fuentes del diseño juntas: lo del anime o el video y lo oficial (hojas, arte oficial, web oficial).
     o.referencias_fieles = [m for m in muestras if del_anime(m)] or [m for m in muestras if referencia(m)]
@@ -2103,6 +2283,9 @@ def entrenar(o):
     pintadas = colores_prendas(o, muestras)
     if pintadas:
         print(f"Colores de prendas medidos en el diseño original: {', '.join(pintadas)}.", flush=True)
+    interior = color_interior(o, muestras)
+    if interior:
+        print(f"Color interior del pelo medido en el diseño original: {interior}.", flush=True)
     o.adornos = adornos_del_diseno(o, muestras)
     if o.adornos:
         print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
