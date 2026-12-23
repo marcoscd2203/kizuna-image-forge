@@ -23,6 +23,7 @@ from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_a
 from puente.etiquetas import split
 from puente import para_illustrious
 from puente.loras import baked_outfit, compatible, family_of, training_bias
+from puente import personaje_web
 from puente.refinador import character_prompt, needs_refining, refine
 from puente.etiquetas import for_model
 from puente.personalidad import apply as with_personality
@@ -418,6 +419,17 @@ class Comfy:
             if parameters.get("refinar", True) is not False:
                 positive, character_text, negative, chain = self.refine_prompt(
                     positive, character_text, negative, chain, family, fichas, available)
+            # Un personaje sin ficha que Crear armó desde Danbooru cuenta como uno elegido: Escena le cambia la ropa,
+            # suma a la cantidad de personas y el autocontrol lo compara con su diseño.
+            for hallado in personaje_web.en_prompt(positive, character_text, fichas):
+                virtual = personaje_web.ficha(hallado)
+                have = {to_tag(part) for part in split(positive)}
+                own = [part for part in split(character_prompt(virtual, family)) if to_tag(part) in have]
+                character_text = ", ".join(part for part in [character_text.strip().rstrip(","), *own] if part)
+                worn = [part for part in split(virtual["ropa"]) if to_tag(part) in have]
+                original_outfit = ", ".join(part for part in [original_outfit.strip().rstrip(","), *worn] if part)
+                fichas = [*(fichas or []), {**virtual, "positivo": ", ".join([hallado["persona"], *own]), "danbooru": ", ".join(own),
+                                            "illustrious": ", ".join(own), "ropa": ", ".join(worn)}]
             picked = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             # LoRA entrenados con sprites (fondo gris liso, «character sprite»): con fondo de Escena eso va al negativo.
             folder = self.loras_folder() if callable(getattr(self, "loras_folder", None)) else None

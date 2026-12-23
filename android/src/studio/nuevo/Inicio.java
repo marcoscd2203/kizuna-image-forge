@@ -776,10 +776,17 @@ public final class Inicio extends Activity {
         if (!ip.isEmpty() && !Conexion.ipValida(ip)) return salida.put("error", "La IP de la PC no es válida.");
         int local = ip.isEmpty() ? 0 : Conexion.comprobar("http://" + ip + ":" + Conexion.PUERTO, codigo, 2500);
         int lejos = local == 200 || remota.isEmpty() ? 0 : Conexion.comprobar(remota, codigo, 6000);
+        String conPuerto = Conexion.conPuertoFunnel(remota);
+        if (local != 200 && lejos == 0 && !conPuerto.isEmpty()) {
+            lejos = Conexion.comprobar(conPuerto, codigo, 6000);
+            if (lejos != 0) remota = conPuerto;
+        }
         if (local == 401 || lejos == 401) return salida.put("error", "El código no coincide con el de la PC.");
         if (local == 429 || lejos == 429) return salida.put("error", "Demasiados intentos. Esperá cinco minutos.");
         if (local != 200 && lejos != 200) {
-            return salida.put("error", "La PC no responde. Revisá que Kizuna Image Forge esté abierto y en el mismo Wi‑Fi.");
+            return salida.put("error", remota.isEmpty()
+                    ? "La PC no responde. Revisá que esté prendida y en el mismo Wi‑Fi. Fuera de casa hace falta la dirección por internet."
+                    : "La PC no responde ni por el Wi‑Fi ni por internet. Revisá que esté prendida y que la dirección sea la de la PC, con el puerto (:10000).");
         }
         conexion.guardar(ip, codigo, nombre);
         conexion.guardarRemota(remota);

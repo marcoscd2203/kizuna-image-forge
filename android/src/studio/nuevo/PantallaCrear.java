@@ -52,7 +52,8 @@ final class PantallaCrear {
     final ArrayList<JSONObject> elegidos = new ArrayList<>();
     ArrayList<String> elegidosIds = new ArrayList<>();
     String personajeTexto;
-    private TextView refinar;
+    private TextView refinar, sumarPersonaje;
+    private EditText nombrePersonaje;
     String negativoExtra = "";
     JSONObject ajustesImagen;
     JSONObject escena = new JSONObject();
@@ -155,6 +156,16 @@ final class PantallaCrear {
         elegidosNota = Estilo.nota(c, "");
         elegidosNota.setVisibility(View.GONE);
         col.addView(elegidosNota, Estilo.arriba(c, 2));
+
+        // Cualquier personaje por su nombre: con ficha se elige; sin ficha entra armado desde internet.
+        LinearLayout np = Estilo.fila(c);
+        nombrePersonaje = Estilo.campo(c, "Otro personaje: Makima, Yor Forger, 2B…", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        np.addView(nombrePersonaje, Estilo.peso(c, 0));
+        sumarPersonaje = Estilo.chico(c, "Agregar");
+        sumarPersonaje.setOnClickListener(v -> agregarPersonaje());
+        np.addView(sumarPersonaje, Estilo.margen(c, -2, -2, 0, 6));
+        col.addView(np, Estilo.arriba(c, 8));
+        col.addView(Sugerencias.enganchar(e, nombrePersonaje, n -> agregarPersonaje()), Estilo.arriba(c, 6));
 
         LinearLayout tp = Estilo.fila(c);
         tp.addView(titulo("Prompt positivo"), Estilo.peso(c, 0));
@@ -1430,6 +1441,40 @@ final class PantallaCrear {
             e.inicio.generandoNativo();
             e.consultarEstado();
             sumarReciente(texto);
+        });
+    }
+
+    /** Nombre → su ficha si existe; si no, su aspecto y ropa sacados de internet (puente /api/prompt/personaje). */
+    private void agregarPersonaje() {
+        String nombre = nombrePersonaje.getText().toString().trim();
+        if (nombre.isEmpty() || !sumarPersonaje.isEnabled()) return;
+        String fichas = elegidos.isEmpty() ? "" : promptCombinado(), antes = positivo.getText().toString();
+        HashSet<String> tomadas = new HashSet<>();
+        for (String t : partesSimples(fichas)) tomadas.add(t.toLowerCase(Locale.ROOT));
+        ArrayList<String> extras = new ArrayList<>();
+        for (String t : partesSimples(antes)) if (!tomadas.contains(t.toLowerCase(Locale.ROOT))) extras.add(t);
+        mostrarMensaje(null);
+        sumarPersonaje.setEnabled(false);
+        sumarPersonaje.setText("Buscando…");
+        e.api.post("/api/prompt/personaje", EstudioNativo.obj("nombre", nombre, "texto", join(", ", extras),
+                "personajes_prompt", fichas), (r, b, x) -> {
+            sumarPersonaje.setEnabled(true);
+            sumarPersonaje.setText("Agregar");
+            if (x != null || r == null) { mostrarMensaje(x == null ? "No se pudo buscar el personaje." : x.getMessage()); return; }
+            String id = r.optString("ficha");
+            if (!id.isEmpty()) {
+                JSONObject f = e.ficha(id);
+                if (f != null && !enCrear(f)) {
+                    if (elegidos.size() >= MAX_PERSONAJES) { mostrarMensaje("Se pueden combinar hasta " + MAX_PERSONAJES + " personajes."); return; }
+                    alternar(f);
+                }
+            } else {
+                if (!antes.equals(positivo.getText().toString())) { mostrarMensaje("El prompt cambió mientras buscaba. Tocá «Agregar» de nuevo."); return; }
+                positivo.setText((fichas.isEmpty() ? "" : fichas + ", ") + r.optString("positivo"));
+                guardarSesion();
+            }
+            nombrePersonaje.setText("");
+            e.tostada(r.optString("nombre") + " agregado.");
         });
     }
 

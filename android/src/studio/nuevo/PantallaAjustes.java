@@ -87,7 +87,7 @@ final class PantallaAjustes {
         recargar.setOnClickListener(v -> e.recargarTodo());
         t.addView(recargar, Estilo.margen(c, -2, -2, 10, 0));
         t.addView(etiqueta("Dirección por internet (HTTPS)"));
-        remota = Estilo.campo(c, "https://mi-pc.tailnet.ts.net", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        remota = Estilo.campo(c, "https://mi-pc.tailnet.ts.net:10000", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         t.addView(remota, Estilo.arriba(c, 4));
         Capas.Flujo bc = new Capas.Flujo(c, dp(8));
         TextView guardar = Estilo.secundarioChico(c, "Guardar dirección"), reconectar = Estilo.secundarioChico(c, "Reconectar"),

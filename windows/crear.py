@@ -5,7 +5,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF, QSize, QSizeF, Qt, QTimer, S
 from windows.disposicion import instalar_filtro
 from PySide6.QtGui import QFontMetrics, QGuiApplication, QIcon, QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
+                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
                                QScrollArea,
                                QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
@@ -24,6 +24,7 @@ from windows.archivos import edit_image, move_image, trash_image
 from windows.control import ControlCard
 from windows.loras import NAMES, compatible, family_of
 from windows.modelos import model_title
+from windows.sugerencias import NameSuggestions
 from windows.ui import Card, FlowLayout, GeneratingOverlay, ImageView, Page, button, field, glyph, label, page_header, row, scroll
 from windows.visor import Viewer, image_details
 
@@ -398,6 +399,16 @@ class Create(Page):
                                                        "playa al atardecer». También sirven etiquetas: 1girl, long hair, smile…")
         self.positive.setMinimumHeight(110)
         self.character_negative = ""
+        # Cualquier personaje por su nombre: con ficha se elige; sin ficha entra armado desde internet.
+        self.character_name = QLineEdit(placeholderText="Nombre: Makima, Yor Forger, 2B… aunque no tenga ficha")
+        self.character_name.setClearButtonEnabled(True)
+        self.character_suggestions = NameSuggestions(
+            self.character_name, lambda: [entry.get("nombre", "") for entry in self.catalog.entries])
+        self.character_suggestions.chosen.connect(lambda _name: self.add_character())
+        self.character_name.returnPressed.connect(self.add_character)
+        self.character_add = button("Agregar", "spark", "ghost", "Suma el personaje al prompt con su aspecto y su ropa")
+        self.character_add.clicked.connect(self.add_character)
+        prompt_card.add(field("Agregar personaje", row(self.character_name, self.character_add)))
         prompt_card.add(field("Positivo", self.positive))
         refine_hint = label("Pasa tu idea a etiquetas y elige los personajes que nombres.", "faint", True)
         prompt_card.add(row(self.refine_button, refine_hint, None))
@@ -1016,6 +1027,45 @@ class Create(Page):
     def showEvent(self, event):
         super().showEvent(event)
         self.show_gemini_polish()   # se pudo cambiar en Ajustes o desde el celular
+
+    def add_character(self):
+        """Nombre → su ficha si existe; si no, su aspecto y ropa sacados de internet (puente /api/prompt/personaje)."""
+        name = self.character_name.text().strip()
+        if not name or not self.character_add.isEnabled():
+            return
+        character = self.combined_character_prompt() if self.selected_characters else ""
+        taken = {tag.lower() for tag in split(character)}
+        before = self.positive.toPlainText()
+        extras = ", ".join(tag for tag in split(before) if tag.lower() not in taken)
+        self.character_add.setEnabled(False)
+        self.character_add.setText("Buscando…")
+        self.notice.hide()
+
+        def done(ok, data):
+            self.character_add.setEnabled(True)
+            self.character_add.setText("Agregar")
+            problem = "" if ok else data.get("error", "No se pudo buscar el personaje.")
+            if ok and data.get("ficha"):
+                entry = next((e for e in self.catalog.entries if e.get("id") == data["ficha"]), None)
+                if entry and all(e.get("id") != entry["id"] for e in self.selected_characters):
+                    if len(self.selected_characters) < MAX_CHARACTERS:
+                        self.toggle_entry(entry)
+                    else:
+                        problem = f"Se pueden combinar hasta {MAX_CHARACTERS} personajes."
+            elif ok:
+                if self.positive.toPlainText() != before:
+                    problem = "El prompt cambió mientras buscaba. Tocá «Agregar» de nuevo."
+                else:
+                    self.positive.setPlainText(", ".join(part for part in [character, data.get("positivo", "")] if part))
+                    self.save_session()
+            if problem:
+                self.notice.setText(problem)
+                self.notice.show()
+            else:
+                self.character_name.clear()
+
+        self.studio.request("/api/prompt/personaje", done, {"nombre": name, "texto": extras,
+                                                            "personajes_prompt": character}, timeout=45_000)
 
     def refine_prompt(self):
         """Idea escrita → prompt válido para el motor, con los personajes nombrados (puente /api/prompt/refinar)."""

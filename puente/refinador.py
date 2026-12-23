@@ -290,7 +290,7 @@ azotea|terraza ; fondo ; rooftop
 escuela|colegio|instituto ; fondo ; school
 salon de clases|aula|clase ; fondo ; classroom
 biblioteca ; fondo ; library
-cafeteria|cafe bar ; fondo ; cafe
+cafeteria|cafe bar|en un cafe|en el cafe ; fondo ; cafe
 restaurante ; fondo ; restaurant
 cocina ; fondo ; kitchen
 dormitorio|habitacion|cuarto|recamara ; fondo ; bedroom
@@ -926,7 +926,8 @@ def _ficha_aliases(entry):
     aliases.update(word for word in words if len(word) >= 4 and word not in TAG_WORDS)
     aliases.update(" ".join(words[i:j]) for i in range(len(words)) for j in range(i + 2, len(words) + 1))
     aliases.update(plain(guess.replace("_", " ")) for guess in name_guesses(name))
-    return {alias for alias in aliases if alias and alias not in STOP and alias not in LEXICON}
+    # «de la» (de Louise de La Vallière) nombraba a Louise en «tomadas de la mano»
+    return {alias for alias in aliases if alias and alias not in LEXICON and not all(word in STOP for word in alias.split())}
 
 
 def find_characters(text, fichas):
@@ -947,6 +948,20 @@ def find_characters(text, fichas):
         used.add(alias)
         chosen.append((entry, alias))
     return chosen
+
+
+def ficha_named(name, fichas):
+    """La ficha que nombra «Rem», «Rem (Re:Zero)» o «Haruno Sakura», o None: «Sakura Haruno» no es la ficha de otra Sakura."""
+    exact = next((e for e in fichas or [] if plain(e.get("nombre", "")) == plain(name)), None)
+    if exact:
+        return exact
+    base, _, series = name.partition("(")
+    wanted = set(plain(series).replace(":", " ").split()) - SERIES_SMALL
+    for entry, alias in find_characters(base, fichas):
+        have = set(plain(f"{entry.get('nombre', '')} {entry.get('danbooru', '')}".replace("_", " ")).replace(":", " ").split())
+        if set(plain(base).split()) <= set(alias.split()) and (not wanted or wanted & have):
+            return entry
+    return None
 
 
 def character_prompt(entry, family):
@@ -1096,15 +1111,120 @@ def _parse(words, result, original_words):
     flush()
 
 
+PROPER = r"(?:[A-ZÁÉÍÓÚÑ0-9][\w:'’!.\-]*)"
+PROPER_NAME = re.compile(rf"(?<![\w]){PROPER}(?:\s+(?:(?:de|del|of|from|no)\s+)?{PROPER})+")
+FROM = re.compile(r"\s+(?:de|del|of|from)\s+", re.I)
+
+
+def _with_origin(name):
+    """«Fubuki de One Punch Man» → «Fubuki (One Punch Man)»."""
+    base, *origin = FROM.split(name.strip(), 1)
+    return f"{base} ({origin[0]})" if origin else base
+
+
+def _proper_names(text):
+    """[(como está escrito, nombre a buscar)] de los nombres de dos palabras o más con mayúscula."""
+    out = []
+    for match in PROPER_NAME.finditer(text):
+        source = match.group(0).rstrip(".!’'")
+        words = source.split()
+        # la primera palabra de la frase lleva mayúscula sin ser parte del nombre: «Chica Rem» / «Dibujá a Makima»
+        while words and (plain(words[0]) in STOP or plain(words[0]) in LEXICON and len(words) > 2):
+            words = words[1:]
+        source = " ".join(words)
+        if len(words) >= 2 and source in text:
+            out.append((source, _with_origin(source)))
+    return out
+
+
+def _loose_name(segment):
+    """(como está escrito, nombre, imágenes mínimas) del posible nombre en un resto sin traducir."""
+    words = segment.split()
+    while words and plain(words[0]) in STOP:
+        words = words[1:]
+    while words and plain(words[-1]) in STOP:
+        words = words[:-1]
+    if not words:
+        return "", "", 0
+    capital = [i for i, word in enumerate(words) if word[:1].isupper()]
+    if capital:
+        source = " ".join(words[capital[0]:capital[-1] + 1])
+        return source, _with_origin(source), 50
+    if len(words) > 5:
+        return "", "", 0
+    source = " ".join(words)   # en minúscula puede ser cualquier palabra: tiene que ser alguien muy conocido
+    return source, _with_origin(source), 1000 if len(words) == 1 else 300
+
+
+def _web_design(name, minimum=50):
+    from puente import personaje_web
+    key = (plain(name), minimum)
+    if key not in _designs:
+        strict = minimum > 50 and len(plain(name).split()) == 1
+        found = personaje_web.buscar(name, minimum, suelto=not strict)
+        if not found and " (" in name:   # la serie escrita distinto que en Danbooru: con el nombre solo, si es de esa serie
+            base, _, wanted = name.partition(" (")
+            found = personaje_web.buscar(base, minimum)
+            wanted = set(plain(wanted).replace(":", " ").split()) - SERIES_SMALL
+            have = set(re.split(r"[_():\-]+", f"{found['etiqueta']} {found['serie']}".replace(" ", "_"))) if found else set()
+            found = found if wanted & have else None
+        if not found and not _online():
+            return None
+        if len(_designs) > 500:
+            _designs.clear()
+        _designs[key] = found
+    return _designs[key]
+
+
+_designs = {}
+NOT_NAMES = {"masterpiece", "best_quality", "high_quality", "absurdres", "highres", "newest", "safe", "sensitive", "nsfw",
+             "explicit", "general", "very_aesthetic", "aesthetic", "amazing_quality", "ultra-detailed", "detailed"}
+
+
+def _saved_design(tag):
+    from puente import personaje_web
+    return next(iter(personaje_web.en_prompt(tag)), None)
+
+
+def _tag_names(parts, named):
+    """[(parte, diseño)] de las partes con forma de etiqueta que son un personaje. Lo que Danbooru conoce como etiqueta
+    común queda como está; con el prompt ya armado (muchas etiquetas) solo se miran unas pocas."""
+    plain_parts = [p for p in parts if not p.strip().startswith(("(", "[", "<", "{")) and not p.strip().endswith(".")
+                   and to_tag(p) not in SCENE_PHRASES and to_tag(p) not in NOT_NAMES and not to_tag(p).startswith("score_")
+                   and not set(plain(p).replace(":", " ").split()) <= named]
+    if not plain_parts:
+        return []
+    try:
+        known = lookup([to_tag(p) for p in plain_parts], TIMEOUT)
+    except DanbooruError:
+        return []
+    out, tries = [], 0
+    for part in plain_parts:
+        category, count = known.get(to_tag(part), (None, 0))
+        if count and category != CHARACTER:
+            continue
+        tries += 1
+        if tries > 5:
+            break
+        saved = _saved_design(to_tag(part))
+        if saved and set(saved["rasgos"]) & {to_tag(p) for p in parts}:
+            continue   # ya está armado en el prompt: lo que se le haya sacado (la ropa) no vuelve
+        found = _web_design(part.strip(), 50 if category == CHARACTER or part.strip()[:1].isupper() else 300)
+        if found:
+            out.append((part, found))
+    return out
+
+
 def refine(text, family="anima", fichas=None, selected_text="", web=True):
     """Concepto → {'positivo', 'personajes', 'entendido', 'sin_traducir', 'web'}.
 
     selected_text: el prompt de las fichas ya elegidas en Crear (no se toca y va primero).
     """
+    from puente import personaje_web
     text = str(text or "").strip()
     selected = {to_tag(part) for part in split(selected_text)}
     result = _Result()
-    used_web = []
+    used_web, web_found = [], []
     # 1) personajes nombrados que no están elegidos
     found = find_characters(text, fichas)
     characters = []
@@ -1117,12 +1237,34 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             result.add("personaje", ficha_text)
         result.understood.append((str(entry.get("nombre", "")), "ficha"))
         text = _remove_alias(text, alias)
+    named = set(plain(" ".join([selected_text, *(f"{e.get('nombre', '')} {e.get('danbooru', '')}" for e, _ in found)])
+                      .replace("_", " ").replace(":", " ")).split())
+
+    def sumar(hallado, source):
+        if hallado and to_tag(hallado["etiqueta"]) not in selected and all(
+                hallado["etiqueta"] != otro["etiqueta"] for otro in web_found):
+            web_found.append(hallado)
+            result.understood.append((source, hallado["nombre"]))
+            used_web.append("Danbooru")
+        return bool(hallado)
+
+    # Los nombres con dos mayúsculas o más van antes que el diccionario: «Sakura Haruno» no son flores de cerezo.
+    if web and _online():
+        for source, name in _proper_names(text):
+            if set(plain(name).replace(":", " ").split()) <= named:
+                continue
+            if re.search(rf"\b(?:en|in|at)\s+{re.escape(source)}", text, re.I):
+                continue   # «en Nueva York»
+            if sumar(_web_design(name), source):
+                text = text.replace(source, " ", 1)
     # 2) partes ya escritas como etiquetas quedan; el resto se interpreta
+    tag_parts = []
     for part in split(text.replace(".", ",").replace(";", ",")):
         if selected and to_tag(part) in selected:
             continue
         if _is_tag_part(part):
             result.add("otro", correct(part))
+            tag_parts.append(part)
             continue
         original = re.findall(r"[^\s,]+", part)
         cleaned = [plain(word) for word in original]
@@ -1132,16 +1274,18 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
     # 3) lo que quedó: nombres propios (personajes de Danbooru) y traducción web
     leftovers, sentence = [], []
     for chunk in result.leftover:
-        capital = [word for word in chunk.split() if word[:1].isupper()]
-        if web and capital and not found:
-            info = web_character(" ".join(capital))
-            if info:
-                tag, series, traits = info
-                result.add("sujeto", ", ".join(t for t in traits if t in ("1girl", "1boy")))
-                result.add("personaje", ", ".join(t.replace("_", " ") for t in [tag, series, *traits]
-                                                  if t and t not in ("1girl", "1boy")), " ".join(capital))
-                used_web.append("Danbooru")
-                chunk = " ".join(word for word in chunk.split() if word not in capital)
+        if web and _online():
+            for segment in re.split(r"\s+(?:y|e|and|con|with|junto|en|in|at|sobre|bajo)\s+", f" {chunk} "):
+                source, name, minimum = _loose_name(segment)
+                if source and re.search(rf"\b(?:en|in|at)\s+{re.escape(source)}", text, re.I):
+                    continue   # «en París» es un lugar
+                words = set(plain(name).replace(":", " ").split())
+                if not words:
+                    continue
+                if words <= named:   # la serie de una ficha ya nombrada («Rem de Re:Zero»)
+                    chunk = chunk.replace(source, " ", 1)
+                elif sumar(_web_design(name, minimum), source):
+                    chunk = chunk.replace(source, " ", 1)
         if any(plain(word) not in STOP for word in chunk.split()):
             leftovers.append(chunk)
     for chunk in leftovers:
@@ -1160,6 +1304,19 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         else:
             result.understood.append((chunk, english if family == "anima" else ""))
         sentence.append(english.strip().rstrip(".") + ".")
+    # Lo que ya parecía una etiqueta puede ser un nombre («ganyu», «Yor Forger»): lo que Danbooru no tiene se busca.
+    if web and _online():
+        for part, hallado in _tag_names(tag_parts, named):
+            if sumar(hallado, part):
+                result.parts["otro"] = [t for t in result.parts["otro"] if t != correct(part)]
+    # El diseño de los que no tienen ficha: su ropa va salvo que se haya pedido otra.
+    asked = {to_tag(tag) for tag in result.parts["ropa"]}
+    for hallado in web_found:
+        result.add("sujeto", hallado["persona"])
+        own = {to_tag(tag) for tag in hallado["ropa"]}
+        result.add("personaje", personaje_web.texto(hallado, ropa=False))
+        if not asked or asked <= own or len(web_found) + len(characters) > 1:
+            result.add("ropa", personaje_web.con_espacios(hallado["ropa"]))
     # 4) sujeto y ancla de edad
     parts = result.parts
     subject = [tag for tag in parts["sujeto"]]
@@ -1168,6 +1325,13 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         subject = ["1girl", "solo"]
     if "no humans" in subject:
         subject = [tag for tag in subject if tag != "solo"]
+    if len(web_found) > 1 and not characters and not selected:   # «Zero Two y Makima» son 2girls
+        subject = [tag for tag in subject if not re.fullmatch(r"(?:\d(?:girl|boy)s?|solo)", tag)]
+        for kind in ("girl", "boy"):
+            count = sum(h["persona"] == f"1{kind}" for h in web_found)
+            subject += [f"{count}{kind}{'s' if count > 1 else ''}"] if count else []
+    elif len(web_found) == 1 and not characters and not selected and "solo" not in subject and len(set(subject)) == 1:
+        subject.append("solo")
     counts = [tag for tag in subject if re.fullmatch(r"\d(girl|boy)s?", tag)]
     if len(counts) > 1 or any(tag in ("couple", "group") for tag in subject):
         subject = [tag for tag in subject if tag != "solo"]
@@ -1195,6 +1359,7 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         "entendido": [{"texto": source, "etiquetas": tags} for source, tags in result.understood if source],
         "sin_traducir": [source for source, tags in result.understood if source and not tags],
         "web": sorted(set(used_web)),
+        "personajes_web": [{"nombre": h["nombre"], "etiqueta": h["etiqueta"]} for h in web_found],
     }
 
 

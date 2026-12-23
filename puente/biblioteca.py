@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
 from threading import RLock
 
+from puente import personaje_web
 from puente.escena import use_custom_file
 from puente.para_illustrious import armar, limpiar_ajuste
 from puente.png import metadata, size
@@ -199,6 +200,7 @@ def image_kind(data):
 class Library:
     def __init__(self, data_dir, gallery=lambda: None, thumbnail=None):
         self.data_dir = Path(data_dir)
+        personaje_web.usar_archivo(self.data_dir / "personajes_web.json")
         use_custom_file(self.data_dir / "escena_personal.json")  # opciones de Escena editadas por el usuario
         self.gallery_folder = gallery
         self.thumbnailer = thumbnail

@@ -23,12 +23,13 @@ from puente.escena import (FORMATS, ICONS as SCENE_ICONS, LOCKED_OPTIONS, RANDOM
                            delete_option, option_kind, refresh_custom, restore_options, save_option, valid_scene)
 from puente.express import ExpressError
 from puente.express_movil import ExpressMovil
-from puente import danbooru
+from puente import danbooru, personaje_web
 from puente.loras import family_of
 from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
 from puente.procesos import (entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
                              fase_entrenamiento, progreso_entrenamiento)
-from puente.refinador import character_suggestions, plain, refine, suggestion_detail
+from puente.refinador import character_suggestions, ficha_named, plain, refine, suggestion_detail
+from puente.refinador import _web_design as web_design
 from puente.imagenes_web import WebImagesError, base_description, reference_links, save_outfits, search_images
 mimetypes.add_type("image/webp", ".webp")
 
@@ -290,6 +291,22 @@ class Handler(BaseHTTPRequestHandler):
                     family = ""
             result = refine(text, family or "anima", library.characters(), selected, web=body.get("web", True) is not False)
             self.respond(200, {**result, "familia": family or "anima"})
+        elif route == "/api/prompt/personaje":
+            # El campo «Personaje» de Crear: si hay ficha, cuál es; si no, el prompt con el personaje armado desde Danbooru.
+            body = self.read_settings()
+            name, text, selected = (body.get(key, "") for key in ("nombre", "texto", "personajes_prompt"))
+            if (not isinstance(name, str) or not name.strip() or len(name) > 200 or not isinstance(text, str)
+                    or len(text) > 4000 or not isinstance(selected, str) or len(selected) > 4000):
+                raise EngineError("Escribí el nombre del personaje.", 400)
+            entry = ficha_named(name, library.characters())
+            if entry:
+                self.respond(200, {"ficha": entry["id"], "nombre": entry["nombre"]})
+                return
+            found = web_design(name.strip())
+            if not found:
+                raise EngineError(f"No encontré a «{name.strip()}» en internet. Probá con la serie: «Nombre (Serie)».", 404)
+            self.respond(200, {"ficha": "", "nombre": found["nombre"], "etiqueta": found["etiqueta"],
+                               "positivo": personaje_web.sumar(text, found, selected)})
         elif route == "/api/limpieza/ajustes":
             from windows import limpieza
             body = self.read_settings(optional=True) or {}

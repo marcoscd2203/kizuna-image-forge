@@ -163,7 +163,7 @@ final class VinculacionNativa extends ScrollView {
         ip.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
         opciones.addView(ip, new LinearLayout.LayoutParams(-1, -2));
         opciones.addView(etiqueta(c, "🌐 Dirección por internet (HTTPS)"));
-        remota = campo(c, "https://mi-pc.tailnet.ts.net", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        remota = campo(c, "https://mi-pc.tailnet.ts.net:10000", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         opciones.addView(remota, new LinearLayout.LayoutParams(-1, -2));
         TextView n = parrafo(c, "La IP se completa sola al buscar la PC. La dirección por internet sirve fuera de casa, por ejemplo con Tailscale.");
         n.setTextSize(12);

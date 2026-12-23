@@ -27,6 +27,7 @@ import org.json.JSONObject;
 final class Conexion {
     static final int PUERTO = 8870;
     static final int PUERTO_BUSQUEDA = 8871;
+    static final int PUERTO_FUNNEL = 10000;
     static final String PREFERENCIAS = "puente";
 
     final SharedPreferences prefs;
@@ -76,6 +77,11 @@ final class Conexion {
         return url;
     }
 
+    /** La dirección de Tailscale con el puerto de Funnel que usa el programa, si se escribió sin puerto; si no, "". */
+    static String conPuertoFunnel(String url) {
+        return url.startsWith("https://") && url.endsWith(".ts.net") ? url + ":" + PUERTO_FUNNEL : "";
+    }
+
     static boolean ipValida(String ip) {
         if (!ip.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")) return false;
         for (String parte : ip.split("\\.")) if (Integer.parseInt(parte) > 255) return false;
@@ -107,12 +113,14 @@ final class Conexion {
         String codigo = codigo();
         if (codigo.isEmpty()) return null;
         String local = ip().isEmpty() ? "" : "http://" + ip() + ":" + PUERTO;
-        String[] rutas = {local, remota()};
+        String remota = remota();
+        String[] rutas = {local, remota, conPuertoFunnel(remota)};
         int ultimo = 0;
         for (String ruta : rutas) {
             if (ruta.isEmpty()) continue;
             int estado = comprobar(ruta, codigo, ruta == local ? 1800 : 5000);
             if (estado == 200) {
+                if (ruta == rutas[2]) guardarRemota(ruta);   // faltaba el puerto: queda corregida
                 usarBase(ruta);
                 return ruta;
             }
