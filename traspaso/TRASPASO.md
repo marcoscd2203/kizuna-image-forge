@@ -4,7 +4,14 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (22/12/2026): 1.6.215 INSTALADA (sin publicar), adornos chicos y Funnel
+## 0. ÚLTIMO (23/12/2026): 1.6.216 + APK 2.71 en curso (OK del usuario para instalar y publicar)
+
+- `entrenador/entrenar_lora.py`: `diseno_limpio`, `sin_sombra` (`LINEA_SOMBRA`), `color_interior`.
+- `puente/personaje_web.py` (nuevo): personajes sin ficha desde Danbooru; `comfy.start` los suma como fichas virtuales.
+  `refinador.py`: `_proper_names`, `_loose_name`, `_tag_names`, `ficha_named`. Ruta `/api/prompt/personaje`.
+- Alina Clover se reentrena desde un script con la copia congelada del commit a09a8a1. Detalle en PENDIENTES.
+
+## 0. Anterior (22/12/2026): 1.6.215 INSTALADA (sin publicar), adornos chicos y Funnel
 
 - `entrenador/entrenar_lora.py`: `adornos_en` / `adornos_del_diseno` (recortes ampliados ubicados por la cara; piso 0,55 en
   uno y 0,3 en otro); `cobertura_ropa` solo cuenta lo que entra en el encuadre.

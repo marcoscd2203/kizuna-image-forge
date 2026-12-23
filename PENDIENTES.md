@@ -9,18 +9,29 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (21 de diciembre de 2026)
+## Estado (23 de diciembre de 2026)
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.215 instalada (22-12), sin publicar; publicada la 1.6.214 (main + release v1.6.214, 22-12) |
-| APK | 2.70, publicada en `datos\movil` |
+| PC | 1.6.216 en curso (23-12); instalada la 1.6.215, sin publicar; publicada la 1.6.214 (main + release v1.6.214, 22-12) |
+| APK | 2.71, publicada en `datos\movil` (23-12); «Agregar personaje» necesita la PC en la 1.6.216 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
-| Entrenamientos | Ninguno en curso y la cola vacía |
+| Entrenamientos | Alina Clover (Anima + WAI) desde un script, 23-12 02:03 (el primer intento lo cortó un reinicio de la PC) |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.216 + APK 2.71: en curso (23-12-2026, OK del usuario para instalar y publicar)
+
+- [x] `diseno_limpio` / `sin_sombra`: el arte oficial entra al entrenamiento sin letras, recuadros ni sombra plana (la sombra es la que no tiene línea de contorno: medias y piel quedan).
+- [x] `color_interior`: color del interior del pelo medido a los costados del cuello y nombrado («blue inner hair»). Alina: azul; Lululee y Gabriel: nada.
+- [x] Crear, PC y celular: campo «Agregar personaje» para cualquiera, con o sin ficha (`puente/personaje_web.py`, `/api/prompt/personaje`, guardado en `datos\personajes_web.json`). Cuenta como una ficha: Escena le cambia la ropa y suma a la cantidad de gente.
+- [x] Refinador: «Yor Forger», «Ganyu», «2b», «Fubuki de One Punch Man», «Levi Ackerman», «Zero Two y Rem»; un lugar («en París») no es un personaje.
+- [x] APK 2.71: prueba sola el puerto 10000 de Funnel y el error habla de internet.
+- [ ] Alina: revisar la LoRA nueva contra la anterior (copia en el scratchpad de la sesión y `personajes.json.antes-alina-1.6.216`).
+- [ ] Imágenes reales de personajes sin ficha, y el escenario con poses editoriales.
+- [ ] Compilar, instalar, verificar, publicar y poner al día la carpeta principal (sus poses de Escena son la versión vieja de las de la rama; no falta ninguna ficha ni retrato en `datos`).
 
 ## 1.6.215: INSTALADA (22-12-2026, 23:27), sin publicar: adornos chicos y Funnel
 
@@ -28,7 +39,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `cobertura_ropa`: lo faltante es solo lo que entra en el encuadre (con la muestra de medio cuerpo reforzaba los zapatos y dejaba afuera el broche); los adornos van primero y se miden de cerca.
 - [x] Funnel activado con el OK del usuario (22-12): `la dirección .ts.net de la PC, puerto 10000` → 8870; probado por internet (200; sin código, 401). El puente que arranca con Windows no sabía la dirección: `BridgeOnly.buscar_funnel`.
 - [ ] Confirmar con el usuario que el celular conecta por Wi‑Fi y por datos. El último pedido de un celular fue el 21-12 a las 13:35.
-- [ ] App: una dirección `.ts.net` sin puerto va al 443 y no conecta (Funnel usa el 10000); el ejemplo del campo tampoco lo muestra y el error habla solo del Wi‑Fi.
+- [x] (APK 2.71) App: una dirección `.ts.net` sin puerto va al 443 y no conecta (Funnel usa el 10000); el ejemplo del campo tampoco lo muestra y el error habla solo del Wi‑Fi.
 - [ ] Probar los adornos en un entrenamiento real (hasta ahora, solo la detección y el control de la muestra).
 
 ## 1.6.214: INSTALADA (22-12-2026), sin subir a GitHub
