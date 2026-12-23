@@ -29,7 +29,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Gemini (`revisar_traje`) mira y corrige un solo traje (`traje_principal`): había escrito la capucha y los shorts en las descripciones de las imágenes del traje principal.
 - [x] Reentreno: las medidas que el usuario escribió en las notas de la ficha van a `medidas.json` (`medidas_de_notas`, `_medidas_de_ficha`). Leídas bien en Yukina (70-56-80, 155 cm), Lisa, Taki, Yuki y Alina (80-56-84).
 - [x] Copa que no cuadra con busto y cintura: se descarta (Nico Yazawa).
-- [ ] **Alina Clover reentrenándose con la 1.6.214** (Anima + WAI, la imagen del usuario como diseño, retrato nuevo). El primer intento con la 1.6.213 se cortó en el paso 29 por la ropa mezclada; su dataset se limpió (respaldo de las descripciones en el scratchpad de la sesión) y `medidas.json` quedó con 80-56-84 y 155 cm.
+- [x] **Alina Clover reentrenada con la 1.6.214** (22-12, 20:23-21:08): ropa de un solo traje (camisa con volados, moño negro, tirantes, cinturón con aro, falda negra, medias blancas, mary janes; el traje casual quedó afuera), 80-56-84 y 155 cm de la ficha. Anima 850 pasos a 0,85: fidelidad 0,034, en cuerpo entero detalles 93-95 % y proporción ±2 %. WAI 850 pasos a 1,0: detalles 94 %, colores 5,3, proporción +7 %. Retrato nuevo puesto. A mano: `blue_gem, brooch, o-ring_belt` en la ropa (Anima no dibujaba la gema del moño; con ellas sale). Respaldo en D: al día (LoRA de Alina y Lululee, fichas, retratos).
+- [x] La ropa quedaba con doble espacio después de cada coma al sacar la del fan art: corregido (entra en la próxima versión).
+- [ ] Que el entrenador sume solo los adornos chicos que el arte oficial tiene y la muestra no trae (la gema del moño de Alina): hoy lo mide el tagger por partes, pero `blue_gem`/`brooch` no estaban en las descripciones.
 - El programa completo no se puede abrir desde la consola sin administrador y la tarea «Kizuna Image Forge» no existe (decisión del usuario): la cola se corre con el mismo `Entrenador` desde un script, que llama a `finalizar` igual que la ventana Entrenar.
 
 ## 1.6.213: instalada (22-12-2026) y reemplazada por la 1.6.214
