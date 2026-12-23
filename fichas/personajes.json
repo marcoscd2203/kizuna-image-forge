@@ -401,7 +401,7 @@
   "trajes": "Vestido: detached_sleeves, dress, necktie, strapless_dress\nUniforme escolar: black_ribbon, blue_necktie, blue_skirt, brown_sweater_vest, collared_shirt, diagonal-striped_necktie, haneoka_school_uniform, miniskirt, necktie, plaid_clothes\nVerano: bikini, black_choker, bow, bow_bikini, choker, frills, purple_bow, swimsuit\nCasual con chaqueta: collared_shirt, green_necktie, grey_jacket, jacket, necktie, shirt, white_shirt\nKimono: black_kimono, bow, floral_print, kimono, long_sleeves, obi, sash, striped_bow, wide_sleeves",
   "loras": [
    {
-    "nombre": "sgb-bangdream-roselia-v1.safetensors",
+    "nombre": "roselia-anima-v1.safetensors",
     "fuerza": 0.8
    },
    {

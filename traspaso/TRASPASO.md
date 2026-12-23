@@ -11,7 +11,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - `escena.respetar_figuras` es el filtro final del cuerpo: lo escrito a mano hay que pasárselo en `a_mano` o lo borra.
 - Para probar imágenes sin el código de acceso ni ventanas: ComfyUI propio en el puerto 8189 y `puente.comfy.Comfy(8189)`.
 - Compilar o publicar mandando la salida a un archivo: con `PYTHONUTF8=1`.
-- Abierto: peso del cuerpo escrito a mano, `hair down` de Miku PPPP y la LoRA de Roselia que falta (ver PENDIENTES).
+- Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
 - El código sin guardar de la carpeta principal es una versión anterior de esto mismo: ya está integrado.
 
 ## 0. Anterior (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)

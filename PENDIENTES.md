@@ -34,7 +34,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] «Musculosa» a mano llega al motor con peso 1,1 y en la imagen se nota poco: probar con más peso para el cuerpo.
 - [ ] Miku PPPP con ropa casual sale con dos coletas aunque la ficha dice `hair down`: buscar la causa.
 - [ ] Miku V6 con fondo Ciudad: el cielo sale blanco.
-- [ ] Falta `sgb-bangdream-roselia-v1.safetensors` (ficha de Ako Udagawa; tampoco está en el respaldo del 21-12). Se le preguntó al usuario si la bajamos de Civitai.
+- [x] LoRA de Roselia de Ako Udagawa: no hizo falta bajarla, es el mismo archivo que `roselia-anima-v1.safetensors` (misma huella SHA-256). La ficha viva y la del repo apuntan a ese (respaldo `personajes.json.antes-ako-lora`). El setup 1.6.223 todavía lleva el nombre anterior.
 - [ ] Imágenes con WAI en esta versión: solo se probó el prompt.
 - [ ] `compilar.py` con la salida a un archivo falla por el «⏱» si no se corre con `PYTHONUTF8=1`.
 - [ ] Muchas medidas son estimadas («≈»): reemplazarlas cuando aparezca una fuente.
@@ -188,7 +188,7 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 - [ ] Pulir ~1300 frases en inglés del catálogo de Escena que no son etiquetas de Danbooru.
 
 ### Fichas
-- [ ] Ako Udagawa usa `sgb-bangdream-roselia-v1.safetensors`, que ya no está en la PC; sus compañeras usan `roselia-anima-v1.safetensors`. Se genera sin esa LoRA.
+- [x] Ako Udagawa ya usa `roselia-anima-v1.safetensors`, como sus compañeras (23-12-2026).
 - [ ] Hatsune Miku Snow 2027 y Hatsune Miku Candy Cookie Chocolate no tienen personalidad ni rutina. (Nonoka Miyanaga, Miyako Fuji, Yuki (Animates) y Cissia quedan sin personalidad por decisión del usuario.)
 - [ ] Hoja de referencia de Kyouka en alta resolución.
 
