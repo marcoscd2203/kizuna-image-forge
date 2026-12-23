@@ -57,6 +57,14 @@ DETALLE = re.compile(r"(?:^|_)(?:sleeves?|collar|frills?|belt|suspenders|buttons
                      r"pleated|emblem|sash|corset|apron|bow|ribbon|epaulettes|cleavage|cutout|midriff|navel|gem|lace|zipper|"
                      r"off_shoulder|bare_shoulders|strapless|sleeveless|double-breasted|o-ring|strap)(?:_|$)")
 SIN = re.compile(r"^no_(.+)$")
+# Trajes de una sola pieza: con «jeans» o «remera» no quedan debajo (Tenka con el vestido armado, 23-12-2026)
+PIEZA = re.compile(r"(?:^|_)(?:dress|sundress|kimono|yukata|furisode|leotard|bodysuit|plugsuit|jumpsuit|armor|swimsuit|bikini|pajamas|"
+                   r"nightgown|cheongsam|robe|maid|hanbok|spacesuit)$")
+OTRA_ROPA = {"casual_clothes", "casual", "casual_wear", "casual_outfit", "streetwear"}
+PANTALON = re.compile(r"(?:^|_)(?:pants|jeans|trousers|shorts)$")
+ABRIGA = re.compile(r"(?:^|_)(?:sweater|turtleneck)$")   # va encima de un vestido
+RESTO = re.compile(r"(?:^|_)(?:pauldrons|armored|breastplate|gauntlets|greaves|see-through|navel|midriff|bare_shoulders|backless|"
+                   r"sideboob|underboob)(?:_|$)")
 
 
 def lugar(etiqueta):
@@ -78,6 +86,21 @@ def _sin_color(t):
     return color.group(2) if color else t
 
 
+def cambia_pieza(pedido, ficha):
+    """¿Una prenda suelta pedida a mano reemplaza el traje de una pieza de la ficha? Las dos listas, normalizadas.
+    «Ropa casual» reemplaza cualquier traje (Yuki seguía con el uniforme, 23-12-2026)."""
+    if any(t in OTRA_ROPA and t not in ficha for t in pedido):
+        return True
+    if not any(lugar(t) == "entero" and PIEZA.search(_sin_color(t)) for t in ficha if t not in pedido):
+        return False
+    nuevas = [t for t in pedido if t not in ficha]
+    if any(lugar(t) == "entero" for t in nuevas):
+        return False
+    tiene = {lugar(t) for t in ficha}   # con pollera o camisa propias, la pedida cambia esa y el vestido queda
+    return any(PANTALON.search(t) or lugar(t) == "abajo" and "abajo" not in tiene
+               or lugar(t) == "arriba" and "arriba" not in tiene and not ABRIGA.search(t) for t in nuevas)
+
+
 def choques(pedido, ficha):
     """(etiquetas de la ficha que salen, rasgos pedidos que entran a la ficha de esta imagen). Las dos listas, normalizadas."""
     pedido, ficha = [to_tag(t) for t in pedido], [to_tag(t) for t in ficha]
@@ -93,6 +116,9 @@ def choques(pedido, ficha):
         if nombre == "peinado":   # sin las coletas, lo que las ataba tampoco va
             fuera |= {t for t in ficha if t in {"hair_tie", "hair_scrunchie", "hair_intakes"} and "hair_down" in pedidas}
     de_ropa = {t: lugar(t) for t in ficha if lugar(t)}
+    if cambia_pieza(pedido, ficha):   # se va el traje entero; quedan lo de la cabeza y los anteojos
+        fuera |= {x for x, d in de_ropa.items() if d not in ("cabeza", "anteojos")} | {
+            x for x in ficha if RESTO.search(x) and "hair" not in x}
     for t in nuevas:
         sin = SIN.match(t)
         donde = lugar(sin.group(1)) if sin else lugar(t)
@@ -209,6 +235,10 @@ def aplicar(entry, positivo, texto_personaje, negativo=""):
         if k in fuera or k in niega:
             continue
         partes.append(_reforzada(t) if k in entran else t)
+    ficha = [to_tag(t) for t in split(texto_personaje)] + [to_tag(t) for t in split(str(entry.get("ropa") or ""))]
+    puestos = {lugar(t) for t in escritas}
+    if cambia_pieza([to_tag(t) for t in propias], ficha) and not {"arriba", "abajo"} <= puestos and not escritas & OTRA_ROPA:
+        partes.append("casual clothes")   # solo «jeans»: el resto de la ropa lo elige el modelo, sin volver al traje
     texto = ", ".join(t for t in [sin(texto_personaje), *map(_reforzada, rasgos)] if t)
     # lo que salió va al negativo (los colores y las formas, no «hair»): empuja a la LoRA lejos de su diseño de siempre
     contra = [t.replace("_", " ") for t in sorted(fuera) if not RASGOS["expresión"].match(t)][:12]

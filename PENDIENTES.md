@@ -22,6 +22,11 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## Próxima versión (1.6.226): en código, sin compilar
+
+- [x] `puente/a_mano.py`: una prenda suelta escrita a mano («jeans», «minifalda», «remera») reemplaza el traje de una pieza de la ficha, y «ropa casual» reemplaza cualquier traje. Tenka seguía con el vestido armado y Yuki con el uniforme. 7 pruebas en `pruebas/test_a_mano.py` y 7 imágenes.
+- [ ] Subir versión de PC y APK (2.74: lleva el instructivo corregido), notas, instalar con OK del usuario.
+
 ## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada, sin publicar
 
 - [x] `windows/relevo.py`: al apagar, un proceso sin ventana termina el entrenamiento y la cola, arma las fichas y se cierra. Al reabrir el programa, se lo devuelve.
