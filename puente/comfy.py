@@ -18,7 +18,7 @@ from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, autocontrol, gemini, gemini_pulido
-from puente.escena import (FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
+from puente.escena import (FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
@@ -53,7 +53,7 @@ class EngineError(Exception):
 
 GALLERY = "AnimeStudioNuevo"
 # Trajes tan armados como el propio: con más fuerza la LoRA los mezcla con el suyo si comparten colores (Tenka, Yuki).
-TRAJE_ARMADO, TRAJE_ARMADO_STRENGTH = ("Idol · militar con minifalda", "Idol · estilo militar de gala"), 0.6
+TRAJE_ARMADO, TRAJE_ARMADO_STRENGTH = ("Idol · militar con minifalda", "Idol · estilo militar de gala", "Militar · "), 0.6
 BAKED_OUTFIT_STRENGTH = 0.7  # LoRA con el traje en el trigger cuando Escena pide otra vestimenta
 SPRITE_STRENGTH = 0.85  # LoRA de sprites (de pie, cuerpo entero, fondo gris) con pose / cámara / lugar de Escena
 SPRITE_KEYS = ("pose", "camara", "fondo", "contexto")
@@ -491,7 +491,7 @@ class Comfy:
                 # Lo «Aleatorio» de Escena se sortea siempre de nuevo: con semilla fija (p. ej. tras «Usar ajustes»)
                 # cada tanda repetía la misma escena. Para repetir una imagen exacta, su prompt ya trae la escena.
                 # «Traje alternativo» de Escena: la vestimenta cargada en la ficha (cada imagen sortea de nuevo).
-                each_scene = resolve_alternate(scene, picked, random.Random(randbits(31)))
+                each_scene = resolve_alternate(draw_outfit(scene, random.Random(randbits(31))), picked, random.Random(randbits(31)))
                 swapped = bool(each_scene.get("ropa")) and each_scene.get("ropa") not in ORIGINAL_OUTFITS
                 staged = any(each_scene.get(key) for key in SPRITE_KEYS)
                 # Turbo (CFG 1): el negativo no actúa y el LoRA del personaje dibuja su traje de siempre encima de la

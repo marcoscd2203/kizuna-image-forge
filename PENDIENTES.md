@@ -22,6 +22,12 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## Próxima versión (1.6.227): en código, sin compilar
+
+- [x] Nueve vestimentas «Militar · … con minifalda» sin estilo idol (pedido del usuario): ejército de gala, marina de guerra, fuerza aérea, combate, camuflaje desértico, fuerzas especiales, piloto de caza, médica militar y cadete.
+- [x] Vestimenta al azar en cada imagen (pedido del usuario): «Militar con minifalda (aleatorio)» y «🎲 Aleatorio», que ya existía, sortean con `escena.draw_outfit`: no repiten las últimas, no sacan el traje oficial y la fuerza de la LoRA se decide con la ropa que salió. Prueba en `pruebas/test_vestimenta_al_azar.py`.
+- [ ] Probarlas con imágenes sueltas cuando termine Louise; después versión, notas e instalar.
+
 ## 1.6.226 + APK 2.74 (23-12-2026): la ropa pedida reemplaza el traje
 
 - [x] `puente/a_mano.py`: una prenda suelta escrita a mano («jeans», «minifalda», «remera») reemplaza el traje de una pieza de la ficha, y «ropa casual» reemplaza cualquier traje. Tenka seguía con el vestido armado y Yuki con el uniforme. 7 pruebas en `pruebas/test_a_mano.py` y 7 imágenes.

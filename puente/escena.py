@@ -487,6 +487,9 @@ SCENE_GROUPS = ("Sobre el mar", "Ciudad", "Pueblo", "Gremio", "Castillo", "Mazmo
 for _group in SCENE_GROUPS:
     RANDOM_CHOICES[f"{_group} · lugar aleatorio"] = tuple(
         name for name in CATALOG["fondo"][1] if name.startswith(f"{_group} · ") and name != f"{_group} · lugar aleatorio")
+MILITARY_RANDOM = "Militar con minifalda (aleatorio)"   # los de idol y los sobrios
+RANDOM_CHOICES[MILITARY_RANDOM] = tuple(
+    name for name in CATALOG["ropa"][1] if name.startswith(("Militar · ", "Idol · militar con minifalda")))
 # Grupos de Pose: «De pie (aleatoria)» sortea entre las «De pie · …», y así cada uno
 POSE_GROUPS = ("De pie", "Sentada", "En movimiento", "Tierna", "Viaje y aire libre", "Posando para la foto")
 for _group in POSE_GROUPS:
@@ -855,6 +858,29 @@ def school_bow(choices, entries):
         return choices
     text = SCENE_OPTIONS["ropa"][1][choices["ropa"]].replace(FIRST_YEAR_BOW, bows.pop())
     return {**{k: v for k, v in choices.items() if k != CUSTOM_KEY}, "ropa": CUSTOM_OUTFIT, CUSTOM_KEY: text}
+
+
+_RECENT_OUTFITS = {}   # lo último que salió de cada sorteo de ropa
+
+
+def draw_outfit(choices, rng):
+    """La vestimenta al azar se sortea antes que nada: la fuerza de la LoRA depende de cuál salió. No repite las
+    últimas (tres de cada cuatro de la lista), ni en una tanda ni generando de a una; tampoco sale el traje oficial."""
+    choice = choices.get("ropa")
+    if choice in CUSTOM_STATE["data"].get("ropa", {}):
+        return choices
+    if choice == RANDOM_ANY:
+        pool = [name for name in RANDOM_POOL["ropa"]
+                if name not in ORIGINAL_OUTFITS and not GROUP_SHOT.search(_scene_text("ropa", name))]
+    else:
+        pool = list(RANDOM_CHOICES.get(choice, ()))
+    if not pool:
+        return choices
+    recent = _RECENT_OUTFITS.setdefault(choice, [])
+    name = rng.choice([name for name in pool if name not in recent] or pool)
+    recent.append(name)
+    del recent[:-max(1, len(pool) * 3 // 4)]
+    return {**choices, "ropa": name}
 
 
 def resolve_alternate(choices, entries, rng):
