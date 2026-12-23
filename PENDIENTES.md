@@ -33,7 +33,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Instalar cuando terminen Tenka y Suou Yuki, con la placa libre. Hasta entonces `datos\movil` queda con la 2.72: con la 2.73 y la PC en 1.6.224, «seguir entrenando» cortaría el entrenamiento. `compilar.py android` publica la APK apenas compila.
 - [ ] Probar en el programa instalado y en el celular: apagar con cada opción y volver a abrir.
 - [ ] Con el programa cerrado, el celular ve el avance pero no puede cancelar.
-- [ ] Louise de La Vallière tiene puesta la LoRA de Alina Clover (0,45): preguntarle al usuario si es a propósito.
+- [x] Louise de La Vallière: sacada la LoRA de Alina Clover (0,45) de la ficha viva, a pedido del usuario (respaldo `personajes.json.antes-louise-lora`). La ficha del repo no la tenía.
 
 ## 1.6.224 (23-12-2026): la ficha del entrenador sin contradicciones; instalada, sin publicar
 
