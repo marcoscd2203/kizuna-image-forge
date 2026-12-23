@@ -4,9 +4,9 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, SIN publicar en GitHub (ahí sigue la 1.6.216)
+## 0. ÚLTIMO (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)
 
-- Rama `claude/vigilant-swirles-9f87c3`, commits locales sin subir. Publicar (`python compilar.py publicar`) necesita un OK nuevo del usuario.
+- Rama `claude/vigilant-swirles-9f87c3`, igual a `main`. Cada publicación (`python compilar.py publicar`) necesita un OK nuevo del usuario.
 - **1.6.220 (23-12):** el entrenador mide por separado hasta qué fuerza la LoRA deja cambiar la ropa y el pelo (`entrenador/obediencia.py`, metadata `kif_fuerza_ropa` y `kif_fuerza_diseno`) y el generador usa cada una solo en esos pedidos (`puente/loras.fuerza_cambios`). `medir_loras.py --rehacer` mide las ya hechas sin reentrenar. La 1.6.219 mezclaba las dos: no publicarla.
 - **Velocidad:** en las RTX el motor va con `--fast fp16_accumulation` (`puente/motor.py`): 4,2 s por imagen con Anima Turbo contra 5,3. Las muestras del entrenador también en fp16; los pasos de entrenamiento NO (pérdida nan). Anima Turbo, el codificador y el VAE no se comprimen nunca.
 - **A mano manda** (`puente/a_mano.py`): copia de la ficha sin lo que choca, tope de fuerza de la LoRA (0,6 otro diseño, 0,8 solo escena, con CFG 1), peso 1,4 e `indoors`/`outdoors`. Mirarlo siempre en imágenes: con los prompts solos parecía bien y la LoRA lo tapaba.

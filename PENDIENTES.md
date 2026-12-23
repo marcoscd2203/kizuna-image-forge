@@ -13,8 +13,8 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.220 instalada (23-12, 15:39), sin publicar; en GitHub sigue la 1.6.216 |
-| APK | 2.72 en `datos\movil` (23-12), sin publicar; en GitHub, la 2.71 |
+| PC | 1.6.221 instalada (23-12, 15:57) por otra sesión: la 1.6.220 más medidas por ficha, rama local `integracion/medidas-221` (`build\kif221`), sin subir. En GitHub: 1.6.220 |
+| APK | 2.72 en `datos\movil` (23-12) y dentro del setup 1.6.220 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
@@ -30,7 +30,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] El motor instalado arranca con «Enabled fp16 accumulation» (visto en `datos\comfyui.log`).
 - [x] `entrenador/medir_loras.py --rehacer`: las 43 LoRA de Anima medidas; pesos idénticos al respaldo. 12 no dejan cambiar el pelo con ninguna fuerza.
 - [x] Instalada y verificada (15:39: versión, puente 200, 139 fichas); 6 pedidos mirados en imágenes.
-- [ ] Publicar en GitHub con la APK 2.72: necesita el OK del usuario.
+- [x] Publicada con la APK 2.72 y el OK del usuario; huellas de los 4 archivos comprobadas.
 - [ ] Laila: con «pelo corto y azul» sale azul pero no corto; con ojos verdes le aparecen orejas en punta.
 - [ ] Muchas LoRA no dejan cambiar el color de pelo con ninguna fuerza (Teto, Miku V6, Kuroko…): el dataset siempre nombra o muestra el mismo pelo.
 - [ ] Laila sin lugar pedido sale sobre fondo blanco, heredado del dataset.
