@@ -861,8 +861,13 @@ def cobertura_ropa(o, trabajo):
         from PIL import Image
         wd = etiquetador_wd(o)
         with Image.open(muestra) as archivo:
-            generales, _ = wd(np.asarray(archivo.convert("RGB")))
+            pixeles = np.array(archivo.convert("RGB"))
+        generales, _ = wd(pixeles)
         vistas = {clave(t) for t in generales}
+        if any(ADORNO.search(clave(t)) for t in pedidas):   # de cerca, igual que en el diseño
+            from identificar_imagen import CarasYolo
+            cerca = adornos_en(pixeles, wd, CarasYolo(herramientas(o) / "modelos" / "caras_yolo"))
+            vistas |= {t for t, (mejor, _) in cerca.items() if mejor >= PISO_ADORNO_MUESTRA}
         del wd
         gc.collect()
     except Exception as error:  # noqa: BLE001
@@ -870,7 +875,12 @@ def cobertura_ropa(o, trabajo):
         return None
     o.paleta = paleta_ropa(pedidas, {clave(t): p for t, p in generales.items()})
     # las prendas del diseño que la muestra no trae (ni en otro color, eso lo arregla la paleta): van reforzadas
-    o.faltan = [t for t in pedidas if clave(t) not in vistas and t not in o.paleta["reforzar"]][:REFUERZOS_ROPA]
+    # Solo lo que entra en el encuadre: a Alina Clover, con la muestra de medio cuerpo, le «faltaban» los zapatos y las
+    # medias, y con eso no quedaba lugar para el broche, que faltaba de verdad (22-12-2026). Los adornos van primero.
+    fuera = None if "full_body" in vistas else ABAJO if vistas & {"upper_body", "portrait"} else PIES
+    o.faltan = sorted((t for t in pedidas if clave(t) not in vistas and t not in o.paleta["reforzar"]
+                       and not (fuera and (fuera.search(clave(t)) or grupo_ropa(t) == "calzado"))),
+                      key=lambda t: not ADORNO.search(clave(t)))[:REFUERZOS_ROPA]
     if o.paleta["reforzar"]:
         print("Paleta de la muestra contra el diseño: " + ", ".join(
             f"{a} salió {b}" for a, b in zip(o.paleta["reforzar"], o.paleta["negar"])) + ".", flush=True)
@@ -1843,6 +1853,71 @@ def colores_prendas(o, muestras):
     return list(dict.fromkeys(t for lista in COLOR_ROPA.values() for t in lista))
 
 
+# Adornos chicos del traje: en la imagen entera (el etiquetador la ve a 448 px) el broche con gema del moño de Alina
+# Clover daba 4-14 % y en un recorte del cuello, 61-73 %. Sin nombre, la LoRA no lo dibujaba (22-12-2026).
+ADORNO = re.compile(r"^(?:(?:%s|heart|star|flower|butterfly|wing|cross|crescent)_)?(?:brooch|pendant|gem|bell|jingle_bell|"
+                    r"neck_bell|necklace|choker|belt_buckle|buckle|o-ring_belt|o-ring_choker|pendant_choker|chest_jewel|"
+                    r"medal|tassel|belt|belt_pouch|center_frills|epaulettes|aiguillette)$" % "|".join(COLORES_ROPA))
+PISO_ADORNO, PISO_ADORNO_OTRA = 0.55, 0.3   # en el mejor recorte y en otro con distinto encuadre: uno solo se equivoca
+PISO_ADORNO_MUESTRA = 0.35                  # en la muestra ya se sabe qué buscar
+CARA_ADORNO = 48                            # con la cara más chica no hay qué ampliar
+
+
+def adornos_en(pixeles, wd, caras):
+    """{adorno: (mejor, segunda)} certeza en recortes ampliados del cuello, el pecho y la cintura, ubicados por la cara."""
+    import numpy as np
+    from PIL import Image
+    caja = caja_cara(pixeles, caras)
+    if not caja or caja[2] < CARA_ADORNO:
+        return {}
+    x, y, w = caja
+    alto, ancho = pixeles.shape[:2]
+    halladas = {}
+    # (arriba, lado) en anchos de cara
+    for arriba, lado in ((0.8, 1.3), (0.7, 1.7), (0.9, 2.2), (2.0, 2.0), (2.2, 2.4)):
+        n = int(min(lado * w, alto, ancho))
+        y0 = int(y + arriba * w)
+        if y0 + 0.75 * n > alto:
+            continue   # esa parte del cuerpo no entró en la imagen
+        x0, y0 = int(max(0, min(ancho - n, x + w / 2 - n / 2))), max(0, min(alto - n, y0))
+        recorte = Image.fromarray(pixeles[y0:y0 + n, x0:x0 + n]).resize((640, 640), Image.Resampling.LANCZOS)
+        for nombre, categoria, p in zip(wd.nombres, wd.categorias, wd.probabilidades(np.asarray(recorte))):
+            if categoria == 0 and ADORNO.search(clave(nombre)):
+                halladas.setdefault(clave(nombre), []).append(float(p))
+    return {t: tuple((sorted(ps, reverse=True) + [0.0])[:2]) for t, ps in halladas.items()}
+
+
+def adornos_del_diseno(o, muestras):
+    """Suma a las descripciones del arte oficial los adornos chicos que el etiquetador pierde en la imagen entera. De ahí
+    llegan al entrenamiento, a los recortes y a la ropa de la ficha. Devuelve los sumados."""
+    import numpy as np
+    disenos = [m for m in dict.fromkeys(muestras) if m not in DEGRADADAS
+               and m.name.lower().startswith(("oficial-web-", "oficial-anime-", "referencia-"))]
+    disenos = sorted(disenos, key=lambda m: not del_usuario(m))[:8]
+    sumados = Counter()
+    try:
+        if not disenos:
+            return []
+        from identificar_imagen import CarasYolo
+        wd = etiquetador_wd(o)
+        caras = CarasYolo(herramientas(o) / "modelos" / "caras_yolo")
+        for m in disenos:
+            tiene = {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")}
+            vistos = {t: v for t, v in adornos_en(np.array(imagen_rgb(m)), wd, caras).items()
+                      if t not in tiene and t not in RASGOS_FALSOS}
+            nuevos = [t for t, (mejor, otra) in vistos.items() if mejor >= PISO_ADORNO and otra >= PISO_ADORNO_OTRA]
+            # «belt» no aporta nada si la descripción ya dice black_belt
+            nuevos = [t for t in nuevos if not any(x.endswith("_" + t) for x in tiene | set(nuevos))]
+            if nuevos:
+                COLOR_ROPA[m] = [*COLOR_ROPA.get(m, ()), *nuevos]
+                sumados.update(nuevos)
+        del wd, caras
+        gc.collect()
+    except Exception as error:  # noqa: BLE001 — sin las herramientas quedan las etiquetas que ya había
+        print(f"Sin buscar los adornos chicos: {error}", flush=True)
+    return [t for t, _ in sumados.most_common()]
+
+
 def ficha_fiel(o, muestras):
     """Corrige la ficha contra las referencias del diseño original (las del anime si hay): saca de las etiquetas la
     ropa del fan art que el diseño contradice y la deja en o.ropa_negativo; los colores de ojos del fan art que no son
@@ -2028,6 +2103,9 @@ def entrenar(o):
     pintadas = colores_prendas(o, muestras)
     if pintadas:
         print(f"Colores de prendas medidos en el diseño original: {', '.join(pintadas)}.", flush=True)
+    o.adornos = adornos_del_diseno(o, muestras)
+    if o.adornos:
+        print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
                                     [descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
     ficha_fiel(o, muestras)
@@ -2242,6 +2320,7 @@ ROPA = re.compile(r"(^|[_ ])(dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|
                   # el escote es del traje (Miku Lucky Bon Bon): con otra ropa no tiene que quedar
                   r"cleavage|cutout|neckline|plunging|warmers|beanie|breastplate|pauldrons|gauntlets|bracer|armlet|"
                   r"overalls|suspenders|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
+                  r"pendant|buckle|gem|bell|o-ring|medal|tassel|"
                   r"headdress|blazer|loafers|mary_janes|heels|slippers|leggings|stockings|kneehighs|uwabaki)($|[_ ])")
 SUJETOS = {"1girl", "1boy", "1other", "girl", "boy", "woman", "man", "adult", "solo"}
 # Escenas de calibración tomadas de las opciones de escena: la LoRA tiene que aguantar el traje propio, otro traje

@@ -22,6 +22,14 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.215 (22-12-2026): adornos chicos y Funnel
+
+- [x] `adornos_del_diseno`: recortes ampliados del cuello, el pecho y la cintura al etiquetador. El broche de Alina pasa de 4-14 % a 61-73 %; Lululee y Gabriel, sin falsos; en 139 retratos marca 10, con adornos que existen (dudoso: el cinturón de Hagumi).
+- [x] `cobertura_ropa`: lo faltante es solo lo que entra en el encuadre (con la muestra de medio cuerpo reforzaba los zapatos y dejaba afuera el broche); los adornos van primero y se miden de cerca.
+- [x] Funnel activado con el OK del usuario (22-12): `la dirección .ts.net de la PC, puerto 10000` → 8870; probado por internet (200; sin código, 401). El puente que arranca con Windows no sabía la dirección: `BridgeOnly.buscar_funnel`.
+- [ ] Confirmar con el usuario que el celular conecta por Wi‑Fi y por datos. El último pedido de un celular fue el 21-12 a las 13:35.
+- [ ] Probar los adornos en un entrenamiento real (hasta ahora, solo la detección y el control de la muestra).
+
 ## 1.6.214: INSTALADA (22-12-2026), sin subir a GitHub
 
 - [x] La ropa de la ficha sale de un solo traje oficial (`un_solo_traje`): la web de Alina trae también el traje casual y la ficha mezclaba capucha, shorts y abrigo multicolor con la camisa y la falda. Mandan las imágenes del usuario; sin ellas, el traje que más se repite.
@@ -31,7 +39,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Copa que no cuadra con busto y cintura: se descarta (Nico Yazawa).
 - [x] **Alina Clover reentrenada con la 1.6.214** (22-12, 20:23-21:08): ropa de un solo traje (camisa con volados, moño negro, tirantes, cinturón con aro, falda negra, medias blancas, mary janes; el traje casual quedó afuera), 80-56-84 y 155 cm de la ficha. Anima 850 pasos a 0,85: fidelidad 0,034, en cuerpo entero detalles 93-95 % y proporción ±2 %. WAI 850 pasos a 1,0: detalles 94 %, colores 5,3, proporción +7 %. Retrato nuevo puesto. A mano: `blue_gem, brooch, o-ring_belt` en la ropa (Anima no dibujaba la gema del moño; con ellas sale). Respaldo en D: al día (LoRA de Alina y Lululee, fichas, retratos).
 - [x] La ropa quedaba con doble espacio después de cada coma al sacar la del fan art: corregido (entra en la próxima versión).
-- [ ] Que el entrenador sume solo los adornos chicos que el arte oficial tiene y la muestra no trae (la gema del moño de Alina): hoy lo mide el tagger por partes, pero `blue_gem`/`brooch` no estaban en las descripciones.
+- [x] Adornos chicos del arte oficial: hechos en la 1.6.215.
 - El programa completo no se puede abrir desde la consola sin administrador y la tarea «Kizuna Image Forge» no existe (decisión del usuario): la cola se corre con el mismo `Entrenador` desde un script, que llama a `finalizar` igual que la ventana Entrenar.
 
 ## 1.6.213: instalada (22-12-2026) y reemplazada por la 1.6.214

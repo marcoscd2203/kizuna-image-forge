@@ -1400,6 +1400,19 @@ class BridgeOnly:
     def remote_url(self):
         return self.funnel
 
+    def buscar_funnel(self):
+        """El puente que arranca con Windows no recibe la dirección de Funnel: la app no la aprendía y fuera de casa
+        no conectaba (22-12-2026). Tailscale puede tardar en conectarse después de prender la PC; después se revisa
+        cada tanto por si se activa o se apaga."""
+        from windows.ajustes import Connection
+        espera = 5
+        while not self.stop.wait(espera):
+            try:
+                self.funnel = Connection.funnel_publica()
+            except Exception:  # noqa: BLE001 — sin Tailscale el puente sigue por el Wi‑Fi
+                pass
+            espera = 600 if self.funnel else min(300, espera * 2)
+
     def close_bridge(self):
         self.stop.set()
 
@@ -1424,6 +1437,7 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False):
     engine = Comfy()
     motor = ManagedMotor(engine, data_dir / "comfyui.log", brand=(ARTE / "icon.ico", VERSION))
     desktop = BridgeOnly(preferences, motor, funnel)
+    threading.Thread(target=desktop.buscar_funnel, daemon=True).start()
     main_path = desktop.paths()[1]
     gallery_folder = load_folder(data_dir / "ajustes.json",
                                  output_folder(main_path) if main_path else data_dir / "Imagenes")

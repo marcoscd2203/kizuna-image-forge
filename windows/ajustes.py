@@ -137,6 +137,14 @@ class Connection(QObject):
         self.funnel_url = result.get("url", "") if result.get("enabled") else ""
         return result
 
+    @classmethod
+    def funnel_publica(cls):
+        """La dirección pública de Funnel hacia el puente, o «» si está apagado. Sin ventana ni estado: la usa el
+        puente que arranca solo con Windows, que no recibe la dirección del programa."""
+        suelta = cls.__new__(cls)
+        info = suelta._funnel_info()
+        return info.get("url", "") if info.get("enabled") else ""
+
     def _funnel_info(self):
         if not self.tailscale_cli():
             return {"available": False, "enabled": False, "url": "",
