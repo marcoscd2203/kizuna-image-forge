@@ -13,14 +13,22 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.221 instalada (23-12, 15:57) por otra sesión: la 1.6.220 más medidas por ficha, rama local `integracion/medidas-221` (`build\kif221`), sin subir. En GitHub: 1.6.220 |
-| APK | 2.72 en `datos\movil` (23-12) y dentro del setup 1.6.220 |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
+| PC | 1.6.223 (23-12): la 1.6.220 más las medidas por ficha (1.6.221 y 1.6.222) y sus correcciones |
+| APK | 2.72 en `datos\movil` y dentro del setup; sin cambios desde la 1.6.220 |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.223 (23-12-2026): medidas por ficha, sin tapar lo escrito a mano
+
+- [x] De la 1.6.221 y 1.6.222 (otro agente, nunca publicadas): `puente/proporciones.py`, campo `medidas` en la ficha con fuente y estimadas, `respetar_figuras` en Escena y el entrenador con las medidas de la ficha.
+- [x] Corregido antes de publicar: la 1.6.222 borraba el cuerpo escrito a mano («musculosa», «muslos gruesos», «alta»). `respetar_figuras(..., a_mano)` lo conserva y, con un solo personaje, sale lo que lo contradice.
+- [x] Corregido: Entrenar a mano con ficha buscaba medidas en la web en el hilo de la ventana. Usa las guardadas; la preparación automática sí busca.
+- [x] 7 pruebas en `pruebas/test_medidas.py` y 653.300 cruces de Escena por ficha (`pruebas/verificar_escenas.py`).
+- [ ] Muchas medidas son estimadas («≈»): reemplazarlas cuando aparezca una fuente.
 
 ## 1.6.220 (23-12-2026): el entrenador mide cuánto deja cambiar la ropa y el pelo (reemplaza a la 1.6.219, instalada unas horas y sin publicar)
 

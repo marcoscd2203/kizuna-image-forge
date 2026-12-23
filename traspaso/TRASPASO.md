@@ -4,7 +4,14 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)
+## 0. ÚLTIMO (23/12/2026): 1.6.223 (APK 2.72, sin cambios)
+
+- Rama `claude/version-1.6.223`, sale de `integracion/medidas-221` más los documentos de `main`.
+- Medidas por ficha en `puente/proporciones.py` (`combinar`, `actualizar`, `cuerpo_por_medidas`), campo `medidas`.
+- `escena.respetar_figuras` es el filtro final del cuerpo: lo escrito a mano hay que pasárselo en `a_mano` o lo borra.
+- El código sin guardar de la carpeta principal es una versión anterior de esto mismo: ya está integrado.
+
+## 0. Anterior (23/12/2026): 1.6.220 en la PC y APK 2.72 en `datos\movil`, publicadas en GitHub (v1.6.220)
 
 - Rama `claude/vigilant-swirles-9f87c3`, igual a `main`. Cada publicación (`python compilar.py publicar`) necesita un OK nuevo del usuario.
 - **1.6.220 (23-12):** el entrenador mide por separado hasta qué fuerza la LoRA deja cambiar la ropa y el pelo (`entrenador/obediencia.py`, metadata `kif_fuerza_ropa` y `kif_fuerza_diseno`) y el generador usa cada una solo en esos pedidos (`puente/loras.fuerza_cambios`). `medir_loras.py --rehacer` mide las ya hechas sin reentrenar. La 1.6.219 mezclaba las dos: no publicarla.
@@ -13,7 +20,6 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - **Gemini** ayuda en «Refinar idea» por el Worker `kizuna-ia` de Cloudflare (12 s de espera; si está saturado queda el prompt propio).
 - **Entrenador:** retoma y reintenta solo, el segundo intento sigue del primero, conserva la LoRA anterior si es mejor, se elige nueva o anterior en PC y APK, y «Renovar solas las LoRA viejas» está activado (hasta tres por noche).
 - **Entrenadas solo para Anima:** Laila y Hoshimachi Suisei (nueva, 0,048 contra 0,150). Suou Yuki conserva la anterior: falta que el usuario elija mirando las dos.
-- **Ojo:** la carpeta principal tiene código sin guardar de otra sesión (medidas y `puente/proporciones.py`), que no está en la 1.6.220. No pisarlo; integrarlo solo si el usuario lo pide.
 - Lululee: esta sesión no hizo el cambio de cuerpo para imágenes de playa y bikini; solo fidelidad de cara, pelo y traje oficial.
 
 ## 0. Anterior (23/12/2026): 1.6.216 + APK 2.71 instaladas y publicadas
