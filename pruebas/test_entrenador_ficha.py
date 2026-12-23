@@ -87,6 +87,12 @@ class Ficha(unittest.TestCase):
         self.assertEqual(["black_hair", "thick_eyebrows", "short_eyebrows", "medium_breasts"], rasgos)
         self.assertEqual(["black_skirt"], ropa)
 
+    def test_lo_que_el_traje_deja_ver_va_con_la_ropa(self):
+        rasgos, ropa = el.rasgos_y_ropa(["black_hair", "very_long_hair", "hair_bow", "petite", "medium_breasts", "navel",
+                                         "see-through", "bare_shoulders", "armored_dress"])
+        self.assertEqual(rasgos, ["black_hair", "very_long_hair", "hair_bow", "petite", "medium_breasts"])
+        self.assertEqual(ropa, ["navel", "see-through", "bare_shoulders", "armored_dress"])
+
     def test_la_prenda_con_color_reemplaza_a_la_generica(self):
         _, ropa = el.rasgos_y_ropa(["pantyhose", "white_pantyhose", "pants", "blue_pants"])
         self.assertEqual(["white_pantyhose", "blue_pants"], ropa)

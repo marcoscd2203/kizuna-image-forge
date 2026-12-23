@@ -2715,6 +2715,9 @@ ROPA = re.compile(r"(^|[_ ])(dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|
                   r"cleavage|cutout|neckline|plunging|warmers|beanie|breastplate|pauldrons|gauntlets|bracer|armlet|"
                   r"overalls|suspenders|denim|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
                   r"pendant|buckle|gem|bell|o-ring|medal|tassel|"
+                  # lo que el traje deja ver (Tenka): con otra ropa el ombligo y los hombros salían igual
+                  r"navel|midriff|see-through|bare_(?:shoulders|arms|legs|back)|backless|strapless|sleeveless|off_shoulder|"
+                  r"off-shoulder|sideboob|underboob|armpits|stomach|"
                   r"headdress|blazer|loafers|mary_janes|heels|slippers|leggings|stockings|kneehighs|uwabaki)($|[_ ])")
 SUJETOS = {"1girl", "1boy", "1other", "girl", "boy", "woman", "man", "adult", "solo"}
 # Escenas de calibración tomadas de las opciones de escena: la LoRA tiene que aguantar el traje propio, otro traje
