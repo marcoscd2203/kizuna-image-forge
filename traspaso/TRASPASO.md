@@ -4,7 +4,7 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (23/12/2026): 1.6.216 + APK 2.71 en curso (OK del usuario para instalar y publicar)
+## 0. ÚLTIMO (23/12/2026): 1.6.216 + APK 2.71 instaladas y publicadas
 
 - `entrenador/entrenar_lora.py`: `diseno_limpio`, `sin_sombra` (`LINEA_SOMBRA`), `color_interior`.
 - `puente/personaje_web.py` (nuevo): personajes sin ficha desde Danbooru; `comfy.start` los suma como fichas virtuales.
@@ -12,6 +12,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - `refinador.py`: `_ready_tag` (lo ya refinado no se refina otra vez), corte propio del traductor (`_translator_until`) y
   `danbooru_failed`; `personaje_web.py`: `recordar` / `guardado` / `conocida`.
 - `windows/entrenamiento.py`: `Entrenador.adornos_a_mano`. Alina Clover reentrenada y puesta. Detalle en PENDIENTES.
+- El repo es público: la dirección de Funnel de la PC no se escribe en ningún documento.
 
 ## 0. Anterior (22/12/2026): 1.6.215 INSTALADA (sin publicar), adornos chicos y Funnel
 

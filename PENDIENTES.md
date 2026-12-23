@@ -13,16 +13,16 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.216 en curso (23-12); instalada la 1.6.215, sin publicar; publicada la 1.6.214 (main + release v1.6.214, 22-12) |
+| PC | 1.6.216 instalada (23-12, 03:38) y subida a GitHub ese día (main + release v1.6.216) |
 | APK | 2.71, publicada en `datos\movil` (23-12); «Agregar personaje» necesita la PC en la 1.6.216 |
-| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
+| Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | ninguno en curso; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.216 + APK 2.71: en curso (23-12-2026, OK del usuario para instalar y publicar)
+## 1.6.216 + APK 2.71: INSTALADA (23-12-2026, 03:38) y publicada con el OK del usuario
 
 - [x] `diseno_limpio` / `sin_sombra`: el arte oficial entra al entrenamiento sin letras, recuadros ni sombra plana (la sombra es la que no tiene línea de contorno: medias y piel quedan).
 - [x] `color_interior`: color del interior del pelo medido a los costados del cuello y nombrado («blue inner hair»). Alina: azul; Lululee y Gabriel: nada.
@@ -34,7 +34,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Imágenes reales de personajes sin ficha: destaparon dos fallas. «short hair» y «cafe» hacían refinar de nuevo un prompt ya armado (Levi sin ropa y con una mujer al lado), y un 429 del traductor apagaba Danbooru 5 minutos (todo WAI sin personajes). Corregidas y vistas en imágenes: Makima, Yor, Levi, Zero Two con Makima, en Anima y WAI.
 - [x] Poses editoriales: «for a fashion photoshoot» daba estudio blanco y cara de foto; fuera de las 35 frases. Con Escuela, Playa y Ciudad sale el lugar.
 - [ ] «Zero Two y Makima en un cafe» en Anima: las dos bien, pero con fondo blanco (en WAI sale el café).
-- [ ] Compilar, instalar, verificar, publicar y poner al día la carpeta principal (sus poses de Escena son la versión vieja de las de la rama; no falta ninguna ficha ni retrato en `datos`).
+- [x] Compilada, instalada y verificada (versión, puente en 8870, 139 fichas). Carpeta principal: respaldo en la rama local `respaldo/principal-2026-12-23` (sus poses de Escena son la versión vieja de las de la rama; no falta ninguna ficha ni retrato en `datos`).
 
 ## 1.6.215: INSTALADA (22-12-2026, 23:27), sin publicar: adornos chicos y Funnel
 
