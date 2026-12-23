@@ -434,13 +434,17 @@ def _marca(path):
     return f"{str(path).lower()}|{st.st_size}|{int(st.st_mtime)}"
 
 
+# Los que se leen al crear la primera imagen: comprimidos se leen a 700 MB/s y sin comprimir a 1230 (23-12-2026).
+DE_GENERAR = ("anima-turbo-v1.1.safetensors", "qwen_3_06b_base.safetensors", "qwen_image_vae.safetensors")
+
+
 def sin_comprimir(datos, comfy, excluir=()):
     """Modelos, LoRA y modelos del entrenador que todavía no están comprimidos. Quedan afuera el modelo elegido para
     crear y la base del entrenador (se cargan más rápido sin comprimir) y lo que ya se probó y no achica."""
     carpetas = [Path(datos) / "herramientas" / "modelos", Path(datos) / "entrenamientos" / "respaldos"]
     if comfy:
         carpetas.insert(0, Path(comfy) / "models")
-    excluir = {str(n).lower() for n in (*excluir, BASE_ENTRENAR) if n}
+    excluir = {str(n).lower() for n in (*excluir, BASE_ENTRENAR, *DE_GENERAR) if n}
     probados = _incomprimibles(datos)
     out = []
     for carpeta in carpetas:

@@ -45,7 +45,7 @@ class ManagedMotor:
                 with self.log_path.open("ab") as log:
                     self.process = subprocess.Popen(
                         [str(executable), "-u", str(main.resolve()), "--listen", "127.0.0.1",
-                         "--port", str(self.engine.port), "--disable-auto-launch", *opciones_placa(python)],
+                         "--port", str(self.engine.port), "--disable-auto-launch", *opciones_placa(python, main)],
                         cwd=main.resolve().parent, stdin=subprocess.DEVNULL, stdout=log,
                         stderr=subprocess.STDOUT,
                         creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
@@ -110,10 +110,39 @@ class ManagedMotor:
             return "externo" if online else "apagado"
 
 
-def opciones_placa(python):
-    """Banderas de ComfyUI según cómo se adaptó el motor a la placa al instalarlo (kizuna_motor.json)."""
+def tiene_rtx():
+    """True si hay una NVIDIA RTX, leída del registro: sin ventanas y sin arrancar nada."""
+    try:
+        import winreg
+        clase = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, clase) as raiz:
+            for i in range(winreg.QueryInfoKey(raiz)[0]):
+                nombre = winreg.EnumKey(raiz, i)
+                if not nombre.isdigit():
+                    continue
+                try:
+                    with winreg.OpenKey(raiz, nombre) as placa:
+                        if "RTX" in str(winreg.QueryValueEx(placa, "DriverDesc")[0]).upper():
+                            return True
+                except OSError:
+                    continue
+    except (ImportError, OSError):
+        pass
+    return False
+
+
+def opciones_placa(python, main=None):
+    """Banderas de ComfyUI según la placa: el perfil con que se instaló el motor (kizuna_motor.json) y, en las RTX, el
+    cálculo en fp16. Medido el 23-12-2026 en una RTX 3070 Ti con Anima Turbo: de 2,05 a 2,71 pasos por segundo con la
+    misma calidad. Las GTX quedan como siempre: en las 16xx, fp16 da imágenes negras."""
     try:
         perfil = json.loads((Path(python).resolve().parent.parent / "kizuna_motor.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return []
-    return ["--cpu"] if isinstance(perfil, dict) and perfil.get("perfil") == "procesador" else []
+        perfil = {}
+    if isinstance(perfil, dict) and perfil.get("perfil") == "procesador":
+        return ["--cpu"]
+    try:   # un ComfyUI viejo no conoce la opción y no arrancaría
+        conoce = main and "fp16_accumulation" in (Path(main).parent / "comfy" / "cli_args.py").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        conoce = False
+    return ["--fast", "fp16_accumulation"] if conoce and tiene_rtx() else []
