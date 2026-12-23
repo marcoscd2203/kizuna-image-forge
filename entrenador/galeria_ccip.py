@@ -60,7 +60,8 @@ class Ccip:
         opciones = ort.SessionOptions()
         if liviano:   # armando la galería en segundo plano: la mitad de los núcleos, para no trabar la PC
             opciones.intra_op_num_threads = max(2, (os.cpu_count() or 4) // 2)
-        self.sesion = ort.InferenceSession(str(modelo), opciones, providers=proveedores)
+        from memoria_modelos import Sesion
+        self.sesion = Sesion(ort.InferenceSession(str(modelo), opciones, providers=proveedores), modelo)
 
     def vectores(self, imagenes):
         """Vectores normalizados (float32) de una lista de imágenes PIL o arreglos RGB."""

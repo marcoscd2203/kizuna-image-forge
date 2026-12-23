@@ -328,7 +328,8 @@ class Etiquetador:
     def __init__(self, modelo, tags):
         import onnxruntime as ort
         proveedores = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
-        self.sesion = ort.InferenceSession(str(modelo), providers=proveedores)
+        from memoria_modelos import Sesion
+        self.sesion = Sesion(ort.InferenceSession(str(modelo), providers=proveedores), modelo)
         self.gpu = "CUDAExecutionProvider" in self.sesion.get_providers()
         self.entrada = self.sesion.get_inputs()[0]
         self.lado = int(self.entrada.shape[1])

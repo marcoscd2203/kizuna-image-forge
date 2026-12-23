@@ -55,7 +55,8 @@ class CarasYolo:
                     shutil.move(hf_hub_download(CARAS_YOLO[0], f"{CARAS_YOLO[1]}/{archivo.name}", local_dir=tmp), archivo)
         self.umbral = float(json.loads(umbral.read_text(encoding="utf-8")).get("threshold", 0.3))
         proveedores = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
-        self.sesion = ort.InferenceSession(str(modelo), providers=proveedores)
+        from memoria_modelos import Sesion
+        self.sesion = Sesion(ort.InferenceSession(str(modelo), providers=proveedores), modelo)
 
     def caras(self, rgb, lado=640):
         """[(x, y, ancho, alto)] en píxeles de la imagen."""

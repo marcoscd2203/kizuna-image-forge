@@ -45,7 +45,8 @@ class Segmentador:
         opciones = ort.SessionOptions()
         if liviano:
             opciones.intra_op_num_threads = max(2, (os.cpu_count() or 4) // 2)
-        self.sesion = ort.InferenceSession(str(modelo), opciones, providers=proveedores)
+        from memoria_modelos import Sesion
+        self.sesion = Sesion(ort.InferenceSession(str(modelo), opciones, providers=proveedores), modelo)
         self.entrada = self.sesion.get_inputs()[0].name
 
     def mascara(self, imagen, lado=LADO):
