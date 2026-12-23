@@ -26,7 +26,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] Nueve vestimentas «Militar · … con minifalda» sin estilo idol (pedido del usuario): ejército de gala, marina de guerra, fuerza aérea, combate, camuflaje desértico, fuerzas especiales, piloto de caza, médica militar y cadete.
 - [x] Vestimenta al azar en cada imagen (pedido del usuario): «Militar con minifalda (aleatorio)» y «🎲 Aleatorio», que ya existía, sortean con `escena.draw_outfit`: no repiten las últimas, no sacan el traje oficial y la fuerza de la LoRA se decide con la ropa que salió. Prueba en `pruebas/test_vestimenta_al_azar.py`.
-- [ ] Probarlas con imágenes sueltas cuando termine Louise; después versión, notas e instalar.
+- [ ] Probarlas con imágenes sueltas cuando termine Louise; versión y notas listas; instalar después (OK del usuario del 23-12, sin publicar).
 
 ## 1.6.226 + APK 2.74 (23-12-2026): la ropa pedida reemplaza el traje
 
