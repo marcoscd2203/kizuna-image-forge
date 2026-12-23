@@ -18,7 +18,7 @@ from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, autocontrol, gemini, gemini_pulido
-from puente.escena import (FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
+from puente.escena import (FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
@@ -422,7 +422,7 @@ class Comfy:
                     positive, character_text, negative, chain, family, fichas, available)
             # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
             hand_outfit, hand_limit, hand_look = False, None, False
-            manual_body = False
+            hand_body = [t for t in a_mano.pedidas(positive, character_text) if FIGURE_TAG.fullmatch(to_tag(t))]
             alone = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             if len(alone) == 1:
                 if not scene.get("fondo"):
@@ -431,7 +431,6 @@ class Comfy:
                 hand_look = a_mano.otro_aspecto(alone[0], positive, character_text)
                 altered, positive, character_text, negative, dropped = a_mano.aplicar(
                     alone[0], positive, character_text, negative)
-                manual_body = any(a_mano.RASGOS["busto"].fullmatch(t) for t in dropped)
                 if dropped:
                     fichas = [altered if entry is alone[0] else entry for entry in fichas]
                     worn = {to_tag(part) for part in split(original_outfit)}
@@ -520,7 +519,7 @@ class Comfy:
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),
                                            routine=routine_of(picked[0]) if len(picked) == 1 else (), asked_tags=asked_tags,
-                                           hand_solved=len(alone) == 1)
+                                           hand_solved=len(alone) == 1, figura_a_mano=hand_body)
                 pos = shared_expression(pos, each_scene, len(picked), family, randbits(31) if fixed else seed + 11)  # para todos
                 # La personalidad de la ficha: expresión y gesto propios si Escena / lo escrito no los eligieron.
                 if len(picked) == 1 and parameters.get("personalidad", True) is not False:
@@ -550,10 +549,9 @@ class Comfy:
                     identidades = []
                     for ficha in picked:
                         copia = dict(ficha)
-                        if not manual_body:
-                            aplicar_proporciones(copia, ficha.get("medidas"))
+                        aplicar_proporciones(copia, ficha.get("medidas"))
                         identidades.append(copia.get("positivo") or character_prompt(ficha, family))
-                    pos, neg = respetar_figuras(pos, neg, identidades)
+                    pos, neg = respetar_figuras(pos, neg, identidades, hand_body)
                 each_expected = autocontrol.esperado(
                     picked, pos, traje_original=not swapped,
                     retratos=Path(self.store).parent / "retratos" if self.store else None) if control_on else None

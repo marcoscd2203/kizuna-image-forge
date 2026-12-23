@@ -81,3 +81,26 @@ class Pruebas(unittest.TestCase):
         actualizar(e,dict(busto=86,cintura=56,cadera=86,fuente='Oficial · prueba'))
         self.assertIn('large_breasts',e['positivo'])
         self.assertNotIn('estimadas',e['medidas'])
+
+    def test_lo_escrito_a_mano_manda(self):
+        from puente.escena import condition_scene, respetar_figuras
+        ficha = "adult, personaje_a, petite, medium_breasts, blue_hair"
+        for familia in ("anima", "checkpoint"):
+            for pedido, quedan, salen in (("(muscular_female:1.1)", ("muscular_female", "petite", "medium_breasts"), ()),
+                                          ("(thick_thighs:1.1)", ("thick_thighs", "petite"), ()),
+                                          ("(tall_female:1.1)", ("tall_female", "medium_breasts"), ("petite",)),
+                                          ("(large_breasts:1.4)", ("large_breasts", "petite"), ("medium_breasts",))):
+                pos, neg = condition_scene(ficha + ", " + pedido, pedido.strip("()").split(":")[0], {"fondo": "Playa"}, 42,
+                                           character_text=ficha, family=familia, figura_a_mano=[pedido])
+                pos, neg = respetar_figuras(pos, neg, [ficha], [pedido])   # como en comfy: dos pasadas
+                tags = [t.strip().strip("()").split(":")[0].replace(" ", "_") for t in pos.split(",")]
+                for t in quedan:
+                    self.assertEqual(tags.count(t), 1, (familia, pedido, t, pos))
+                for t in salen:
+                    self.assertNotIn(t, tags)
+                self.assertNotIn(quedan[0], neg)
+        # con dos personajes no se sabe de quién es: cada uno conserva lo suyo y lo escrito queda
+        pos, _ = respetar_figuras("personaje_a, personaje_b, tall_female", "", ["personaje_a, petite", "personaje_b"],
+                                  ["tall_female"])
+        self.assertIn("petite", pos)
+        self.assertIn("tall_female", pos)

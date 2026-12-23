@@ -701,7 +701,7 @@ class Entrenador:
             if destino == "checkpoint":
                 filename = target_wai.name
             if o.get("ficha") and not o.get("preparado"):
-                self._buscar_medidas(Path(carpeta), nombre, "", "")
+                # solo lo ya guardado: buscar en la web acá dejaba la ventana esperando (la preparación sí busca)
                 self._medidas_de_ficha(carpeta, {"ficha": {"id": o["ficha"]}})
                 o = dict(o, negativo=aplicar_medidas(carpeta) or o.get("negativo"))
             job = self.jobs / f"{time.strftime('%Y%m%d-%H%M%S')}-{Path(filename).stem}"

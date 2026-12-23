@@ -1283,16 +1283,32 @@ def to_danbooru(value, family="anima"):
     return ", ".join({to_tag(part): part for part in reversed(out)}[key] for key in dict.fromkeys(map(to_tag, out)))
 
 
-def respetar_figuras(positive, negative, identidades):
-    """Restituye las proporciones junto al identificador propio, sin vetar las de otro personaje."""
+# Lo que se contradice entre sí: con «alta» escrita a mano sale el «petite» de la ficha
+FIGURAS_OPUESTAS = (({"petite", "short"}, {"tall", "tall_female"}),
+                    ({"slender", "skinny", "slim"}, {"plump", "curvy"}))
+
+
+def respetar_figuras(positive, negative, identidades, a_mano=()):
+    """Restituye las proporciones junto al identificador propio, sin vetar las de otro personaje.
+    a_mano: las etiquetas de cuerpo que escribió el usuario; quedan donde y con el peso que estaban y, con un solo
+    personaje, le ganan a las de la ficha que las contradicen."""
     if not identidades:
         return positive, negative
     originales = [split(texto) for texto in identidades]
     etiquetas = [{to_tag(t) for t in grupo} for grupo in originales]
-    partes = [t for t in split(positive) if not FIGURE_TAG.fullmatch(to_tag(t))]
-    permitidas = set()
+    a_mano = {to_tag(t) for t in a_mano if FIGURE_TAG.fullmatch(to_tag(t))}
+    vencidas = set()
+    if len(identidades) == 1:
+        if a_mano & set(BREAST_SIZES):
+            vencidas |= set(BREAST_SIZES)
+        for unas, otras in FIGURAS_OPUESTAS:
+            vencidas |= (otras if a_mano & unas else set()) | (unas if a_mano & otras else set())
+    partes = [t for t in split(positive) if not FIGURE_TAG.fullmatch(to_tag(t)) or to_tag(t) in a_mano]
+    escritas = {to_tag(t) for t in partes} & a_mano
+    permitidas = set(a_mano)
     for i, grupo in enumerate(originales):
-        figura = {to_tag(t): t for t in grupo if FIGURE_TAG.fullmatch(to_tag(t))}
+        figura = {to_tag(t): t for t in grupo if FIGURE_TAG.fullmatch(to_tag(t))
+                  and to_tag(t) not in escritas and to_tag(t) not in vencidas - a_mano}
         if not figura:
             continue
         permitidas.update(figura)
@@ -1307,7 +1323,7 @@ def respetar_figuras(positive, negative, identidades):
 
 def condition_scene(positive, negative, choices, seed, original_outfit="", character_text="", fichas=None,
                     family="anima", original_outfit_negative="", lora_bias=(), guidance=None, baked_outfit=False, hand_solved=False,
-                    routine=(), asked_tags=None):
+                    routine=(), asked_tags=None, figura_a_mano=()):
     """Escena y lo escrito en Crear mandan sobre la ficha, al pie de la letra.
 
     - Lo que el usuario escribió (todo lo que no viene de la ficha) nunca se quita y va reforzado.
@@ -1316,6 +1332,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     - Ningún tag pedido (escena o texto) queda anulado por el negativo de la ficha.
 
     asked_tags: un set que se llena con las etiquetas que pidió la Escena ya sorteada, para los pasos que siguen.
+    figura_a_mano: las etiquetas de cuerpo escritas en Crear, que le ganan a las de la ficha.
     """
     positive = correct(positive)
     positive = phrases_to_tags(positive, character_text)  # Anima entiende frases, pero las etiquetas además
@@ -1853,7 +1870,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if hair_down:
         parts = _loose_hair(parts)
     return respetar_figuras(", ".join(parts), ", ".join(negative_tags),
-                            [character_text] if character_text else [])
+                            [character_text] if character_text else [], figura_a_mano)
 
 
 def _loose_hair(parts):
