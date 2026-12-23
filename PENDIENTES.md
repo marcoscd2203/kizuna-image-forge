@@ -15,12 +15,25 @@
 |---|---|
 | PC | 1.6.224 instalada (23-12, 18:21), sin publicar. En GitHub la última es la v1.6.223 |
 | APK | 2.72 en `datos\movil` y dentro del setup; sin cambios desde la 1.6.220 |
-| Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.224, sin subir a `main` |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.225 y la APK 2.73, sin subir a `main` |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; en código, SIN instalar
+
+- [x] `windows/relevo.py`: al apagar, un proceso sin ventana termina el entrenamiento y la cola, arma las fichas y se cierra. Al reabrir el programa, se lo devuelve.
+- [x] Apagar (PC y APK) avisa y deja elegir: seguir con todo, detener el que está en curso, terminar ese y detener la cola, o detener todo. La cola detenida queda en `cola-guardada.json` y vuelve al abrir el programa.
+- [x] Un corte por falta de memoria de Windows lo dice (el entrenador de Anima reserva unos 14 GB; medido 13,8).
+- [x] `compilar.py`: la APK publicada se compara por contenido; la 2.72 y la 2.73 pesan igual y el celular se quedaba con la vieja.
+- [x] Pruebas: 15 en `test_relevo.py`, 18 de medidas y fichas, 653.300 cruces de Escena.
+- [x] Revisión de registros: los cierres graves terminan en la 1.6.174; las LoRA de SDXL cargadas con Anima son de antes del filtro de la 1.6.210.
+- [ ] Instalar cuando terminen Tenka y Suou Yuki, con la placa libre. Hasta entonces `datos\movil` queda con la 2.72: con la 2.73 y la PC en 1.6.224, «seguir entrenando» cortaría el entrenamiento. `compilar.py android` publica la APK apenas compila.
+- [ ] Probar en el programa instalado y en el celular: apagar con cada opción y volver a abrir.
+- [ ] Con el programa cerrado, el celular ve el avance pero no puede cancelar.
+- [ ] Louise de La Vallière tiene puesta la LoRA de Alina Clover (0,45): preguntarle al usuario si es a propósito.
 
 ## 1.6.224 (23-12-2026): la ficha del entrenador sin contradicciones; instalada, sin publicar
 
@@ -28,9 +41,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Color de pelo: el negro, el blanco y el gris cuentan como color (`etiquetas_comunes`); un solo largo (`un_largo_de_pelo`).
 - [x] `GESTO`: `skirt_hold`, `floating_hair`, `v-shaped_eyebrows` y parecidos no van a la ficha. `pantyhose` sale si está `white_pantyhose`.
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
-- [ ] Yatogami Tenka (prueba pedida por el usuario, su imagen, solo Anima): primer intento cortado a las 18:44 por falta de memoria virtual; el segundo, detenido desde el celular a las 18:51 en el paso 280 de 1000. Sin LoRA ni ficha; el dataset (54 imágenes) está listo en `datos\datasets`. Falta que el usuario diga si se retoma. Respaldo: `personajes.json.antes-tenka`.
-- [ ] Entrenador: un corte por falta de memoria virtual solo dice «se cerró sin terminar»; avisar la causa y revisar la memoria libre antes de cargar el modelo.
-- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima), sin empezar (solo se hizo parte de la búsqueda); se lanza con `build/entrenar_reentreno.py`.
+- [ ] Yatogami Tenka (prueba pedida por el usuario, su imagen, solo Anima): primer intento cortado a las 18:44 por falta de memoria virtual; el segundo, detenido desde el celular a las 18:51 en el paso 280 de 1000. Tercer intento en curso desde las 18:52 (`20261223-185213`). Respaldo: `personajes.json.antes-tenka`.
+- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima); espera a que termine Tenka (`build/entrenar_reentreno.py`, ya lanzado).
 - [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
 - [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
