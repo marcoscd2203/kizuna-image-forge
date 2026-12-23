@@ -13,16 +13,16 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.224 instalada (23-12, 18:21), sin publicar. En GitHub la última es la v1.6.223 |
-| APK | 2.72 en `datos\movil` y dentro del setup; sin cambios desde la 1.6.220 |
+| PC | 1.6.225 instalada (23-12, 19:24), sin publicar. En GitHub la última es la v1.6.223 |
+| APK | 2.73 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): lleva la 1.6.225 y la APK 2.73, sin subir a `main` |
-| Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
-| Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
+| Fichas vivas | 140 (Yatogami Tenka, 23-12) |
+| Entrenamientos | Suou Yuki en curso con el programa instalado (retomó la cola sola a las 19:25); Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; en código, SIN instalar
+## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada, sin publicar
 
 - [x] `windows/relevo.py`: al apagar, un proceso sin ventana termina el entrenamiento y la cola, arma las fichas y se cierra. Al reabrir el programa, se lo devuelve.
 - [x] Apagar (PC y APK) avisa y deja elegir: seguir con todo, detener el que está en curso, terminar ese y detener la cola, o detener todo. La cola detenida queda en `cola-guardada.json` y vuelve al abrir el programa.
@@ -30,7 +30,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `compilar.py`: la APK publicada se compara por contenido; la 2.72 y la 2.73 pesan igual y el celular se quedaba con la vieja.
 - [x] Pruebas: 15 en `test_relevo.py`, 18 de medidas y fichas, 653.300 cruces de Escena.
 - [x] Revisión de registros: los cierres graves terminan en la 1.6.174; las LoRA de SDXL cargadas con Anima son de antes del filtro de la 1.6.210.
-- [ ] Instalar cuando terminen Tenka y Suou Yuki, con la placa libre (OK del usuario el 23-12; publicar necesita otro). Hasta entonces `datos\movil` queda con la 2.72: con la 2.73 y la PC en 1.6.224, «seguir entrenando» cortaría el entrenamiento. `compilar.py android` publica la APK apenas compila.
+- [x] Instalada a las 19:24, antes de Yuki por pedido del usuario (se frenó en la búsqueda, sin perder el pedido). Verificado: puente 200, 140 fichas, APK 2.73 igual a la compilada, cola retomada. Publicar necesita otro OK.
 - [ ] Probar en el programa instalado y en el celular: apagar con cada opción y volver a abrir.
 - [ ] Con el programa cerrado, el celular ve el avance pero no puede cancelar.
 - [x] Louise de La Vallière: sacada la LoRA de Alina Clover (0,45) de la ficha viva, a pedido del usuario (respaldo `personajes.json.antes-louise-lora`). La ficha del repo no la tenía.
@@ -43,9 +43,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
 - [x] Yatogami Tenka (imagen del usuario, solo Anima): terminada el 23-12 a las 19:19 al tercer intento, fuerza 1,0, fidelidad 0,027, detalles 92 %, ficha nueva (140 en total). Los dos primeros se cortaron: memoria virtual y Apagar desde el celular. Respaldo: `personajes.json.antes-tenka`.
 - [x] Lo que el traje deja ver (`navel`, `see-through`, `bare_shoulders`…) va con la ropa y no con el cuerpo: corregido en `entrenar_lora.ROPA` con su prueba, y en la ficha viva de Tenka (respaldo `personajes.json.antes-tenka-rasgos`).
-- [ ] Tenka con otra ropa: prueba pedida por el usuario, cuando termine Suou Yuki y antes de instalar la 1.6.225.
+- [ ] Tenka con otra ropa: prueba pedida por el usuario, cuando termine Suou Yuki.
 - [ ] Tenka: el pelo sale más negro que en el arte oficial (violeta oscuro, puntas claras).
-- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima); espera a que termine Tenka (`build/entrenar_reentreno.py`, ya lanzado).
+- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima): en curso con la 1.6.225 instalada.
 - [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
 - [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
