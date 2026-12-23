@@ -5,6 +5,7 @@ Las palabras de activación de LoRA (que no son etiquetas de Danbooru) quedan af
 import itertools
 import json
 import re
+import time
 import unicodedata
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -74,8 +75,15 @@ def lookup(tags, timeout=20):
         query = urlencode({"search[name_comma]": ",".join(chunk), "only": "name,post_count,category",
                            "limit": BATCH})
         try:
-            with urlopen(Request(f"{API}?{query}", headers={"User-Agent": AGENT}), timeout=timeout) as response:
-                data = json.loads(response.read(4_000_000))
+            for espera in (0.8, 2.0, None):
+                try:
+                    with urlopen(Request(f"{API}?{query}", headers={"User-Agent": AGENT}), timeout=timeout) as response:
+                        data = json.loads(response.read(4_000_000))
+                    break
+                except HTTPError as error:   # un rechazo pasajero («demasiadas consultas»): se reintenta
+                    if espera is None or error.code not in (429, 500, 502, 503):
+                        raise
+                    time.sleep(espera)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError) as error:
             raise DanbooruError("No se pudo consultar Danbooru.") from error
         found = {item["name"]: (int(item.get("category", 0)), int(item.get("post_count") or 0))

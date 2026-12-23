@@ -48,6 +48,22 @@ def plain(text):
 # ---------------------------------------------------------------------------------------------------------------
 # Diccionario. Cada línea: formas separadas por | ; categoría ; etiquetas.
 LEXICON_TEXT = """
+sirena|una sirena ; pelo ; mermaid
+traje espacial|traje de astronauta|astronauta ; ropa ; spacesuit
+sin remera|sin camiseta|sin camisa ; ropa ; topless male
+ojos vendados|con los ojos vendados|venda en los ojos ; cara ; blindfold
+sin zapatos|descalza|descalzo|pies descalzos ; ropa ; barefoot
+sombrero de paja ; ropa ; straw hat
+barco|un barco ; fondo ; ship
+bote ; fondo ; boat
+fiesta|una fiesta ; fondo ; party
+piso|en el piso|en el suelo ; fondo ; on floor
+pasto|en el pasto|cesped|en el cesped ; fondo ; grass
+cola|una cola ; pelo ; tail
+carne ; pose ; meat
+el te|tomando te|sirviendo te|tomando el te|taza de te ; pose ; tea, teacup
+cerveza|tomando cerveza ; pose ; beer, beer mug
+bar|en un bar ; fondo ; bar (place)
 chica|una chica|muchacha|una muchacha|mujer|una mujer|joven|una joven|dama|senorita ; sujeto ; 1girl, solo
 chico|un chico|muchacho|un muchacho|hombre|un hombre|caballero|senor ; sujeto ; 1boy, solo
 pareja|una pareja ; sujeto ; couple
@@ -66,7 +82,7 @@ orejas de conejo|orejas de coneja ; pelo ; rabbit ears
 cola de gato ; pelo ; cat tail
 cola de zorro ; pelo ; fox tail
 cuernos ; pelo ; horns
-alas|con alas ; pelo ; wings
+alas ; pelo ; wings
 alas de angel ; pelo ; angel wings
 alas de demonio ; pelo ; demon wings
 halo ; pelo ; halo
@@ -486,8 +502,14 @@ def danbooru_failed(error):
 
 
 def _get(url, params, timeout=TIMEOUT):
-    with urlopen(Request(f"{url}?{urlencode(params)}", headers={"User-Agent": AGENT}), timeout=timeout) as response:
-        return json.loads(response.read(2_000_000))
+    for wait_s in (0.8, 2.0, None):
+        try:
+            with urlopen(Request(f"{url}?{urlencode(params)}", headers={"User-Agent": AGENT}), timeout=timeout) as response:
+                return json.loads(response.read(2_000_000))
+        except HTTPError as error:   # «demasiadas consultas» o un tropiezo del servidor: se reintenta en un momento
+            if wait_s is None or url == TRANSLATE or error.code not in (429, 500, 502, 503):
+                raise
+            time.sleep(wait_s)
 
 
 _suggestions = {}
@@ -777,7 +799,8 @@ def translate(text):
     if not text or time.monotonic() < _translator_until:
         return ""
     try:
-        data = _get(TRANSLATE, {"client": "gtx", "sl": "auto", "tl": "en", "dt": "t", "q": text[:500]})
+        # con «auto», «fiesta», «barco» o «cola» sueltas pasaban por otro idioma y volvían sin traducir
+        data = _get(TRANSLATE, {"client": "gtx", "sl": "es" if all(ord(c) < 0x250 for c in text) else "auto", "tl": "en", "dt": "t", "q": text[:500]})
         result = "".join(chunk[0] for chunk in data[0] if chunk and chunk[0]).strip()
     except (HTTPError, URLError, TimeoutError, OSError, ValueError, IndexError, TypeError):
         _translator_until = time.monotonic() + 300
@@ -988,6 +1011,9 @@ def character_prompt(entry, family):
 
 
 # ---------------------------------------------------------------------------------------------------------------
+SPANISH_WORD = re.compile(r"^(?!commando).{2,}(?:ando|iendo|yendo|cion|mente)$")
+
+
 def _is_tag_part(part):
     """«long hair», «(smile:1.2)», «hatsune miku» ya son etiquetas: se dejan como están."""
     text = part.strip()
@@ -1005,6 +1031,8 @@ def _is_tag_part(part):
         return True
     if not words or len(words) > 4 or any(word in STOP for word in words):
         return False
+    if any(SPANISH_WORD.search(word) for word in words):   # «mezclando medicina» no es una etiqueta inglesa
+        return False
     if any(" ".join(words[i:j]) in LEXICON for i in range(len(words)) for j in range(i + 1, len(words) + 1)):
         return False
     return text.isascii() and not re.search(r"[áéíóúñ¿¡]", text.lower())
@@ -1017,7 +1045,26 @@ def _ready_tag(text):
         return False
     if tag == "cafe" or re.fullmatch(r"(?:\d+(?:girl|boy|other)s?|solo)", tag):
         return True
+    if tag in _own_outputs():
+        return True
+    color, _, noun = tag.partition("_")   # «red kimono»: «red» no es la red de pescar
+    if color in COLORS.values() and noun in _own_outputs():
+        return True
     return plain(text) not in LEXICON and (is_trait(tag) or personaje_web.conocida(tag))
+
+
+_outputs = set()
+
+
+def _own_outputs():
+    """Las etiquetas que escribe el propio refinador, menos las que como palabra quieren decir otra cosa («casual»)."""
+    if not _outputs:
+        for _, tags in LEXICON.values():
+            _outputs.update(to_tag(tag) for tag in split(tags))
+        for phrase, (_, tags) in LEXICON.items():
+            if to_tag(phrase) not in {to_tag(tag) for tag in split(tags)}:
+                _outputs.discard(to_tag(phrase))
+    return _outputs
 
 
 class _Result:
@@ -1061,6 +1108,15 @@ def _parse(words, result, original_words):
             result.add("sujeto", "1girl" if word.endswith("a") else "1boy")
             i += 1
             continue
+        if word == "sin":   # «sin lentes»: lo que no lleva no se pide (salvo las frases propias, «sin zapatos»)
+            largo = min(MAX_WORDS, len(words) - i)
+            if not any(" ".join(words[i:i + n]) in LEXICON for n in range(largo, 1, -1)):
+                saca = next((n for n in range(largo - 1, 0, -1) if " ".join(words[i + 1:i + 1 + n]) in LEXICON), 0)
+                if saca:
+                    flush()
+                    result.understood.append((" ".join(original_words[i:i + 1 + saca]), "fuera"))
+                    i += 1 + saca
+                    continue
         match = None
         for n in range(min(MAX_WORDS, len(words) - i), 0, -1):
             phrase = " ".join(words[i:i + n])
@@ -1262,7 +1318,20 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
     selected = {to_tag(part) for part in split(selected_text)}
     result = _Result()
     used_web, web_found = [], []
-    # 1) personajes nombrados que no están elegidos
+    # 1) personajes nombrados que no están elegidos. Antes, los que comparten un nombre con una ficha y son otros:
+    # «Miku Nakano» no es la ficha de Hatsune Miku.
+    others = []
+    for source, name in _proper_names(text) if web and fichas else ():
+        words = set(plain(name).split())
+        near = find_characters(name, fichas)
+        if not near or ficha_named(name, fichas) or any(
+                len(base) > 1 and base <= words for base in (set(plain(re.sub(r"\(.*?\)", "", str(e.get("nombre", "")))).split())
+                                                             for e, _ in near)):
+            continue
+        hallado = _web_design(name)
+        if hallado and not any(hallado["etiqueta"] in {to_tag(p) for p in split(str(e.get("danbooru", "")))} for e in fichas):
+            others.append((hallado, source))
+            text = text.replace(source, " ", 1)
     found = find_characters(text, fichas)
     characters = []
     for entry, alias in found:
@@ -1285,6 +1354,8 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             used_web.append("Danbooru")
         return bool(hallado)
 
+    for hallado, source in others:
+        sumar(hallado, source)
     # Los nombres con dos mayúsculas o más van antes que el diccionario: «Sakura Haruno» no son flores de cerezo.
     if web:
         for source, name in _proper_names(text):
@@ -1296,7 +1367,7 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
                 text = text.replace(source, " ", 1)
     # 2) partes ya escritas como etiquetas quedan; el resto se interpreta
     tag_parts = []
-    for part in split(text.replace(".", ",").replace(";", ",")):
+    for part in split(re.sub(r"(?<=\w\w)\.(?=\s|$)", ",", text).replace(";", ",")):
         if selected and to_tag(part) in selected:
             continue
         if _is_tag_part(part):
@@ -1353,7 +1424,16 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             if sumar(hallado, part):
                 result.parts["otro"] = [t for t in result.parts["otro"] if t != correct(part)]
     # El diseño de los que no tienen ficha: su ropa va salvo que se haya pedido otra.
+    if "topless male" in result.parts["ropa"] and not any(
+            to_tag(t) == "1boy" for t in [*result.parts["sujeto"], *(h["persona"] for h in web_found)]):
+        result.parts["ropa"].remove("topless male")
     asked = {to_tag(tag) for tag in result.parts["ropa"]}
+    # «Zelda con el pelo corto»: el largo y los colores pedidos le ganan a los de su diseño
+    if len(web_found) == 1:
+        wanted = [to_tag(tag) for key in ("pelo", "cara") for tag in result.parts[key]]
+        clash = [rule for rule in (personaje_web.PELO_COLOR, personaje_web.OJOS_COLOR, personaje_web.PELO_LARGO)
+                 if any(rule.match(tag) for tag in wanted)]
+        web_found[0] = {**web_found[0], "rasgos": [t for t in web_found[0]["rasgos"] if not any(r.match(t) for r in clash)]}
     for hallado in web_found:
         result.add("sujeto", hallado["persona"])
         own = {to_tag(tag) for tag in hallado["ropa"]}

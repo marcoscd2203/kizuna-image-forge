@@ -56,6 +56,20 @@ def usar_archivo(ruta):
             pass
 
 
+# Cómo los nombra la gente cuando Danbooru usa otro nombre sin parecido (ni sus alias ni su wiki lo dicen).
+APODOS = {
+    "bocchi": "gotoh_hitori", "bocchi chan": "gotoh_hitori", "anya forger": "anya_(spy_x_family)", "anya": "anya_(spy_x_family)",
+    "loid forger": "twilight_(spy_x_family)", "luffy": "monkey_d._luffy", "zoro": "roronoa_zoro", "goku": "son_goku",
+    "sailor moon": "sailor_moon", "deku": "midoriya_izuku", "gojo": "gojo_satoru", "gojo satoru": "gojo_satoru",
+    "satoru gojo": "gojo_satoru",
+}
+
+
+def vocales(palabra):
+    """«Kochou» y «Kocho», «Hyuuga» y «Hyuga»: la misma palabra sin las vocales largas."""
+    return re.sub(r"u+", "u", re.sub(r"o[ouh]+(?=$|[^aeiou])", "o", palabra))
+
+
 def _guardar(diseno):
     with _cerrojo:
         _datos[diseno["etiqueta"]] = diseno
@@ -138,6 +152,10 @@ def buscar(nombre, minimo=50, suelto=True):
     _, elegida = refinador.chosen_tag(nombre)
     if elegida:
         return diseno(elegida)
+    if refinador.plain(nombre) in APODOS:
+        hallado = diseno(APODOS[refinador.plain(nombre)])
+        if hallado:
+            return hallado
     clave = to_tag(nombre)
     with _cerrojo:
         if clave in _datos:
@@ -154,7 +172,7 @@ def buscar(nombre, minimo=50, suelto=True):
         return None
     base = refinador.plain(re.sub(r"\(.*?\)", "", nombre)).split()
     formas = list(dict.fromkeys([clave, *name_guesses(nombre), "_".join(palabras)]))
-    candidatas = {}
+    candidatas, largas = {}, {}
     try:
         # «Yor Forger» es yor_briar y «Ganyu», ganyu_(genshin_impact): lo dicen los alias de Danbooru
         alias = refinador._get(f"{refinador.DANBOORU}/tag_aliases.json", {
@@ -171,6 +189,20 @@ def buscar(nombre, minimo=50, suelto=True):
             principal = set(re.split(r"[_:\-]+", etiqueta.partition("_(")[0]))
             if set(palabras) <= partes and (suelto or principal == set(base)):
                 candidatas[etiqueta] = max(candidatas.get(etiqueta, 0), cantidad)
+            elif {vocales(p) for p in palabras} <= {vocales(p) for p in partes} and (
+                    suelto or {vocales(p) for p in principal} == {vocales(p) for p in base}):
+                largas[etiqueta] = cantidad
+        if max(candidatas.values(), default=0) < minimo:
+            # «Hinata Hyuga», «Ryuko Matoi»: con las vocales largas y en los dos órdenes
+            sueltas = [re.sub(r"([ou])", r"\1*", vocales(p)) for p in base]
+            for orden in ((sueltas, sueltas[::-1]) if 1 < len(sueltas) < 4 else ()):
+                for fila in refinador._get(f"{refinador.DANBOORU}/tags.json", {
+                        "search[name_matches]": "*" + "*".join(orden) + "*", "search[category]": CHARACTER,
+                        "search[order]": "count", "limit": 10, "only": "name,post_count"}):
+                    partes = {vocales(p) for p in re.split(r"[_():\-]+", fila["name"])}
+                    if {vocales(p) for p in base} <= partes:
+                        largas[fila["name"]] = fila.get("post_count") or 0
+            candidatas = largas or candidatas
     except ERRORES as error:
         refinador.danbooru_failed(error)
         return None
