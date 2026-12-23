@@ -29,7 +29,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `GESTO`: `skirt_hold`, `floating_hair`, `v-shaped_eyebrows` y parecidos no van a la ficha. `pantyhose` sale si está `white_pantyhose`.
 - [x] `pruebas/test_entrenador_ficha.py` (11 pruebas) y comparación antes/después con los datasets de Yuki, Suisei, Laila, Alina y Lululee (Alina y Lululee, iguales).
 - [ ] Yatogami Tenka, entrenamiento de prueba pedido por el usuario con su imagen (solo Anima): en marcha desde las 18:24. Respaldo de fichas: `personajes.json.antes-tenka`.
-- [ ] Reentrenar Suou Yuki y Hoshimachi Suisei con esto, si el usuario quiere: sus fichas vivas no se tocaron.
+- [ ] Suou Yuki: reentreno pedido por el usuario (solo Anima), encadenado detrás de Tenka con `build/entrenar_reentreno.py`. Respaldo de fichas al empezar: `personajes.json.antes-yuki-1.6.224`.
+- [ ] Hoshimachi Suisei: reentrenar con esto si el usuario quiere.
 - [ ] Tras instalar con el programa cerrado queda solo el puente, que no atiende `cola.json`: los pedidos esperan a que se abra el programa.
 
 ## 1.6.223 (23-12-2026): medidas por ficha, sin tapar lo escrito a mano
