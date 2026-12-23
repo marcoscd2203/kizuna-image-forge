@@ -26,8 +26,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] `puente/a_mano.py`: una prenda suelta escrita a mano («jeans», «minifalda», «remera») reemplaza el traje de una pieza de la ficha, y «ropa casual» reemplaza cualquier traje. Tenka seguía con el vestido armado y Yuki con el uniforme. 7 pruebas en `pruebas/test_a_mano.py` y 7 imágenes.
 - [x] «Idol · estilo militar de gala» decía solo «military-inspired formal idol costume» y la LoRA rellenaba con su traje: ahora va prenda por prenda y con colores (18 imágenes de Tenka y Yuki; con eso no hace falta bajar la fuerza).
-- [x] Cinco vestimentas «Idol · militar con minifalda …» para cualquier personaje (pedido del usuario), probadas con Miku, Louise, Tenka, Yuki, Sakiko y Marin. La LoRA del personaje va a 0,6 como mucho (`TRAJE_ARMADO`): con más se mezclaba con el traje propio si compartían colores.
+- [x] Trece vestimentas «Idol · militar con minifalda …» (cinco colores y ocho diseños: marina, aviadora, camuflaje, húsar, oficial con abrigo, gótica, banda de desfile, futurista) para cualquier personaje (pedido del usuario), probadas con Miku, Louise, Tenka, Yuki, Sakiko y Marin. La LoRA del personaje va a 0,6 como mucho (`TRAJE_ARMADO`): con más se mezclaba con el traje propio si compartían colores.
 - [ ] Otras vestimentas de `escena_catalogo.py` igual de vagas: revisarlas y describirlas por prendas.
+- [ ] Louise de La Vallière: entrenar su propia LoRA (pedido del usuario, Anima), en la cola del programa apuntando a su ficha `2ad493ae86db`; arranca al instalar la 1.6.226.
 - [ ] Instalar (pedido del usuario del 23-12). Publicar necesita otro OK.
 
 ## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada y publicada
