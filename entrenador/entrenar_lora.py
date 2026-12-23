@@ -195,6 +195,10 @@ META = re.compile(r"^(holding|looking|hand|hands|arm|arms|finger|fingers|own|paw
                   r"motion|sound|cowboy|from|out of frame|crossed legs|leg up|legs up|head tilt|light rays|"
                   # gesto o giro de una imagen (Himari quedó con «turning_head, split_mouth» fijos en la ficha)
                   r"turning|turned|leaning|bending|bent over|split mouth|wavy mouth|head rest|tilted head)\b")
+# Gestos y efectos que se llaman como un rasgo o una prenda: «skirt_hold» salió como ropa con peso 1,2 y «floating_hair» y
+# «v-shaped_eyebrows» como rasgos fijos (Suou Yuki, 23-12-2026)
+GESTO = re.compile(r"^(floating|wet|messy|blowing) hair$|^(v-shaped|raised|furrowed) eyebrows?$|"
+                   r"^\S.* (hold|lift|grab|tug|pull|tip|adjust)$|^(adjusting|lifting|removing|tying|pulling) ")
 
 
 # Expresión por defecto de la ficha: la de la mayoría del arte oficial, o una sonrisa leve con la boca cerrada. Sin
@@ -220,7 +224,7 @@ def expresion_oficial(oficiales):
 def circunstancial(etiqueta):
     """Encuadre, pose, fondo, expresión o metadato: nada de eso es rasgo fijo del personaje."""
     t = etiqueta.strip().lower().replace("_", " ")
-    return (t in CIRCUNSTANCIALES or t in EXPRESIONES or bool(META.match(t)) or t.endswith("background")
+    return (t in CIRCUNSTANCIALES or t in EXPRESIONES or bool(META.match(t)) or bool(GESTO.search(t)) or t.endswith("background")
             or bool(ESTILO.search(t)) or es_texto(etiqueta) or bool(FONDO.search(t)) or bool(ESCENA.search(t)))
 
 
@@ -1744,15 +1748,38 @@ def etiquetas_comunes(textos, disparador, oficiales=()):
     # El color de pelo y de ojos del diseño original manda: si las referencias oficiales muestran uno, los otros
     # colores (los del fan art, que tiñe a gusto) salen y el oficial queda primero en su lugar.
     oficial = _mayoria(oficiales, disparador) if oficiales else []
+    en_oficiales = Counter(t for texto in oficiales for t in {x.strip().lower() for x in texto.split(",")} if t)
+    mechas = any(m in t for t in [*oficial, *todas] for m in MECHAS)
     for sufijo in ("_hair", "_eyes"):
-        color = next((t for t in oficial if t.endswith(sufijo) and color_de(t)), "")
-        if not color:
+        # negro, blanco y gris también son colores: sin contarlos, el castaño de una imagen con otra luz le ganaba al
+        # pelo negro de Suou Yuki y la ficha quedaba con los dos. Con mechas, el segundo color es del diseño.
+        def es_color(t, neutros=True):
+            return t.endswith(sufijo) and bool(color_de(t) or (neutros and color_prenda(t)))
+        candidatos = [t for t in oficial if es_color(t, neutros=not mechas)]
+        if not candidatos:
             continue
-        otros = [i for i, t in enumerate(todas) if t.endswith(sufijo) and color_de(t)]
+        color = max(candidatos, key=lambda t: (en_oficiales[t], cuenta[t]))
+        otros = [i for i, t in enumerate(todas) if es_color(t, neutros=not mechas)]
         donde = otros[0] if otros else len(todas)
         todas = [t for i, t in enumerate(todas) if i not in otros]
         todas.insert(min(donde, len(todas)), color)
-    return todas
+    return un_largo_de_pelo(todas, textos)
+
+
+def un_largo_de_pelo(etiquetas, textos):
+    """Un solo largo de pelo en la ficha, el que muestran más imágenes: Suisei quedó con «medium_hair» y «long_hair»
+    porque el dataset repetía los dos (23-12-2026). «long_hair» con «very_long_hair» es el mismo largo."""
+    largos = {LARGOS_PELO[t] for t in etiquetas if t in LARGOS_PELO}
+    if len(largos) < 2:
+        return etiquetas
+    claros, todos = Counter(), Counter()
+    for texto in textos:
+        suyos = {LARGOS_PELO[clave(t)] for t in texto.split(",") if clave(t) in LARGOS_PELO} & largos
+        todos.update(suyos)
+        if len(suyos) == 1:   # la imagen con dos largos no dice cuál es
+            claros.update(suyos)
+    manda = max(sorted(largos), key=lambda x: (claros[x], todos[x]))
+    return [t for t in etiquetas if LARGOS_PELO.get(t, manda) == manda]
 
 
 ESCOTE = re.compile(r"(^|_)(cleavage|cutout|neckline)($|_)")
@@ -1811,10 +1838,12 @@ def es_prenda(t):
 TRAJE_PARECIDO = 0.3   # parte de las prendas en común (Jaccard) para que dos imágenes oficiales sean el mismo traje
 
 
-def un_solo_traje(o, fuente):
+def un_solo_traje(o, fuente, muestras=()):
     """De las imágenes del diseño, las que muestran el traje principal: la web oficial trae también los trajes
     alternativos, y la ropa salía mezclada (Alina Clover, 22-12-2026: capucha, shorts y abrigo junto a la camisa con
     volados y la falda con tirantes). Manda el traje de las imágenes del usuario; sin ellas, el que más se repite.
+    Con solo dos imágenes de trajes distintos manda el que más se ve en el resto del dataset: Suou Yuki quedó con el
+    uniforme y la ropa de calle sumados (pollera y pantalón, mocasines y zapatillas).
     Devuelve (imágenes del traje principal, prendas de las imágenes del usuario)."""
     def prendas(m):
         return {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",") if es_prenda(clave(t))}
@@ -1824,10 +1853,13 @@ def un_solo_traje(o, fuente):
     todas = {m: prendas(m) for m in fuente}
     suyas = [m for m in fuente if del_usuario(m)]
     propias = set().union(*(todas[m] for m in suyas)) if suyas else set()
-    if len(fuente) < 3 and not suyas:
+    if len(fuente) < 2 and not suyas:
         return fuente, []
     if suyas:
         ancla = propias
+    elif len(fuente) == 2:
+        resto = [prendas(m) for m in dict.fromkeys(muestras) if m not in fuente]
+        ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], r) for r in resto))]
     else:
         ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], todas[x]) for x in fuente if x is not m))]
     mismas = [m for m in fuente if m in suyas or parecido(todas[m], ancla) >= TRAJE_PARECIDO]
@@ -1836,6 +1868,13 @@ def un_solo_traje(o, fuente):
         print(f"Con otro traje, no cuentan para la ropa de la ficha: {', '.join(otras)}.", flush=True)
         return mismas, sorted(propias)
     return fuente, sorted(propias)
+
+
+def refs_del_traje(o, muestras):
+    """Las referencias de las que salen los rasgos. Con dos de trajes distintos cada una vale por mayoría y el peinado del
+    traje alternativo quedaba fijo (Suou Yuki, 23-12-2026: «ponytail» y «twintails» juntos): va solo la del principal."""
+    refs = [m for m in muestras if referencia(m)]
+    return un_solo_traje(o, refs, muestras)[0] if len(refs) == 2 else refs
 
 
 def ropa_del_diseno(o, muestras):
@@ -1848,7 +1887,7 @@ def ropa_del_diseno(o, muestras):
     fuente = disenos or (capturas if len(capturas) >= 3 else [])
     if not fuente:
         return []
-    fuente, propias = un_solo_traje(o, fuente)
+    fuente, propias = un_solo_traje(o, fuente, muestras)
     textos = [descripcion(m, o.disparador, o.base_texto) for m in fuente]
     ropa = [t for t in _mayoria(textos, o.disparador) if es_prenda(t)]
     # lo que muestran las imágenes del diseño que pasó el usuario es del traje aunque el resto no lo vea (los zapatos
@@ -2415,7 +2454,7 @@ def entrenar(o):
     if o.adornos:
         print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
-                                    [descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
+                                    [descripcion(m, o.disparador, o.base_texto) for m in refs_del_traje(o, muestras)])
     ficha_fiel(o, muestras)
     oficiales = sum(map(referencia, muestras))
     o.expresion = expresion_oficial([descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
@@ -2674,7 +2713,7 @@ ROPA = re.compile(r"(^|[_ ])(dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|
                   r"rope|shimenawa|mask|zettai|geta|tabi|okobo|zouri|holding|"
                   # el escote es del traje (Miku Lucky Bon Bon): con otra ropa no tiene que quedar
                   r"cleavage|cutout|neckline|plunging|warmers|beanie|breastplate|pauldrons|gauntlets|bracer|armlet|"
-                  r"overalls|suspenders|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
+                  r"overalls|suspenders|denim|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
                   r"pendant|buckle|gem|bell|o-ring|medal|tassel|"
                   r"headdress|blazer|loafers|mary_janes|heels|slippers|leggings|stockings|kneehighs|uwabaki)($|[_ ])")
 SUJETOS = {"1girl", "1boy", "1other", "girl", "boy", "woman", "man", "adult", "solo"}
@@ -2691,7 +2730,7 @@ def rasgos_y_ropa(etiquetas):
     """Separa las etiquetas comunes en rasgos fijos del personaje y ropa (lo que cambian las opciones de escena)."""
     rasgos, ropa = [], []
     for t in etiquetas:
-        if t.lower() in SUJETOS or circunstancial(t):
+        if t.lower() in SUJETOS or circunstancial(t) or t.lower() == "breasts":   # sin tamaño no dice nada
             continue
         # lo que va en el pelo (moño, broche) es del personaje y queda aunque cambie la ropa
         es_ropa = (ROPA.search(t.lower()) and "hair" not in t.lower()) or "costume)" in t.lower()
@@ -2723,7 +2762,8 @@ GENERICAS_PELO = {"animal_ears": ("_ears",), "tail": ("_tail",), "braid": ("_bra
                   "hairband": ("_hairband",), "ribbon": ("_ribbon",), "bow": ("_bow",), "bowtie": ("_bowtie",),
                   "headwear": ("_headwear", "_hat"), "hat": ("_hat", "beanie", "beret", "_cap", "_headwear"), "halo": ("_halo",), "hair_bow": ("_hair_bow",)}
 GENERICAS_ROPA = {"dress", "jacket", "collar", "skirt", "shirt", "gloves", "boots", "thighhighs", "bow", "ribbon",
-                  "coat", "hat", "socks", "shoes", "necktie", "choker", "hoodie", "sweater", "vest", "cape"}
+                  "coat", "hat", "socks", "shoes", "necktie", "choker", "hoodie", "sweater", "vest", "cape",
+                  "pantyhose", "kneehighs", "pants", "shorts", "leggings"}
 
 
 NEUTROS = ("white_", "black_", "grey_", "gray_", "silver_", "gold_", "brown_", "beige_", "dark_", "light_")
