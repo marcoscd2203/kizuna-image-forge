@@ -41,6 +41,7 @@ class PrendaSuelta(unittest.TestCase):
         self.assertIn("casual clothes", solo)
         self.assertNotIn("casual clothes", entero)
         self.assertNotIn("dress", solo)
+        self.assertNotIn("casual clothes", a_mano.aplicar(ficha, texto + ", jeans", texto, vestida=True)[1])
 
 
 if __name__ == "__main__":

@@ -52,6 +52,8 @@ class EngineError(Exception):
 
 
 GALLERY = "AnimeStudioNuevo"
+# Trajes tan armados como el propio: con más fuerza la LoRA los mezcla con el suyo si comparten colores (Tenka, Yuki).
+TRAJE_ARMADO, TRAJE_ARMADO_STRENGTH = ("Idol · militar con minifalda", "Idol · estilo militar de gala"), 0.6
 BAKED_OUTFIT_STRENGTH = 0.7  # LoRA con el traje en el trigger cuando Escena pide otra vestimenta
 SPRITE_STRENGTH = 0.85  # LoRA de sprites (de pie, cuerpo entero, fondo gris) con pose / cámara / lugar de Escena
 SPRITE_KEYS = ("pose", "camara", "fondo", "contexto")
@@ -430,7 +432,8 @@ class Comfy:
                 hand_limit = a_mano.tope_lora(alone[0], positive, character_text)
                 hand_look = a_mano.otro_aspecto(alone[0], positive, character_text)
                 altered, positive, character_text, negative, dropped = a_mano.aplicar(
-                    alone[0], positive, character_text, negative)
+                    alone[0], positive, character_text, negative,
+                    vestida=bool(scene.get("ropa")) and scene.get("ropa") not in ORIGINAL_OUTFITS)
                 if dropped:
                     fichas = [altered if entry is alone[0] else entry for entry in fichas]
                     worn = {to_tag(part) for part in split(original_outfit)}
@@ -513,6 +516,8 @@ class Comfy:
                             strength = min(strength if staged and lora_name in sprites else own[lora_name], measured)
                         elif hand_limit and mine:
                             strength = min(strength, hand_limit)
+                        if mine and swapped and str(each_scene["ropa"]).startswith(TRAJE_ARMADO):
+                            strength = min(strength, TRAJE_ARMADO_STRENGTH)
                         limited.append((lora_name, strength))
                     each_chain = limited
                 asked_tags = set()

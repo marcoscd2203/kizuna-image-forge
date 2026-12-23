@@ -208,8 +208,9 @@ def otro_aspecto(entry, positivo, texto_personaje):
                for t in pedidas(positivo, texto_personaje))
 
 
-def aplicar(entry, positivo, texto_personaje, negativo=""):
-    """(ficha de esta imagen, positivo, texto del personaje, negativo, prendas y rasgos que salieron). Sin choques, todo igual."""
+def aplicar(entry, positivo, texto_personaje, negativo="", vestida=False):
+    """(ficha de esta imagen, positivo, texto del personaje, negativo, prendas y rasgos que salieron). Sin choques, todo igual.
+    vestida: Escena ya eligió la vestimenta."""
     propias = pedidas(positivo, texto_personaje)
     fuera, entran = choques(propias, split(texto_personaje) + [t for c in CAMPOS[:2] for t in split(str(entry.get(c) or ""))])
     niega = {to_tag(t) for t in propias if SIN.match(to_tag(t)) and (lugar(SIN.match(to_tag(t)).group(1)) or SIN.match(to_tag(t)).group(1)
@@ -237,7 +238,7 @@ def aplicar(entry, positivo, texto_personaje, negativo=""):
         partes.append(_reforzada(t) if k in entran else t)
     ficha = [to_tag(t) for t in split(texto_personaje)] + [to_tag(t) for t in split(str(entry.get("ropa") or ""))]
     puestos = {lugar(t) for t in escritas}
-    if cambia_pieza([to_tag(t) for t in propias], ficha) and not {"arriba", "abajo"} <= puestos and not escritas & OTRA_ROPA:
+    if cambia_pieza([to_tag(t) for t in propias], ficha) and not vestida and not {"arriba", "abajo"} <= puestos and not escritas & OTRA_ROPA:
         partes.append("casual clothes")   # solo «jeans»: el resto de la ropa lo elige el modelo, sin volver al traje
     texto = ", ".join(t for t in [sin(texto_personaje), *map(_reforzada, rasgos)] if t)
     # lo que salió va al negativo (los colores y las formas, no «hair»): empuja a la LoRA lejos de su diseño de siempre
