@@ -490,6 +490,8 @@ for _group in SCENE_GROUPS:
 MILITARY_RANDOM = "Militar con minifalda (aleatorio)"   # los de idol y los sobrios
 RANDOM_CHOICES[MILITARY_RANDOM] = tuple(
     name for name in CATALOG["ropa"][1] if name.startswith(("Militar · ", "Idol · militar con minifalda")))
+CASUAL_RANDOM = "Casual con minifalda (aleatorio)"
+RANDOM_CHOICES[CASUAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Casual · "))
 # Grupos de Pose: «De pie (aleatoria)» sortea entre las «De pie · …», y así cada uno
 POSE_GROUPS = ("De pie", "Sentada", "En movimiento", "Tierna", "Viaje y aire libre", "Posando para la foto")
 for _group in POSE_GROUPS:
