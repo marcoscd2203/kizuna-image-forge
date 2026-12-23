@@ -132,7 +132,7 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 ### Para decidir (el usuario)
 - [x] (decidido el 23-12: sí, unas pocas por noche) Reentrenar o no las ~32 LoRA propias anteriores a la 1.6.185, que se entrenaron con el error de los latentes. Incluye a Alina Clover (aprendió texto) y a Suou Yuki.
 - [x] (hecho el 23-12) Poner al día la carpeta principal: su `main` quedó en la 1.6.108, con 20 archivos cambiados. Su `.gitignore` viejo no excluye `datos/`: no usar `git add -A` ahí.
-- [ ] Borrar o no el borrador de release v1.6.187, los 0,5 GB de `datos\entrenamientos\respaldos` y las compilaciones viejas de `dist\windows` (5,9 GB con todas).
+- [ ] Borrar o no el borrador de release v1.6.187 y los cambios sin guardar de `build\codex-poses-194`. (Respaldos y compilaciones viejas: borrados el 23-12 con su OK, 16 GB.)
 - [ ] En Turbo, si vuelve el contraste fuerte de «Dramática», «Iluminación dinámica», «Luz lateral dramática», «Luz Rembrandt», «Halo solar» y «Cine negro» (hoy se saca porque quemaba la imagen).
 - [ ] «Sacar la otra IA» (pedido del 18-12): falta saber cuál; el programa no tenía otra IA de búsqueda.
 
