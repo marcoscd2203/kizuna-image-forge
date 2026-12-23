@@ -17,7 +17,7 @@
 | APK | 2.71, publicada en `datos\movil` (23-12); «Agregar personaje» necesita la PC en la 1.6.216 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`), con siete commits más que `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
-| Entrenamientos | Alina Clover (Anima + WAI) desde un script, 23-12 02:03 (el primer intento lo cortó un reinicio de la PC) |
+| Entrenamientos | ninguno en curso; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
@@ -29,8 +29,11 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Crear, PC y celular: campo «Agregar personaje» para cualquiera, con o sin ficha (`puente/personaje_web.py`, `/api/prompt/personaje`, guardado en `datos\personajes_web.json`). Cuenta como una ficha: Escena le cambia la ropa y suma a la cantidad de gente.
 - [x] Refinador: «Yor Forger», «Ganyu», «2b», «Fubuki de One Punch Man», «Levi Ackerman», «Zero Two y Rem»; un lugar («en París») no es un personaje.
 - [x] APK 2.71: prueba sola el puerto 10000 de Funnel y el error habla de internet.
-- [ ] Alina: revisar la LoRA nueva contra la anterior (copia en el scratchpad de la sesión y `personajes.json.antes-alina-1.6.216`).
-- [ ] Imágenes reales de personajes sin ficha, y el escenario con poses editoriales.
+- [x] **Alina reentrenada** (02:03-03:25, Anima 1,0 y WAI 1,0) y comparada con la anterior en 4 escenas con la misma semilla: queda la nueva (sin sombra lila, interior del pelo azul también en WAI, donde salía verde; fondos completos). En Anima los volados salen algo más flojos que antes. Muestra de Anima: detalles 91 %, colores 7,1 (fiel hasta 6,2), proporción -11 %; WAI 96 %, 3,0, +8 %.
+- [x] El reentrenamiento borró `blue_gem` y `o-ring_belt`, puestos a mano: devueltos a la ficha, y `Entrenador.adornos_a_mano` los conserva de acá en más.
+- [x] Imágenes reales de personajes sin ficha: destaparon dos fallas. «short hair» y «cafe» hacían refinar de nuevo un prompt ya armado (Levi sin ropa y con una mujer al lado), y un 429 del traductor apagaba Danbooru 5 minutos (todo WAI sin personajes). Corregidas y vistas en imágenes: Makima, Yor, Levi, Zero Two con Makima, en Anima y WAI.
+- [x] Poses editoriales: «for a fashion photoshoot» daba estudio blanco y cara de foto; fuera de las 35 frases. Con Escuela, Playa y Ciudad sale el lugar.
+- [ ] «Zero Two y Makima en un cafe» en Anima: las dos bien, pero con fondo blanco (en WAI sale el café).
 - [ ] Compilar, instalar, verificar, publicar y poner al día la carpeta principal (sus poses de Escena son la versión vieja de las de la rama; no falta ninguna ficha ni retrato en `datos`).
 
 ## 1.6.215: INSTALADA (22-12-2026, 23:27), sin publicar: adornos chicos y Funnel

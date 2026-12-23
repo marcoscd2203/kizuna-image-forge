@@ -24,7 +24,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from puente.danbooru import AGE_ANCHORS, AGENT, CHARACTER, COPYRIGHT, DanbooruError, lookup, name_guesses, to_tag
-from puente.escena import CHARACTER_COUNT, SCENE_OPTIONS, correct, to_danbooru
+from puente.escena import CHARACTER_COUNT, SCENE_OPTIONS, correct, is_trait, to_danbooru
 from puente.escena_danbooru import TAGS as SCENE_PHRASES
 from puente.etiquetas import split
 from puente.frases import STOP as ENGLISH_STOP, to_tags as phrase_tags
@@ -471,6 +471,20 @@ def _offline():
     _offline_until = time.monotonic() + 300
 
 
+# El traductor corta por su lado: con su «demasiadas consultas» (429) se apagaba también Danbooru y ningún personaje sin
+# ficha se reconocía durante 5 minutos (23-12-2026).
+_translator_until = 0.0
+_failures = 0   # consultas a Danbooru que no se pudieron hacer: lo no encontrado por eso no se guarda como inexistente
+
+
+def danbooru_failed(error):
+    global _failures
+    _failures += 1
+    cause = error.__cause__ if isinstance(error, DanbooruError) and error.__cause__ else error
+    if isinstance(cause, OSError) and not isinstance(cause, HTTPError):
+        _offline()
+
+
 def _get(url, params, timeout=TIMEOUT):
     with urlopen(Request(f"{url}?{urlencode(params)}", headers={"User-Agent": AGENT}), timeout=timeout) as response:
         return json.loads(response.read(2_000_000))
@@ -756,16 +770,17 @@ def character_suggestions(text, limit=8):
 
 def translate(text):
     """Español → inglés con el traductor web. Sin conexión devuelve ''."""
+    global _translator_until
     text = text.strip()
-    if not text or not _online():
-        return ""
     if text in _translations:
         return _translations[text]
+    if not text or time.monotonic() < _translator_until:
+        return ""
     try:
         data = _get(TRANSLATE, {"client": "gtx", "sl": "auto", "tl": "en", "dt": "t", "q": text[:500]})
         result = "".join(chunk[0] for chunk in data[0] if chunk and chunk[0]).strip()
     except (HTTPError, URLError, TimeoutError, OSError, ValueError, IndexError, TypeError):
-        _offline()
+        _translator_until = time.monotonic() + 300
         return ""
     _translations[text] = result
     return result
@@ -982,6 +997,10 @@ def _is_tag_part(part):
     # Frases de Escena («Eating an ice cream») y la frase inglesa que deja el refinador para Anima: ya refinadas.
     if to_tag(text) in SCENE_PHRASES:
         return True
+    # Etiquetas que comparten palabra con el castellano: «short hair» no es un short y «cafe», suelta, es el lugar. Sin
+    # esto un prompt ya refinado se refinaba otra vez y perdía la ropa.
+    if _ready_tag(text):
+        return True
     if text.endswith(".") and text.isascii() and words and not any(w in STOP and w not in ENGLISH_STOP for w in words):
         return True
     if not words or len(words) > 4 or any(word in STOP for word in words):
@@ -989,6 +1008,16 @@ def _is_tag_part(part):
     if any(" ".join(words[i:j]) in LEXICON for i in range(len(words)) for j in range(i + 1, len(words) + 1)):
         return False
     return text.isascii() and not re.search(r"[áéíóúñ¿¡]", text.lower())
+
+
+def _ready_tag(text):
+    from puente import personaje_web
+    tag = to_tag(text)
+    if not text.isascii() or not tag:
+        return False
+    if tag == "cafe" or re.fullmatch(r"(?:\d+(?:girl|boy|other)s?|solo)", tag):
+        return True
+    return plain(text) not in LEXICON and (is_trait(tag) or personaje_web.conocida(tag))
 
 
 class _Result:
@@ -1160,6 +1189,12 @@ def _web_design(name, minimum=50):
     from puente import personaje_web
     key = (plain(name), minimum)
     if key not in _designs:
+        saved = personaje_web.guardado(name)
+        if saved:
+            return saved
+        if not _online():
+            return None
+        before = _failures
         strict = minimum > 50 and len(plain(name).split()) == 1
         found = personaje_web.buscar(name, minimum, suelto=not strict)
         if not found and " (" in name:   # la serie escrita distinto que en Danbooru: con el nombre solo, si es de esa serie
@@ -1168,8 +1203,10 @@ def _web_design(name, minimum=50):
             wanted = set(plain(wanted).replace(":", " ").split()) - SERIES_SMALL
             have = set(re.split(r"[_():\-]+", f"{found['etiqueta']} {found['serie']}".replace(" ", "_"))) if found else set()
             found = found if wanted & have else None
-        if not found and not _online():
-            return None
+        if not found and _failures != before:
+            return None   # no se pudo consultar: se intenta de nuevo la próxima vez
+        if found:
+            personaje_web.recordar(found, name)
         if len(_designs) > 500:
             _designs.clear()
         _designs[key] = found
@@ -1249,7 +1286,7 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         return bool(hallado)
 
     # Los nombres con dos mayúsculas o más van antes que el diccionario: «Sakura Haruno» no son flores de cerezo.
-    if web and _online():
+    if web:
         for source, name in _proper_names(text):
             if set(plain(name).replace(":", " ").split()) <= named:
                 continue
@@ -1272,9 +1309,9 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         if pairs:
             _parse([w for w, _ in pairs], result, [o.strip("¿?¡!\"'") for _, o in pairs])
     # 3) lo que quedó: nombres propios (personajes de Danbooru) y traducción web
-    leftovers, sentence = [], []
+    leftovers, sentence, failures, unknown = [], [], _failures, 0
     for chunk in result.leftover:
-        if web and _online():
+        if web:
             for segment in re.split(r"\s+(?:y|e|and|con|with|junto|en|in|at|sobre|bajo)\s+", f" {chunk} "):
                 source, name, minimum = _loose_name(segment)
                 if source and re.search(rf"\b(?:en|in|at)\s+{re.escape(source)}", text, re.I):
@@ -1285,6 +1322,12 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
                 if words <= named:   # la serie de una ficha ya nombrada («Rem de Re:Zero»)
                     chunk = chunk.replace(source, " ", 1)
                 elif sumar(_web_design(name, minimum), source):
+                    chunk = chunk.replace(source, " ", 1)
+                elif source[:1].isupper() and (not _online() or _failures != failures):
+                    # Danbooru no contestó: el nombre queda escrito, que el modelo a muchos los conoce igual
+                    result.add("personaje", plain(source))
+                    result.understood.append((source, plain(source)))
+                    unknown += 1
                     chunk = chunk.replace(source, " ", 1)
         if any(plain(word) not in STOP for word in chunk.split()):
             leftovers.append(chunk)
@@ -1320,7 +1363,8 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
     # 4) sujeto y ancla de edad
     parts = result.parts
     subject = [tag for tag in parts["sujeto"]]
-    has_people = bool(selected or characters or parts["personaje"] or subject)
+    has_people = bool(selected or characters or parts["personaje"] or subject or any(
+        re.fullmatch(r"\d+(?:girl|boy|other)s?", to_tag(tag)) for tag in parts["otro"]))
     if not has_people:
         subject = ["1girl", "solo"]
     if "no humans" in subject:
@@ -1330,7 +1374,8 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         for kind in ("girl", "boy"):
             count = sum(h["persona"] == f"1{kind}" for h in web_found)
             subject += [f"{count}{kind}{'s' if count > 1 else ''}"] if count else []
-    elif len(web_found) == 1 and not characters and not selected and "solo" not in subject and len(set(subject)) == 1:
+    elif len(web_found) == 1 and not characters and not selected and not unknown and "solo" not in subject and len(
+            set(subject)) == 1:
         subject.append("solo")
     counts = [tag for tag in subject if re.fullmatch(r"\d(girl|boy)s?", tag)]
     if len(counts) > 1 or any(tag in ("couple", "group") for tag in subject):

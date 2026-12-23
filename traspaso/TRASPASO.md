@@ -9,7 +9,9 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - `entrenador/entrenar_lora.py`: `diseno_limpio`, `sin_sombra` (`LINEA_SOMBRA`), `color_interior`.
 - `puente/personaje_web.py` (nuevo): personajes sin ficha desde Danbooru; `comfy.start` los suma como fichas virtuales.
   `refinador.py`: `_proper_names`, `_loose_name`, `_tag_names`, `ficha_named`. Ruta `/api/prompt/personaje`.
-- Alina Clover se reentrena desde un script con la copia congelada del commit a09a8a1. Detalle en PENDIENTES.
+- `refinador.py`: `_ready_tag` (lo ya refinado no se refina otra vez), corte propio del traductor (`_translator_until`) y
+  `danbooru_failed`; `personaje_web.py`: `recordar` / `guardado` / `conocida`.
+- `windows/entrenamiento.py`: `Entrenador.adornos_a_mano`. Alina Clover reentrenada y puesta. Detalle en PENDIENTES.
 
 ## 0. Anterior (22/12/2026): 1.6.215 INSTALADA (sin publicar), adornos chicos y Funnel
 

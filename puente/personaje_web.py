@@ -116,13 +116,14 @@ def diseno(etiqueta):
         if not filas:
             return guardado
         series = [t for t, parte in comunes(etiqueta, "copyright", 5) if parte >= 0.3 and t not in refinador.SERIES_GENERIC]
-    except ERRORES:
+    except ERRORES as error:
+        refinador.danbooru_failed(error)
         return guardado
     partes = dict(filas)
     rasgos, ropa = elegir(filas)
     hallado = {"etiqueta": etiqueta, "nombre": refinador.tag_title(etiqueta), "serie": series[0] if series else "",
                "persona": "1boy" if partes.get("1boy", 0) > partes.get("1girl", 0) else "1girl",
-               "rasgos": rasgos, "ropa": ropa, "hora": time.time()}
+               "rasgos": rasgos, "ropa": ropa, "hora": time.time(), "pedido": (guardado or {}).get("pedido", [])}
     _guardar(hallado)
     return hallado
 
@@ -144,7 +145,8 @@ def buscar(nombre, minimo=50, suelto=True):
     if refinador.year_of(nombre):
         try:
             version = refinador.version_character(nombre)
-        except ERRORES:
+        except ERRORES as error:
+            refinador.danbooru_failed(error)
             version = None
         return diseno(version) if version else None
     palabras = refinador.plain(nombre).replace(":", " ").split()
@@ -169,7 +171,8 @@ def buscar(nombre, minimo=50, suelto=True):
             principal = set(re.split(r"[_:\-]+", etiqueta.partition("_(")[0]))
             if set(palabras) <= partes and (suelto or principal == set(base)):
                 candidatas[etiqueta] = max(candidatas.get(etiqueta, 0), cantidad)
-    except ERRORES:
+    except ERRORES as error:
+        refinador.danbooru_failed(error)
         return None
     mejores = sorted(candidatas.items(), key=lambda c: -c[1])
     if mejores and mejores[0][1] >= minimo:
@@ -187,8 +190,33 @@ def _por_otro_nombre(nombre, minimo):
         hallados = {t: n for t, (categoria, n) in lookup(titulos, refinador.TIMEOUT).items() if categoria == CHARACTER} if titulos else {}
         mejor = max(hallados, key=hallados.get, default="")
         return diseno(mejor) if mejor and hallados[mejor] >= minimo else None
-    except ERRORES:
+    except ERRORES as error:
+        refinador.danbooru_failed(error)
         return None
+
+
+def conocida(etiqueta):
+    """Si es un rasgo o una prenda de un diseño ya consultado: en el prompt es una etiqueta, no algo para traducir."""
+    with _cerrojo:
+        return any(etiqueta in d.get("rasgos", ()) or etiqueta in d.get("ropa", ()) or etiqueta in (d["etiqueta"], d.get("serie"))
+                   for d in _datos.values())
+
+
+def recordar(hallado, nombre):
+    """Con qué nombre se lo pidió («yor forger» es yor_briar): la próxima vez sale de lo guardado, aun sin conexión."""
+    from puente.refinador import plain
+    nombre = plain(nombre)
+    if nombre and nombre not in hallado.get("pedido", ()):
+        _guardar({**hallado, "pedido": [*hallado.get("pedido", ()), nombre][-8:]})
+
+
+def guardado(nombre):
+    """El diseño ya consultado con ese mismo nombre, o None. Uno viejo se vuelve a consultar si hay conexión."""
+    from puente.refinador import plain
+    nombre = plain(nombre)
+    with _cerrojo:
+        hallado = next((d for d in _datos.values() if nombre in d.get("pedido", ())), None)
+    return diseno(hallado["etiqueta"]) if hallado else None
 
 
 def con_espacios(etiquetas):

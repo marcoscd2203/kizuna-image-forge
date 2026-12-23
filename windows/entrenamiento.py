@@ -425,6 +425,11 @@ class Cancelado(Exception):
     """El usuario canceló el personaje automático que se estaba preparando."""
 
 
+# adornos chicos del traje, los que el etiquetador pierde en la imagen entera (como ADORNO en entrenar_lora.py)
+ADORNO_ROPA = re.compile(r"(?:^|_)(?:brooch|pendant|gem|bell|necklace|choker|buckle|o-ring_belt|chest_jewel|medal|tassel|"
+                         r"belt_pouch|epaulettes|aiguillette)$")
+
+
 class Entrenador:
     def __init__(self, paths, busy, data_dir, carpeta_pc=lambda: ""):
         self.paths = paths            # () -> (python, main); se puede llamar desde cualquier hilo
@@ -2565,6 +2570,25 @@ class Entrenador:
         return False
 
     @staticmethod
+    def adornos_a_mano(entry, info):
+        """Los adornos chicos que alguien sumó a la ropa de la ficha y ningún entrenamiento de esa LoRA había escrito: el
+        etiquetador no los ve, así que la ropa nueva no los trae (Alina Clover perdía blue_gem y o-ring_belt)."""
+        actual = Path(str(info.get("trabajo_dir") or ""))
+        base = lambda t: str(t).strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")  # noqa: E731
+        escritos, previos = {base(t) for t in [*(info.get("ropa") or []), *(info.get("ropa_negativo") or [])]}, 0
+        if not actual.name:
+            return []
+        for archivo in actual.parent.glob("*/trabajo.json"):
+            previo = (leer_json(archivo) or {}) if archivo.parent != actual else {}
+            if previo.get("archivo") == info.get("archivo") and previo.get("procesado"):
+                previos += 1
+                escritos |= {base(t) for t in previo.get("ropa") or []}
+        if not previos:
+            return []   # sin el entrenamiento anterior no se sabe qué es a mano
+        return [t.strip() for t in str(entry.get("ropa") or "").split(",")
+                if ADORNO_ROPA.search(base(t)) and base(t) not in escritos]
+
+    @staticmethod
     def asignar(info, library, load_catalog):
         load_catalog()
         target = info.get("ficha")
@@ -2707,7 +2731,7 @@ class Entrenador:
             vieja = {pelada(t) for t in str(entry.get("ropa") or "").split(",") if t.strip()}
             nueva = [t for t in info.get("ropa") or [] if t.strip()]
             if nueva and (intacta or vieja < {pelada(t) for t in nueva}):
-                entry["ropa"] = ", ".join(nueva)
+                entry["ropa"] = ", ".join(nueva + Entrenador.adornos_a_mano(entry, info))
             if sacadas:
                 entry["ropa"] = unir_etiquetas(entry.get("ropa") or ", ".join(info.get("ropa") or []),
                                                ", ".join(sacadas))
