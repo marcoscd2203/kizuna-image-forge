@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.220 instalada (23-12, 15:39) y publicada en GitHub (main + release v1.6.220) |
+| PC | 1.6.221 instalada (23-12, 15:57) por otra sesión: la 1.6.220 más medidas por ficha, rama local `integracion/medidas-221` (`build\kif221`), sin subir. En GitHub: 1.6.220 |
 | APK | 2.72 en `datos\movil` (23-12) y dentro del setup 1.6.220 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
