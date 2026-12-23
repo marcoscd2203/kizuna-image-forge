@@ -31,6 +31,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Refinador: «sin medias/guantes», «campera de cuero», «moto», «columpio», «manos en la cadera».
 - [x] Gemini en el refinador (`puente/gemini_refinar.py`): Worker `kizuna-ia` publicado en Cloudflare el 23-12 (versión a45e2046) y contestó de verdad una vez; ese día Gemini estaba saturado (503). Espera 12 s; la respuesta tardía queda en memoria. La APK no muestra todavía el aviso de qué sumó.
 - [x] Elegir entre la LoRA nueva y la anterior (`windows/elegir_lora.py`, `/api/entrenar/elegir`), PC y APK 2.72 (compilada; publicada en `datos\movil`; la elección necesita la PC en la 1.6.217). Probado con una copia, falta verlo en la app instalada.
+- [ ] Generar más rápido con Anima Turbo (pedido del 23-12): medir con la GPU libre carga (codificador y VAE están comprimidos), pasos por segundo y tiempos muertos, y mejorar sin perder calidad. Anima Turbo queda siempre sin comprimir.
 - [ ] Suou Yuki reentrenada: el programa dejó la LoRA anterior (0,522 contra 0,561). El usuario tiene que elegir.
 - [x] La prueba de interfaz de Crear se cerraba a veces con salida 139: era `os._exit` del script de prueba con Qt abierto, después de terminar. No es del programa.
 - [ ] Tanda 1 de LoRA viejas (OK del usuario, unas pocas por noche): Suou Yuki y Hoshimachi Suisei. Las 27 marcadas «antigua» las da `Entrenador.reentrenables`.
