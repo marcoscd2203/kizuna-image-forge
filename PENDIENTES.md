@@ -13,14 +13,22 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.216 instalada (23-12, 03:38) y subida a GitHub ese día (main + release v1.6.216) |
-| APK | 2.71, publicada en `datos\movil` (23-12); «Agregar personaje» necesita la PC en la 1.6.216 |
+| PC | 1.6.219 instalada (23-12, 13:49), sin publicar; en GitHub sigue la 1.6.216 |
+| APK | 2.72 en `datos\movil` (23-12), sin publicar; en GitHub, la 2.71 |
 | Rama | `claude/vigilant-swirles-9f87c3` (worktree `wizardly-satoshi-635f22`) = `main` en GitHub |
 | Fichas vivas | 139 (Lululee Ashford, entrenada el 21-12 desde el celular) |
 | Entrenamientos | Laila, Suou Yuki y Hoshimachi Suisei por entrenar; Alina Clover (Anima + WAI) terminada el 23-12 a las 03:25 |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.219 (23-12-2026, 13:49): instalada en la PC, sin publicar: el entrenador mide cuánto deja cambiar el diseño
+
+- [x] `entrenador/obediencia.py`: al terminar la calibración pinta un vestido, otro color de pelo y una campera, WD mira si aparecen, y la fuerza más alta que los respeta queda en la cabecera de la LoRA (`kif_fuerza_cambios`; los pesos no se tocan, comprobado). Medido: Laila 0,50 (a 1,00 tapaba los cambios) y Suisei 0,70.
+- [x] `puente/comfy.py`: con otra ropa u otro diseño manda la fuerza medida; sin medir, los topes de antes. Con el diseño propio no cambia nada.
+- [x] Confirmado en `datos\comfyui.log`: el motor instalado arranca con «Enabled fp16 accumulation».
+- [ ] `entrenador/medir_loras.py`: medir las 43 LoRA de Anima ya hechas, sin reentrenar (~20 s cada una).
+- [ ] Pelo de Laila sobre fondo blanco: las pruebas sin lugar salen sobre blanco, heredado del dataset.
 
 ## 1.6.218 (23-12-2026): instalada en la PC, sin publicar en GitHub (la 1.6.217 quedó adentro de esta)
 

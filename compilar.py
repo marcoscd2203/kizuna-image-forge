@@ -252,7 +252,8 @@ def stage_setup(fichas=None):
     # apenas se descarga. La ficha conserva la LoRA y su disparador.
     incluidas = ["Romelia-von-Graham.safetensors"]
     entries = [entry for entry in json.loads(source.read_text(encoding="utf-8")) if isinstance(entry, dict)]
-    loras_dir = ROOT / "motor" / "ComfyUI_windows_portable" / "ComfyUI" / "models" / "loras"
+    sub = Path("motor", "ComfyUI_windows_portable", "ComfyUI", "models", "loras")
+    loras_dir = ROOT / sub if (ROOT / sub).is_dir() else data_dir.parent / sub   # en un worktree, el motor instalado
     (stage / "fichas" / "loras").mkdir()
     for name in incluidas:
         if not (loras_dir / name).is_file():

@@ -4,15 +4,16 @@ Estado al **21/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (23/12/2026): 1.6.218 en la PC y APK 2.72 en `datos\movil`, SIN publicar en GitHub (ahí sigue la 1.6.216)
+## 0. ÚLTIMO (23/12/2026): 1.6.219 en la PC y APK 2.72 en `datos\movil`, SIN publicar en GitHub (ahí sigue la 1.6.216)
 
 - Rama `claude/vigilant-swirles-9f87c3`, commits locales sin subir. Publicar (`python compilar.py publicar`) necesita un OK nuevo del usuario.
+- **1.6.219 (23-12):** el entrenador mide hasta qué fuerza la LoRA deja cambiar ropa y pelo (`entrenador/obediencia.py`, metadata `kif_fuerza_cambios`) y el generador la usa solo en esos pedidos (`puente/loras.fuerza_cambios`). `medir_loras.py` mide las ya hechas sin reentrenar.
 - **Velocidad:** en las RTX el motor va con `--fast fp16_accumulation` (`puente/motor.py`): 4,2 s por imagen con Anima Turbo contra 5,3. Las muestras del entrenador también en fp16; los pasos de entrenamiento NO (pérdida nan). Anima Turbo, el codificador y el VAE no se comprimen nunca.
 - **A mano manda** (`puente/a_mano.py`): copia de la ficha sin lo que choca, tope de fuerza de la LoRA (0,6 otro diseño, 0,8 solo escena, con CFG 1), peso 1,4 e `indoors`/`outdoors`. Mirarlo siempre en imágenes: con los prompts solos parecía bien y la LoRA lo tapaba.
 - **Gemini** ayuda en «Refinar idea» por el Worker `kizuna-ia` de Cloudflare (12 s de espera; si está saturado queda el prompt propio).
 - **Entrenador:** retoma y reintenta solo, el segundo intento sigue del primero, conserva la LoRA anterior si es mejor, se elige nueva o anterior en PC y APK, y «Renovar solas las LoRA viejas» está activado (hasta tres por noche).
 - **Entrenadas solo para Anima:** Laila y Hoshimachi Suisei (nueva, 0,048 contra 0,150). Suou Yuki conserva la anterior: falta que el usuario elija mirando las dos.
-- **Ojo:** la carpeta principal tiene código sin guardar de otra sesión (medidas y `puente/proporciones.py`), que no está en la 1.6.218. No pisarlo; integrarlo solo si el usuario lo pide.
+- **Ojo:** la carpeta principal tiene código sin guardar de otra sesión (medidas y `puente/proporciones.py`), que no está en la 1.6.219. No pisarlo; integrarlo solo si el usuario lo pide.
 - Lululee: esta sesión no hizo el cambio de cuerpo para imágenes de playa y bikini; solo fidelidad de cara, pelo y traje oficial.
 
 ## 0. Anterior (23/12/2026): 1.6.216 + APK 2.71 instaladas y publicadas
