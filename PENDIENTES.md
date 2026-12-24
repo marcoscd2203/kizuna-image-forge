@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.227 instalada (23-12, 21:13) y publicada en GitHub; en GitHub sigue la v1.6.225 |
+| PC | 1.6.228 instalada (23-12, 21:54), sin publicar; en GitHub, la 1.6.227; en GitHub sigue la v1.6.225 |
 | APK | 2.74 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
@@ -23,6 +23,10 @@
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
 ## 1.6.228 (23-12-2026): cuerpo entero sin cara de fondo
+
+- [x] Instalada el 23-12 a las 21:54 y verificada (puente 200, 141 fichas, APK 2.74).
+- [ ] Publicar la 1.6.228 en GitHub: necesita un OK del usuario.
+- [ ] Takanashi Kiara: entrenando su LoRA para Anima (pedido del usuario; respaldo `personajes.json.antes-kiara`). Al terminar: revisar ficha, probar, mandar imágenes sueltas y respaldar en D:.
 
 - [x] `autocontrol.cuerpo_entero`: Suisei de cuerpo entero salía con su propia cara gigante detrás. En Anima, con un solo personaje, se sacan los detalles finos del ojo y, sin lugar elegido, va «indoors»; lo escrito a mano queda. Nueve uniformes de Suisei rehechos sin la cara. Prueba: `pruebas/test_cuerpo_entero.py`.
 - [x] Sakura Miko (VTuber) entrenada el 23-12 (Anima, fuerza 1,0, 55 imágenes, 800 pasos): ficha nueva `44e5ce26d05b`, 12 trajes, seis pruebas enviadas y respaldo en D: hecho.

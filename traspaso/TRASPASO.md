@@ -14,7 +14,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
 - 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
 - 1.6.225 + APK 2.73 instaladas y publicadas el 23-12 (v1.6.225): el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
-- Después de la 1.6.227, en código sin compilar: `autocontrol.cuerpo_entero` (cara gigante detrás del personaje).
+- 1.6.228 instalada el 23-12, SIN publicar: `autocontrol.cuerpo_entero` (cara gigante detrás del personaje) y el traje de miko como ropa en el entrenador. Sakura Miko con LoRA propia.
 - 1.6.227 instalada y PUBLICADA el 23-12 (APK 2.74; incluye la 1.6.226, que no se publicó aparte): nueve «Militar · …» y catorce «Casual · … con minifalda», sorteo de vestimenta sin repetir (`escena.draw_outfit`), trajes alternativos del entrenador (`imagenes_web.outfit_name`) y figura conservada al reentrenar (`proporciones.actualizar(conservar=True)`). Louise con LoRA propia.
 - 1.6.226 + APK 2.74 instaladas el 23-12, SIN publicar: la ropa escrita a mano reemplaza el traje (`puente/a_mano.py`) y trece vestimentas «Idol · militar con minifalda» (`escena_catalogo.py`; LoRA a 0,6 como mucho, `TRAJE_ARMADO` en `comfy.py`).
 - Entrenar con el programa abierto: no relee `cola.json` hasta reabrirse; `build\entrenar_louise.py` prepara y lanza, y el programa arma la ficha.
