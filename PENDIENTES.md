@@ -34,10 +34,12 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Amelia: probar el traje de detective completo cuando la placa quede libre.
 - [ ] Ninomae Ina'nis y Shirakami Fubuki entrenando (`build/encadenar.py`): revisión, envío y respaldo en D: de las tres.
 
-## 1.6.231 (en preparación): instalarla cuando terminen Ina'nis y Fubuki (OK del usuario, 24-12); publicar necesita otro OK
+## 1.6.231 (en preparación): instalarla cuando terminen Ina'nis y Fubuki (OK del usuario, 24-12)
 
 - [x] APK 2.75: con el programa cerrado, el botón de encendido ofrece «Programa y motor» o «Solo el programa» (`elegirApertura`); también en el menú del logo y Ajustes, y el menú suma «Apagar el programa» con el motor apagado. Compila; `pruebas/test_abrir_sin_motor.py`. Instalar con `--recompilar`, para que la APK llegue a `datos\movil`.
 - [ ] Ver el menú nuevo en el celular (lo prueba el usuario).
+- [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
+- [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, envío y respaldo.
 - [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón
