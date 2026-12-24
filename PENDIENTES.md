@@ -13,16 +13,16 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.226 instalada (23-12, 20:30), sin publicar; en GitHub sigue la v1.6.225 |
+| PC | 1.6.227 instalada (23-12, 21:13), sin publicar; en GitHub sigue la v1.6.225 |
 | APK | 2.74 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
-| Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière en curso; Hoshimachi Suisei, si el usuario quiere |
+| Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière terminada el 23-12 (Anima); Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## Próxima versión (1.6.227): en código, sin compilar
+## 1.6.227 (23-12-2026): uniformes, casuales y vestimenta al azar
 
 - [x] Nueve vestimentas «Militar · … con minifalda» sin estilo idol (pedido del usuario): ejército de gala, marina de guerra, fuerza aérea, combate, camuflaje desértico, fuerzas especiales, piloto de caza, médica militar y cadete.
 - [x] Vestimenta al azar en cada imagen (pedido del usuario): «Militar con minifalda (aleatorio)» y «🎲 Aleatorio», que ya existía, sortean con `escena.draw_outfit`: no repiten las últimas, no sacan el traje oficial y la fuerza de la LoRA se decide con la ropa que salió. Prueba en `pruebas/test_vestimenta_al_azar.py`.
@@ -33,7 +33,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Louise de La Vallière con LoRA propia (Anima, fuerza 1,0, fidelidad 0,026). Ficha corregida: talle, broche fuera de los rasgos y dos «trajes» falsos. Respaldo `personajes.json.antes-louise-ajuste`.
 - [ ] Louise: con el uniforme de cadete la capa todavía aparece en algunas imágenes.
 - [ ] Hoshimachi Suisei tiene en la ficha «trajes» que son accesorios (Earrings, Black pantyhose, Blue necktie): sacarlos si el usuario quiere.
-- [ ] Instalar la 1.6.227 (OK del usuario del 23-12, sin publicar).
+- [x] Instalada el 23-12 a las 21:13 y verificada (puente 200, 140 fichas). Respaldo en D: al día con Tenka, Yuki y Louise.
+- [ ] Publicar la 1.6.227 en GitHub: necesita un OK nuevo.
 
 ## 1.6.226 + APK 2.74 (23-12-2026): la ropa pedida reemplaza el traje
 
@@ -41,9 +42,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] «Idol · estilo militar de gala» decía solo «military-inspired formal idol costume» y la LoRA rellenaba con su traje: ahora va prenda por prenda y con colores (18 imágenes de Tenka y Yuki; con eso no hace falta bajar la fuerza).
 - [x] Trece vestimentas «Idol · militar con minifalda …» (cinco colores y ocho diseños: marina, aviadora, camuflaje, húsar, oficial con abrigo, gótica, banda de desfile, futurista) para cualquier personaje (pedido del usuario), probadas con Miku, Louise, Tenka, Yuki, Sakiko y Marin. La LoRA del personaje va a 0,6 como mucho (`TRAJE_ARMADO`): con más se mezclaba con el traje propio si compartían colores.
 - [ ] Otras vestimentas de `escena_catalogo.py` igual de vagas: revisarlas y describirlas por prendas.
-- [ ] Louise de La Vallière: entrenar su propia LoRA (pedido del usuario, Anima), con `build/entrenar_louise.py` y el programa abierto, que arma la ficha `2ad493ae86db`. Respaldo `personajes.json.antes-louise-propia`. En curso.
 - [x] Instalada el 23-12 a las 20:30 y verificada (puente 200, 140 fichas, APK 2.74 en `datos\movil`).
-- [ ] Publicar en GitHub: necesita otro OK.
 
 ## 1.6.225 + APK 2.73 (23-12-2026): el entrenador sigue con el programa apagado; instalada y publicada
 
