@@ -26,7 +26,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] Al abrir el programa se retoma el entrenamiento que cortó un apagado o reinicio de la PC (hasta 5 veces, una semana), y un número de proceso reutilizado por Windows no pasa por entrenamiento (`procesos.sigue`). Pruebas: `pruebas/test_retomar_apagon.py`; falta verlo con un apagado real.
 - [x] Instalada (23:03, puente 200, 142 fichas) y publicada con APK 2.74: huellas iguales, descargas 200, `releases/latest` = v1.6.229.
-- [ ] Hakos Baelz: entrenando su LoRA para Anima (pedido del usuario; respaldo `personajes.json.antes-baelz`). Al terminar: revisar ficha, probar, mandar imágenes sueltas y respaldar en D:.
+- [x] Hakos Baelz entrenada (Anima, fuerza 1,0, 49 imágenes): ficha nueva `568506187a6e` sin correcciones, cinco pruebas enviadas y respaldo en D: hecho.
 - [ ] La PC tuvo 9 apagados bruscos desde el 27-11-2026, sin pantalla azul: el usuario tiene que revisar corriente, fuente y cable.
 
 ## 1.6.228 (23-12-2026): cuerpo entero sin cara de fondo
