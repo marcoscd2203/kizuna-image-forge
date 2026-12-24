@@ -17,3 +17,23 @@ class Fichas(unittest.TestCase):
         self.assertEqual((m["altura"],m["cintura"]), (168,63))
         self.assertEqual(set(m["estimadas"]), {"busto","cadera"})
         self.assertEqual(completar_ficha(e, base), m)
+
+    def test_entrenador_guarda_en_medidas(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from puente.biblioteca import Library
+        from windows.entrenamiento import Entrenador
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Entrenador, "poner_retrato", return_value=True), patch.object(Entrenador, "diseno_del_anime"):
+            ruta = Path(tmp)
+            info = dict(carpeta=tmp, nombre="Prueba", ficha="nueva", archivo="prueba.safetensors", disparador="prueba")
+            medidas = dict(altura=165, busto=85, cintura=60, cadera=89)
+            for datos in (medidas, {"altura":165}):
+                (ruta/"medidas.json").write_text(json.dumps(datos), encoding="utf8")
+                resultado = Entrenador.asignar(info, Library(ruta), lambda: None)
+                fichas = Library(ruta).characters()
+                self.assertEqual(len(fichas), 1, resultado)
+                info["ficha"] = fichas[0]["id"]
+                for campo, valor in medidas.items():
+                    self.assertEqual(fichas[0]["medidas"].get(campo), valor, resultado)
