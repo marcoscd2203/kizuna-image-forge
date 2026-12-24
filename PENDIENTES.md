@@ -34,7 +34,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Amelia: probar el traje de detective completo cuando la placa quede libre.
 - [ ] Ninomae Ina'nis y Shirakami Fubuki entrenando (`build/encadenar.py`): revisión, envío y respaldo en D: de las tres.
 
-## Próxima versión (solo local, sin compilar)
+## 1.6.231 (en preparación): instalarla cuando terminen Ina'nis y Fubuki (OK del usuario, 24-12); publicar necesita otro OK
 
 - [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
