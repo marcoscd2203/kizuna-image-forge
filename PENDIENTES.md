@@ -40,7 +40,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] El usuario abrió solo el programa desde la APK 2.75 (24-12, 01:44).
 - [x] 1.6.232 + APK 2.76 (apagar solo el motor) instalada el 24-12 a las 01:48. Falta publicarla.
 - [x] 1.6.233 + APK 2.77 instalada el 24-12 a la 01:54 (`--sin-motor`; la actualización de la APK no se traba). Publicación autorizada, subiendo.
-- [ ] 1.6.234: carpeta `datos\entrenamientos\agregar` (`entrenamiento.pedir`): el programa abierto suma personajes a la cola sin reiniciarse. Pruebas OK; se instala sola al terminar Nene. Publicar: falta el OK.
+- [ ] 1.6.234: carpeta `datos\entrenamientos\agregar` (`entrenamiento.pedir`): el programa abierto suma personajes a la cola sin reiniciarse. Se instala sola al terminar Nene y después se publica (autorizado).
+- [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
+- [ ] Más velocidad, a medir con la placa libre: AdamW `fused`, menos esperas por la pérdida en pantalla y tope de pasos (hoy cantidad × 13) apoyado en el segundo intento. Nada de esto si baja el parecido.
 - [ ] Entrenar Moona (empezó 02:03), Nene y Houshou Marine (en `cola-guardada.json`, entra al reabrirse); comparar con el arte oficial, mandar imágenes y respaldar en D:.
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
