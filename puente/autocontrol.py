@@ -158,6 +158,28 @@ def ojos_vivos(positivo, negativo, familia="anima"):
     return positivo, negativo
 
 
+# De cuerpo entero los detalles finos del ojo no se ven y piden un primer plano: Suisei salía parada delante de su
+# propia cara gigante. Medido el 23-12-2026: sin ellos y con un lugar cualquiera, desaparece.
+DETALLE_OJO = re.compile(r"^(?:eyelashes|long_eyelashes|thick_eyelashes|eye_reflection|sparkling_eyes|"
+                         r"(?:star|heart|symbol|flower)s?_in_eyes?|(?:star|heart|symbol)-shaped_pupils|deep_[a-z]+_eyes)$")
+CON_LUGAR = re.compile(r"background|\b(?:indoors|outdoors)\b", re.IGNORECASE)
+
+
+def cuerpo_entero(positivo, escritas=(), lugar=True):
+    """Una toma de cuerpo entero, sin lo que la vuelve primer plano. escritas: lo que el usuario puso a mano, que queda.
+    lugar: la escena ya dice dónde está; sin eso, «indoors»."""
+    partes = [p.strip() for p in positivo.split(",") if p.strip()]
+    nombre = lambda t: to_tag(t.strip(" ()").split(":")[0])  # noqa: E731
+    etiquetas = {nombre(p) for p in partes}
+    if "full_body" not in etiquetas:
+        return positivo
+    escritas = {nombre(t) for t in escritas}
+    partes = [p for p in partes if nombre(p) in escritas or not DETALLE_OJO.match(nombre(p))]
+    if not lugar and not CON_LUGAR.search(positivo):
+        partes.append("indoors")
+    return ", ".join(partes)
+
+
 def aplicar(positivo, negativo, refuerzos, extra_negativo):
     """Lo aprendido, sin ir contra lo que pide esta imagen: una prenda de Escena no va al negativo porque a la ficha le
     sobre en su traje, y el cuerpo entero se refuerza solo si esta imagen lo pide (no con «Primer plano» o sentada)."""

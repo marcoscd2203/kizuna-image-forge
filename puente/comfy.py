@@ -550,6 +550,12 @@ class Comfy:
                     wrong, spare = gemini_pulido.aprendido(Path(self.store).parent, picked[0], family)
                     if wrong or spare:
                         pos, neg = gemini_pulido.aplicar(pos, neg, wrong, spare, boosts)
+                if len(picked) == 1 and family == "anima":
+                    de_ficha = {to_tag(part) for part in split(character_text)}
+                    a_mano_puesto = [part for part in split(positive) if to_tag(part) not in de_ficha]
+                    # algo escrito a mano puede ser un lugar: ahí no se agrega ninguno
+                    pos = autocontrol.cuerpo_entero(pos, a_mano_puesto, lugar=bool(a_mano_puesto) or any(
+                        each_scene.get(key) for key in ("fondo", "contexto", "clima", "luz", "efectos")))
                 if picked:
                     identidades = []
                     for ficha in picked:

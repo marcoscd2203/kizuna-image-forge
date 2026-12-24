@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.227 instalada (23-12, 21:13), sin publicar; en GitHub sigue la v1.6.225 |
+| PC | 1.6.227 instalada (23-12, 21:13) y publicada en GitHub; en GitHub sigue la v1.6.225 |
 | APK | 2.74 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
@@ -21,6 +21,11 @@
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## Próxima versión: en código, sin compilar
+
+- [x] `autocontrol.cuerpo_entero`: Suisei de cuerpo entero salía con su propia cara gigante detrás. En Anima, con un solo personaje, se sacan los detalles finos del ojo y, sin lugar elegido, va «indoors»; lo escrito a mano queda. Nueve uniformes de Suisei rehechos sin la cara. Prueba: `pruebas/test_cuerpo_entero.py`.
+- [ ] Sakura Miko (VTuber): entrenando su LoRA para Anima desde el 23-12 a las 21:23 (pedido del usuario; respaldo `personajes.json.antes-miko`). Al terminar: revisar ficha, probar, mandar imágenes sueltas y rehacer el respaldo de D:.
 
 ## 1.6.227 (23-12-2026): uniformes, casuales y vestimenta al azar
 
@@ -32,9 +37,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Reentrenar conserva el talle de la ficha sin copa oficial (`actualizar(conservar=True)`), y lo que ya estaba en la ropa no vuelve como rasgo.
 - [x] Louise de La Vallière con LoRA propia (Anima, fuerza 1,0, fidelidad 0,026). Ficha corregida: talle, broche fuera de los rasgos y dos «trajes» falsos. Respaldo `personajes.json.antes-louise-ajuste`.
 - [ ] Louise: con el uniforme de cadete la capa todavía aparece en algunas imágenes.
-- [ ] Hoshimachi Suisei tiene en la ficha «trajes» que son accesorios (Earrings, Black pantyhose, Blue necktie): sacarlos si el usuario quiere.
+- [x] Hoshimachi Suisei: sacado «Earrings»; «Black pantyhose» y «Blue necktie» eran conjuntos completos y pasaron a «Oficina con falda tubo» y «Camisa y falda a cuadros» (ficha viva; respaldo `personajes.json.antes-suisei-trajes`).
 - [x] Instalada el 23-12 a las 21:13 y verificada (puente 200, 140 fichas). Respaldo en D: al día con Tenka, Yuki y Louise.
-- [ ] Publicar la 1.6.227 en GitHub: necesita un OK nuevo.
+- [x] Publicada en GitHub con APK 2.74 (OK del usuario): huellas iguales a las locales, descargas 200, `releases/latest` = v1.6.227.
 
 ## 1.6.226 + APK 2.74 (23-12-2026): la ropa pedida reemplaza el traje
 
