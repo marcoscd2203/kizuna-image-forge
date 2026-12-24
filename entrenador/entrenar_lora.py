@@ -2760,7 +2760,8 @@ def sin_ojos_repetidos(rasgos):
     reparten al azar entre los ojos (Pamiat Merkuria tenía «purple_eyes» y «pink_eyes»)."""
     if any("heterochromia" in t.lower() for t in rasgos):
         return rasgos
-    ojos = [t for t in rasgos if clave(t).endswith("_eyes") and color_de(clave(t))]
+    # el gris, el negro y el blanco también son colores: Ina'nis quedaba con «blue_eyes» y «grey_eyes» (24-12-2026)
+    ojos = [t for t in rasgos if re.fullmatch(r"(?:%s)_eyes" % "|".join(COLORES_ROPA), clave(t))]
     return [t for t in rasgos if t not in ojos[1:]]
 
 

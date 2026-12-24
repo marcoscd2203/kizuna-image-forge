@@ -54,6 +54,12 @@ class Rasgos(unittest.TestCase):
         self.assertIn("red_bow", negados)
 
 
+class Ojos(unittest.TestCase):
+    def test_un_solo_color_tambien_con_gris(self):
+        self.assertEqual(el.sin_ojos_repetidos(["blue_eyes", "closed_eyes", "grey_eyes"]), ["blue_eyes", "closed_eyes"])
+        self.assertEqual(len(el.sin_ojos_repetidos(["blue_eyes", "grey_eyes", "heterochromia"])), 3)
+
+
 class Etiqueta(unittest.TestCase):
     def test_una_etiqueta_vacia_pasa_a_la_vigente(self):
         from unittest import mock
