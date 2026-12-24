@@ -4,9 +4,9 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (24/12/2026, 05:00): 1.6.239 instalada y publicada (APK 2.77); trajes del entrenador en la rama, sin compilar
+## 0. ÚLTIMO (24/12/2026, 05:03): 1.6.240 instalada y publicada (APK 2.77)
 
-- Trajes alternativos (sin versión todavía): `trajes_hoja.prendas_propias`, `sitio_oficial.con_nombres` y `escena` (`SHORT_HAIR`, `HAIR_ADORNS`); prueba `pruebas/test_trajes_propios.py`. Probado y descartado: pesos automáticos (no cambian nada) y bajar la fuerza de la LoRA (no hizo falta).
+- 1.6.240 (c159bf0), trajes alternativos: `trajes_hoja.prendas_propias`, `sitio_oficial.con_nombres` y `escena` (`SHORT_HAIR`, `HAIR_ADORNS`); prueba `pruebas/test_trajes_propios.py`. Probado y descartado: pesos automáticos (no cambian nada) y bajar la fuerza de la LoRA (no hizo falta).
 
 - Rama `claude/version-1.6.223`, sale de `integracion/medidas-221` más los documentos de `main`.
 - Medidas por ficha en `puente/proporciones.py` (`combinar`, `actualizar`, `cuerpo_por_medidas`), campo `medidas`.

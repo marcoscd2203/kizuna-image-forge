@@ -9,11 +9,11 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 05:00)
+## Estado (24 de diciembre de 2026, 05:03)
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.239** instalada, publicada y verificada (descargas 200, huellas iguales, última). Lo del entrenador de trajes está en el código de la rama, SIN compilar ni instalar: necesita OK |
+| PC | **1.6.240** instalada (04:51), publicada y verificada: descargas 200, huellas iguales, última |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149, con Houshou Marine corregida (24-12); copia previa `personajes.json.antes-marine-sin-parche` |
@@ -59,7 +59,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Error corregido: `con_nombres` pisaba las etiquetas del traje principal y el largo de pelo propio de cada traje (corto de Moona, Nene y Marine) nunca llegaba a la ficha.
 - [x] Escena: un traje con pelo corto saca las coletas de la ficha, y si trae adornos de pelo, también los de siempre.
 - [x] Moona (idol con capa) y Nene (jiangshi e idol rosa) corregidos en su ficha y respaldados.
-- [ ] Preparar, instalar y publicar la próxima versión (1.6.240) con esto: pide OK.
+- [x] 1.6.240 con esto, instalada, publicada y verificada.
 - [ ] Verlo en un entrenamiento nuevo completo, y en una hoja de personaje real (hoy ningún dataset tiene una; se probó con una armada).
 - [x] Trajes con peinado propio: `sitio_oficial.peinado` lo anota al entrenar y `condition_scene` saca el largo y el peinado de la ficha.
 - [x] 1.6.231 a 1.6.233 publicadas en GitHub (24-12).
