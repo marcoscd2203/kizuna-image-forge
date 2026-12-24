@@ -9,11 +9,11 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 04:34)
+## Estado (24 de diciembre de 2026, 05:00)
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.239** instalada (04:32, comprobada; se reabrió sola). Código en `main`; la release se está subiendo: confirmar «TERMINADO» en `build\kif221\build\instalar-publicar-239.log`. La 1.6.238 está publicada y verificada |
+| PC | **1.6.239** instalada, publicada y verificada (descargas 200, huellas iguales, última). Lo del entrenador de trajes está en el código de la rama, SIN compilar ni instalar: necesita OK |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149, con Houshou Marine corregida (24-12); copia previa `personajes.json.antes-marine-sin-parche` |
@@ -44,7 +44,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] 1.6.238 publicada: descargas 200 y huellas iguales.
 - [x] El programa no se reabría si dos actualizaciones se instalaban seguidas (24-12, 04:15). `actualizador.headless` espera ahora al que arranca, se cierra o se instala (`_esperar_transicion`, `procesos.con_nombre`) y, si está colgado, reabre el puente. Prueba: `pruebas/test_reabrir.py`.
 - [x] 1.6.239 con ese arreglo, instalada (04:32).
-- [ ] 1.6.239 en GitHub (OK del usuario): confirmar descargas 200, huellas iguales y que sea la última.
+- [x] 1.6.239 publicada y verificada.
 - [ ] Ver el arreglo en un caso real: dos versiones seguidas.
 - [x] 1.6.234 instalada (03:34) y publicada: huellas iguales y descargas 200. Suma personajes a la cola con el programa abierto (`datos\entrenamientos\agregar`, `entrenamiento.pedir`).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
@@ -55,7 +55,12 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Nene entrenada (fuerza 1,0, 1.700 pasos, fidelidad 0,026) y sus siete trajes con peinado, probados. Flojos: pelo corto y sombrero del jiangshi, patines del idol rosa.
 - [x] Houshou Marine: imágenes enviadas, ficha sin parche (pedido del usuario) con un ojo rojo y otro amarillo, y sus nueve trajes completos con peinado, probados.
 - [x] Marine: capitana de gala, oficinista y kimono marinero mejorados, probados y respaldados. Las etiquetas que comparten varios trajes (`off_shoulder`, `gold_trim`, `red_ascot`, `obi`) traían el traje original: hay que nombrar el color y la forma de cada prenda.
-- [ ] Que el entrenador haga eso solo: sacar de cada traje las etiquetas que también describen al original y no lo distinguen. Sirve para el idol con capa de Moona y el jiangshi de Nene.
+- [x] El entrenador describe cada traje por lo que lo distingue del principal (`entrenador/trajes_hoja.prendas_propias`): saca lo compartido, suma lo propio que WD ve con poca seguridad, pone color a las prendas genéricas, conserva la forma del torso y agrega el tono general (`pink_theme`). Sirve para la página oficial y para las hojas de personaje.
+- [x] Error corregido: `con_nombres` pisaba las etiquetas del traje principal y el largo de pelo propio de cada traje (corto de Moona, Nene y Marine) nunca llegaba a la ficha.
+- [x] Escena: un traje con pelo corto saca las coletas de la ficha, y si trae adornos de pelo, también los de siempre.
+- [x] Moona (idol con capa) y Nene (jiangshi e idol rosa) corregidos en su ficha y respaldados.
+- [ ] Preparar, instalar y publicar la próxima versión (1.6.240) con esto: pide OK.
+- [ ] Verlo en un entrenamiento nuevo completo, y en una hoja de personaje real (hoy ningún dataset tiene una; se probó con una armada).
 - [x] Trajes con peinado propio: `sitio_oficial.peinado` lo anota al entrenar y `condition_scene` saca el largo y el peinado de la ficha.
 - [x] 1.6.231 a 1.6.233 publicadas en GitHub (24-12).
 - [x] Trajes de la página oficial de hololive (`puente/sitio_oficial.py`, `trajes_hoja.py --oficiales`, `_sitio_oficial`): el principal entra como `oficial-web-principal-*` y manda en la ropa; los otros, como `captura-oficial-traje-*` y en «trajes-hoja.json». Probado con Nene y Fubuki; falta verlo en un entrenamiento entero (Moona y Nene).

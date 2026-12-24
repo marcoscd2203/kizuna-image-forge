@@ -113,11 +113,11 @@ def con_nombres(trajes, base=()):
     from puente.imagenes_web import OUTFIT_BASICS, outfit_name
     lineas, nombres, usados = [], {}, set()
     for archivo, prendas, etiquetas in trajes:
-        base = nombre = (outfit_name([*prendas, *etiquetas]) or next(
+        raiz = nombre = (outfit_name([*prendas, *etiquetas]) or next(
             (titulo for clave, titulo in OUTFIT_BASICS if any(clave in t for t in prendas)), "Traje oficial"))
         n = 2
         while nombre in usados:
-            nombre, n = f"{base} {n}", n + 1
+            nombre, n = f"{raiz} {n}", n + 1
         usados.add(nombre)
         nombres[archivo] = nombre
         lineas.append(f"{nombre}: {', '.join([*prendas, *(peinado(etiquetas, base) if base else ())])}")

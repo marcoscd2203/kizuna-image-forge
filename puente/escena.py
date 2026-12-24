@@ -440,6 +440,8 @@ TIED_NEGATIVE = ("hair up", "ponytail", "hair bun", "twintails", "braid", "hair 
 # Lo que ata el pelo (los moños de Miku son su «hair ornament»): con el pelo suelto también sale de la ficha.
 HAIR_TIES = {"hair_ornament", "hair_ribbon", "hair_bow", "hair_tie", "hair_bobbles", "scrunchie", "hair_scrunchie",
              "hair_rings", "hair_ornaments", "hairclip", "hair_tubes", "hair_bell", "hair_beads"}
+HAIR_ADORNS = HAIR_TIES | {"hair_flower", "bun_cover", "star_hair_ornament", "crescent_hair_ornament"}
+SHORT_HAIR = {"short_hair", "very_short_hair", "bob_cut", "pixie_cut"}
 # Pelo mojado y suelto al bañarse: va pegado al pelo de la ficha y pesa más que el peinado que trae
 # el nombre del personaje o su LoRA (Miku sin coletas).
 LOOSE_HAIR = {"hair_down": 1.4, "wet_hair": 1.3}
@@ -1696,12 +1698,15 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     replace_outfit = ("ropa" in selected and choices["ropa"] not in ORIGINAL_OUTFITS) or user_outfit or undress
     original = tag_set(original_outfit) - asked if replace_outfit else set()
     user_hair = {_hair_kind(tag) for tag in user} - {None}
-    restyled = False
+    restyled = readorned = False
     if choices.get("ropa") == CUSTOM_OUTFIT:
         # el traje que trae su peinado (Moona, pelo corto con el blazer) le gana al largo y al peinado de la ficha
         outfit_hair = tag_set(selected.get("ropa", ""))
         user_hair |= {_hair_kind(tag) for tag in outfit_hair} & {"largo", "peinado"}
-        restyled = any(TIED_HAIR.search(tag) for tag in outfit_hair)
+        # con el pelo corto del traje, las coletas de la ficha lo volvían a alargar (Nene de jiangshi, 24-12-2026)
+        restyled = bool(outfit_hair & SHORT_HAIR) or any(TIED_HAIR.search(tag) for tag in outfit_hair)
+        # y si trae sus propios adornos de pelo, los del peinado de siempre no van encima
+        readorned = restyled and bool(outfit_hair & HAIR_ADORNS)
     user_tied = any(TIED_HAIR.search(tag) for tag in user)
     if user_tied and "hair_down" in required:  # escribiste un peinado atado: le gana al pelo suelto de la escena
         for key in selected:
@@ -1736,7 +1741,8 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if replace_outfit and "hair" not in tag and (
                     OUTFIT_REMNANT.search(tag) or (not original_outfit.strip() and LOOSE_TRIM.search(tag))):
                 continue
-            if _hair_kind(tag) in user_hair or (restyled and TIED_HAIR.search(tag)):
+            if _hair_kind(tag) in user_hair or (restyled and TIED_HAIR.search(tag)) or (
+                    readorned and tag in HAIR_ADORNS):
                 continue  # el usuario pidió otro peinado / color: el de la ficha sale
             if gaze_away and tag in {"looking_at_viewer", "eye_contact"}:
                 continue  # mira hacia otro lado: nada de mirar a cámara
