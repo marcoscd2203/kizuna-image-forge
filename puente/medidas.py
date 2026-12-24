@@ -30,7 +30,7 @@ ERRORES = (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, Typ
 TRES_BWH = re.compile(r"(?:\b|(?<=[^\x00-\x7f]))B\s*[:.]?\s*(\d{2,3}(?:\.\d)?)\s*(?:cm)?\s*(?:\([A-K]\))?\s*[-/,;·|\s]+\s*W\s*[:.]?\s*(\d{2,3}(?:\.\d)?)"
                       r"\s*(?:cm)?\s*[-/,;·|\s]+\s*H\s*[:.]?\s*(\d{2,3}(?:\.\d)?)", re.IGNORECASE)
 # «three sizes = 86-57-83», «measurements: 86–57–83 cm»
-TRES_NUM = re.compile(r"(?:three[ _-]?sizes?|measurements?|3[ _-]?sizes|スリーサイズ|bwh|tres[ _]medidas)\W{0,12}"
+TRES_NUM = re.compile(r"(?:three[ _-]?sizes?|measurements?|3[ _-]?sizes|スリーサイズ|三围|三圍|쓰리사이즈|bwh|tres[ _]medidas)\W{0,12}"
                       r"(\d{2,3}(?:\.\d)?)\s*(?:cm)?\s*[-–/,·]\s*(\d{2,3}(?:\.\d)?)\s*(?:cm)?\s*[-–/,·]\s*"
                       r"(\d{2,3}(?:\.\d)?)", re.IGNORECASE)
 SUELTA = {"busto": re.compile(r"(?:\|\s*|\b)(?:bust|busto|バスト)\s*[:=]\s*(\d{2,3}(?:\.\d)?)", re.IGNORECASE),
@@ -69,7 +69,7 @@ def leer_medidas(texto):
     texto = _limpio(texto).replace("：", ":").replace("／", "/")
     salida = {}
     # Mantener separadas las cifras aproximadas para dar prioridad a datos publicados sin estimación.
-    aprox = re.compile(r"\b(?:about|approximately|approx\.?|aprox\.?|aproximadamente|estimated|estimadas?|unos)\s*|[~≈約]", re.I)
+    aprox = re.compile(r"\b(?:about|approximately|approx\.?|aprox\.?|aproximadamente|estimated|estimadas?|unos|推定|推算|추정)\s*|[~≈約]", re.I)
     estimadas = [linea for linea in texto.splitlines() if aprox.search(linea) and re.search(r"\d", linea)]
     if estimadas:
         exactas = leer_medidas("\n".join(l for l in texto.splitlines() if l not in estimadas))

@@ -25,6 +25,50 @@ OFICIALES = {
     'Horikita Suzune': (79,54,79,COTE),
 }
 SECUNDARIAS = {
+    'Chisato Nishikigi': (90, 59, 90, 'https://zundad.com/licoreco-chisato-bust/'),
+    'Kanon Shibuya': (90, 59, 84, 'https://lovelivematocha.com/blog-entry-52770.html'),
+
+    'Cissia': (67.2, 42.5, 77.1, 'https://ezer.dmqf.me/zzz_body_data.html'),
+    'Megurine Luka': (84, 58, 84, 'https://blog.livedoor.jp/caitsiths/archives/2121120.html'),
+    'Kagamine Rin': (75, 61, 88, 'https://blog.livedoor.jp/caitsiths/archives/2121120.html'),
+
+    'Ruiko Saten': (79, 58, 80, 'https://srw.m.wiki.cre.jp/wiki/%E4%BD%90%E5%A4%A9%E6%B6%99%E5%AD%90'),
+    'Kasumi Toyama': (86, 59, 93, 'https://m.dcinside.com/board/bang_dream/4959301'),
+    'Tae Hanazono': (80, 61, 96, 'https://m.dcinside.com/board/bang_dream/4959301'),
+    'Rimi Ushigome': (78, 56, 89, 'https://m.dcinside.com/board/bang_dream/4959301'),
+    'Sāya Yamabuki': (88, 59, 94, 'https://m.dcinside.com/board/bang_dream/4959301'),
+    'Arisa Ichigaya': (95, 58, 97, 'https://m.dcinside.com/board/bang_dream/4959301'),
+    'Ran Mitake': (90, 58, 92, 'https://m.dcinside.com/board/bang_dream/4959727'),
+    'Moca Aoba': (84, 58, 94, 'https://m.dcinside.com/board/bang_dream/4959727'),
+    'Himari Uehara': (97, 61, 96, 'https://m.dcinside.com/board/bang_dream/4959727'),
+    'Tomoe Udagawa': (83, 61, 95, 'https://m.dcinside.com/board/bang_dream/4959727'),
+    'Tsugumi Hazawa': (81, 59, 90, 'https://m.dcinside.com/board/bang_dream/4959727'),
+    'Hina Hikawa': (84, 58, 94, 'https://m.dcinside.com/board/bang_dream/4960633'),
+    'Chisato Shirasagi': (80, 55, 94, 'https://m.dcinside.com/board/bang_dream/4960633'),
+    'Maya Yamato': (90, 61, 97, 'https://m.dcinside.com/board/bang_dream/4960633'),
+    'Eve Wakamiya': (89, 60, 93, 'https://m.dcinside.com/board/bang_dream/4960633'),
+    'Sayo Hikawa': (77, 58, 96, 'https://m.dcinside.com/board/bang_dream/4960980'),
+    'Ako Udagawa': (73, 53, 88, 'https://m.dcinside.com/board/bang_dream/4960980'),
+    'Rinko Shirokane': (98, 59, 98, 'https://m.dcinside.com/board/bang_dream/4960980'),
+    'Kokoro Tsurumaki': (88, 58, 94, 'https://m.dcinside.com/board/bang_dream/4961564'),
+    'Hagumi Kitazawa': (76, 54, 94, 'https://m.dcinside.com/board/bang_dream/4961564'),
+    'Kanon Matsubara': (86, 58, 96, 'https://m.dcinside.com/board/bang_dream/4961564'),
+    'Mashiro Kurata': (88, 57, 95, 'https://m.dcinside.com/board/bang_dream/4962284'),
+    'Tōko Kirigaya': (86, 58, 96, 'https://m.dcinside.com/board/bang_dream/4962284'),
+    'Nanami Hiromachi': (84, 57, 95, 'https://m.dcinside.com/board/bang_dream/4962284'),
+    'Tsukushi Futaba': (74, 53, 91, 'https://m.dcinside.com/board/bang_dream/4962284'),
+    'Rui Yashio': (101, 62, 100, 'https://m.dcinside.com/board/bang_dream/4962284'),
+    'Rei Wakana': (88, 61, 98, 'https://m.dcinside.com/board/bang_dream/4966512'),
+    'Rokka Asahi': (79, 57, 94, 'https://m.dcinside.com/board/bang_dream/4966512'),
+    'Masuki Satō': (87, 60, 99, 'https://m.dcinside.com/board/bang_dream/4966512'),
+    'Reona Nyūbara': (78, 59, 94, 'https://m.dcinside.com/board/bang_dream/4966512'),
+    'Chiyu Tamade': (69, 51, 81, 'https://m.dcinside.com/board/bang_dream/4966512'),
+    'Tomori Takamatsu': (85, 56, 95, 'https://gall.dcinside.com/mgallery/board/view/?id=bang_dream&no=4974146'),
+    'Anon Chihaya': (79, 58, 95, 'https://gall.dcinside.com/mgallery/board/view/?id=bang_dream&no=4974146'),
+    'Rāna Kaname': (73, 54, 91, 'https://gall.dcinside.com/mgallery/board/view/?id=bang_dream&no=4974146'),
+    'Soyo Nagasaki': (100, 59, 96, 'https://gall.dcinside.com/mgallery/board/view/?id=bang_dream&no=4974146'),
+    'Emilia (Re:Zero)': (84, 57, 85, 'https://watchlistguide.com/archives/2366'),
+
     'Aqua (KonoSuba)': (83,56,83,'https://www.online-otaku.com/en/series/konosuba/aqua'),
     'Hoshimachi Suisei': (70,55,75,'https://imas.gamedbs.jp/cgss/card/detail/3871/3871'),
     'Moona Hoshinova': (96,66,103,'https://seesaawiki.jp/hololivetv/d/Moona%20Hoshinova'),
@@ -145,7 +189,11 @@ def datos(e):
                 return combinar(m,publicado)
             publicado['fuente'] = 'Oficial · '+url
             return combinar(publicado,m)
-        publicado.update(estimadas=list(CAMPOS), fuente='Referencia secundaria · '+url)
+        tipo = ('Estimación visual de fans · baja confianza' if any(x in url for x in ('dcinside.com','zundad.com','lovelivematocha.com')) else
+                  'Puntos medios redondeados de 82–85, 56–58 y 83–86' if 'watchlistguide.com' in url else
+                  'Modelo 3D NPC' if 'ezer.dmqf.me' in url else
+                  'Cálculo por altura y peso' if 'livedoor.jp' in url else 'Referencia secundaria')
+        publicado.update(estimadas=list(CAMPOS), fuente=tipo+' · '+url)
         return combinar(publicado,m)
     return m
 

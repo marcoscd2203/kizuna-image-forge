@@ -268,7 +268,7 @@ CONSULTAS = ("{nombre} official design", "{nombre} 公式 衣装", "{nombre} cha
 MAXIMO_RESULTADOS = 18
 
 
-def resultados_web(nombre):
+def resultados_web(nombre, consultas=CONSULTAS):
     """[(título, dirección, resumen)] de un buscador común. El de Google tiene un cupo que las claves gratuitas no traen
     y, sin resultados, Gemini contesta de memoria: de un diseño nuevo dice que no existe."""
     def pedir(consulta):
@@ -292,8 +292,8 @@ def resultados_web(nombre):
             if real.startswith("https://") and "duckduckgo.com" not in real:
                 hallados.append((limpio(enlace.group(2))[:120], real[:250], limpio(resumen.group(1))[:220] if resumen else ""))
         return hallados
-    with ThreadPoolExecutor(len(CONSULTAS)) as grupo:
-        listas = list(grupo.map(pedir, CONSULTAS))
+    with ThreadPoolExecutor(len(consultas)) as grupo:
+        listas = list(grupo.map(pedir, consultas))
     vistos = {}
     for fila in zip_longest(*listas):
         for r in fila:

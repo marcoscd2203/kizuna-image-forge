@@ -1837,38 +1837,36 @@ class Entrenador:
             self._etapa("Medidas de la ficha: " + ", ".join(f"{k} {v}" for k, v in medidas.items()) + ".")
 
     def _buscar_medidas(self, carpeta, nombre, serie, etiqueta):
-        """Una vez por dataset busca en AniList, la wiki de Fandom de la serie, Baidu Baike y la wiki de Danbooru
-        (puente/perfil_web.py) las medidas oficiales («medidas.json», si no estaba) y la personalidad y la rutina
-        («perfil.json», que asignar() suma a las notas de la ficha). Sin internet, nada y se reintenta la próxima."""
+        """Busca por nombre y serie al entrenar y reentrenar. Conserva datos manuales por campo."""
+        from puente.medidas_web import ampliar, priorizar
         destino, de_perfil = Path(carpeta) / "medidas.json", Path(carpeta) / "perfil.json"
         self._leer_hojas(carpeta, nombre, etiqueta)
         previo = leer_json(de_perfil) if de_perfil.is_file() else None
         previo = previo if isinstance(previo, dict) else {}
         locales = leer_json(destino) if destino.is_file() else {}
-        guardadas = combinar(locales, previo.get("medidas"))
-        if guardadas and guardadas != locales:
-            escribir_json(destino, guardadas)
-        if previo.get("personalidad") and previo.get("rutina") and campos <= guardadas.keys() and not guardadas.get("estimadas"):
-            return
-        self._etapa(f"Buscando medidas, personalidad y rutina de «{nombre}» (AniList, Fandom, Baidu Baike, Danbooru)…",
+        guardadas = priorizar(locales, previo.get("medidas"))
+        self._etapa(f"Buscando medidas de «{nombre}» en perfiles oficiales, bases de personajes y referencias web…",
                     nombre=nombre)
-        try:
-            from puente.perfil_web import perfil
-            hallado = perfil(nombre, serie, etiqueta)
-        except Exception:  # noqa: BLE001 — sin medidas se usa el escaneo de las imágenes oficiales
-            return
+        hallado = {}
+        if not (previo.get("personalidad") and previo.get("rutina") and campos <= guardadas.keys()
+                and not guardadas.get("estimadas")):
+            try:
+                from puente.perfil_web import perfil
+                hallado = perfil(nombre, serie, etiqueta) or {}
+            except Exception:
+                pass  # la búsqueda adicional y el catálogo funcionan aun si falla el proveedor de perfiles
+        hallado["medidas"] = ampliar(nombre, serie, guardadas, hallado.get("medidas"), hallado.get("nativo"))
         from puente.perfil_web import completar_linea
         for campo in ("personalidad", "rutina"):   # lo que ya se sabía queda; de lo nuevo, solo lo que faltaba
             if previo.get(campo):
                 hallado[campo] = completar_linea(previo[campo], hallado.get(campo) or "") if hallado.get(campo) \
                     else previo[campo]
-        hallado["medidas"] = combinar(previo.get("medidas"), hallado.get("medidas"))
+        hallado["fuentes"] = hallado.get("fuentes") or previo.get("fuentes") or ""
         medidas = hallado.get("medidas") or {}
         escribir_json(de_perfil, {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")})
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
-        medidas = combinar(locales, medidas)
         if medidas and medidas != locales:
             escribir_json(destino, medidas)
             self._etapa(f"Medidas de «{nombre}»: " + ", ".join(f"{k} {v}" for k, v in medidas.items() if k != "fuente")
@@ -3192,7 +3190,8 @@ class Entrenador:
             if falsos:
                 entry["positivo"] = sin_falsos(entry["positivo"], falsos)
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
-            actualizar(entry, medidas, conservar=True)
+            from puente.medidas_web import priorizar
+            actualizar(entry, priorizar(entry.get("medidas"), medidas), conservar=True)
             entry["danbooru"] = prompt_danbooru(entry, previa)
             if falsos:
                 entry["danbooru"] = sin_falsos(entry["danbooru"], falsos)

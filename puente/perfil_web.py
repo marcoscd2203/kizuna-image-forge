@@ -177,7 +177,7 @@ def _texto_baike(lema):
     return ficha + "\n" + diseño
 
 
-def textos(nombre, serie="", etiqueta=""):
+def textos(nombre, serie="", etiqueta="", contexto=None):
     """[(fuente, texto completo, texto de perfil)] de AniList, Fandom, Baike y Danbooru, en ese orden."""
     salida, titulos = [], [serie.replace("_", " ")] if serie else []
     nombre = " ".join(str(nombre or "").replace("_", " ").split())
@@ -220,9 +220,13 @@ def textos(nombre, serie="", etiqueta=""):
     try:   # la ficha de la web oficial de la serie
         from puente.fuentes_extra import official_profile, official_site, resolve
         hallado = resolve(f"{nombre} ({serie})" if serie else nombre)
+        if contexto is not None:
+            contexto["nativo"] = hallado.get("nativo") or ""
         sitio = official_site(hallado.get("series") or titulos)
         texto = official_profile(sitio, hallado.get("nombres") or [nombre], hallado.get("nativo", "")) if sitio else ""
         if texto:
+            if contexto is not None:
+                contexto["oficial"] = sitio
             salida.append((sitio, _limpio(texto), _limpio(texto)))
     except ERRORES + (KeyError, TypeError, ValueError):
         pass
@@ -265,7 +269,8 @@ def rutina(texto):
 
 def perfil(nombre, serie="", etiqueta="", masculino=False):
     """{'medidas', 'personalidad', 'rutina', 'fuentes'}: lo que se halló, vacío si nada."""
-    hallados = textos(nombre, serie, etiqueta)
+    contexto = {}
+    hallados = textos(nombre, serie, etiqueta, contexto)
     # las medidas: la búsqueda de puente/medidas.py (AniList, Fandom, Danbooru) y lo que falte, de los textos
     # juntados acá (Baidu Baike trae la altura y a veces las tres medidas)
     try:
@@ -273,13 +278,16 @@ def perfil(nombre, serie="", etiqueta="", masculino=False):
     except ERRORES:
         medidas = {}
     for fuente, completo, _ in hallados:
-        medidas = combinar(medidas, dict(leer_medidas(completo), fuente=fuente))
+        if fuente == contexto.get("oficial"):
+            medidas = combinar(dict(leer_medidas(completo), fuente="Oficial · "+fuente), medidas)
+        else:
+            medidas = combinar(medidas, dict(leer_medidas(completo), fuente=fuente))
     # sin las oraciones de la seiyuu o el doblaje: lo que canta o actúa la actriz no es del personaje
     de_perfil = "\n".join(o for o in re.split(r"(?<=[.!?])\s+|\n", "\n".join(p for _, _, p in hallados if p))
                           if not DOBLAJE.search(o))
     caracter = rasgos(de_perfil, masculino)[:6]
     actividades = rutina(de_perfil)
-    return {"medidas": medidas, "fuentes": [f for f, _, _ in hallados],
+    return {"medidas": medidas, "nativo": contexto.get("nativo",""), "fuentes": [f for f, _, _ in hallados],
             "personalidad": ", ".join(caracter).capitalize() + "." if caracter else "",
             "rutina": " | ".join(actividades)}
 

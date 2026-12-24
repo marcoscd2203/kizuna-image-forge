@@ -127,7 +127,7 @@ def actualizar(entry, medidas, conservar=False):
     pasaba de «small» a «medium» por la sola diferencia entre busto y cintura."""
     m = combinar(medidas, entry.get("medidas"))
     talle = next((t for t in (entry.get("medidas") or {}).get("proporciones") or [] if t in TALLES), None)
-    if conservar and talle and m.get("busto") and not m.get("copa"):   # el busto queda como estimado: manda el talle
+    if conservar and talle and "busto" in m.get("estimadas", []) and not m.get("copa"):
         m["estimadas"] = sorted({*(m.get("estimadas") or []), "busto"})
         m["proporciones"] = [talle, *(t for t in m.get("proporciones") or [] if t not in TALLES)]
     positivas, negativo = cuerpo_por_medidas(m)
