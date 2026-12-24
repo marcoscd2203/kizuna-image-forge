@@ -54,6 +54,28 @@ class Rasgos(unittest.TestCase):
         self.assertIn("red_bow", negados)
 
 
+class Etiqueta(unittest.TestCase):
+    def test_una_etiqueta_vacia_pasa_a_la_vigente(self):
+        from unittest import mock
+        from puente import refinador
+        cuentas = {"watson_amelia": 7570, "shirakami_fubuki": 16696}
+
+        def get(url, params, **_):
+            if "aliases" in url:
+                return []
+            return [{"name": params["search[name]"], "post_count": cuentas.get(params["search[name]"], 0)}]
+        with mock.patch.object(refinador, "_get", get):
+            self.assertEqual(refinador.current_tag("amelia_watson"), "watson_amelia")
+            self.assertEqual(refinador.current_tag("shirakami_fubuki"), "shirakami_fubuki")
+            self.assertEqual(refinador.current_tag("nadie_asi"), "nadie_asi")
+        with mock.patch.object(refinador, "_get", side_effect=OSError):
+            self.assertEqual(refinador.current_tag("amelia_watson"), "amelia_watson")
+
+    def test_el_gorro_y_el_reloj_de_amelia_son_ropa(self):
+        traje = ["deerstalker", "pocket_watch", "brown_capelet"]
+        self.assertEqual(el.rasgos_y_ropa(["bob_cut", "magnifying_glass", *traje]), (["bob_cut"], traje))
+
+
 class Etiquetador:
     nombres = ["mouse_ears", "mouse_tail", "red_hair"]
 

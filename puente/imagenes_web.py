@@ -81,7 +81,7 @@ NOISE = {"solo", "highres", "absurdres", "commentary", "commentary_request", "en
 # obedece el fondo de Escena. Utilería del traje: solo se nombra en las imágenes que la muestran; pegada en todas, la
 # LoRA la fija al personaje (la espada y la cuerda aparecían también en la playa).
 PROP = re.compile(r"(^|_)(sword|katana|sheath|sheathed|scabbard|weapon|gun|rifle|staff|spear|polearm|shield|rope|"
-                  r"shimenawa|mask|holding|bag|umbrella|instrument|microphone|book|fan)($|_)")
+                  r"shimenawa|mask|holding|bag|umbrella|instrument|microphone|book|fan|pocket_watch|magnifying_glass|stethoscope)($|_)")
 
 
 class WebImagesError(Exception):
@@ -140,7 +140,7 @@ NOT_LOOK = {"looking_at_viewer", "hair_between_eyes", "closed_eyes", "half-close
             "wide_sleeves", "sleeves_past_wrists", "puffy_sleeves", "breasts", "medium_breasts", "covered_navel"}
 ROPA_TAG = re.compile(r"(^|_)(dress|shirt|skirt|miniskirt|shorts|pants|jacket|coat|cape|cloak|uniform|kimono|"
                       r"hoodie|sweater|vest|apron|armor|gloves|sleeves|thighhighs|thighhigh|pantyhose|socks|"
-                      r"kneehighs|kneehigh|strap|boots|shoes|sneakers|hat|cap|beret|hood|ribbon|bow|bowtie|necktie|tie|choker|"
+                      r"kneehighs|kneehigh|strap|boots|shoes|sneakers|hats?|cap|beret|deerstalker|capelet|hood|ribbon|bow|bowtie|necktie|tie|choker|"
                       r"earrings|necklace|scarf|collar|belt|leotard|bodysuit|serafuku|hakama|tiara|crown|veil|ascot|"
                       r"wristband|cuffs|legwear|footwear|headwear|brooch|bracelet|"
                       r"double-breasted|plaid|waist|neckerchief|sailor)($|_)")

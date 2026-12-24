@@ -29,8 +29,14 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Sombreros y plumas a la ropa, el fuego fuera de la ficha y el moño del color de la gargantilla oficial no va al negativo. Prueba: `pruebas/test_revision.py`.
 - [x] Instalada (00:12, puente 200, 143 fichas, archivos del entrenador iguales a los del repo).
 - [x] Publicada (24-12): huellas iguales, descargas 200, `releases/latest` = v1.6.230.
-- [ ] Ver la revisión en un entrenamiento entero.
-- [ ] Amelia Watson entrenando; después, Ninomae Ina'nis y Shirakami Fubuki (`build/encadenar.py`). Faltan revisión, envío y respaldo en D: de las tres.
+- [x] La revisión con otra ropa funcionó en un entrenamiento entero (Amelia Watson, 24-12).
+- [x] Amelia Watson entrenada (fuerza 1,0, 71 imágenes, ficha `38b26abf624a`). Se pidió con una etiqueta vacía (`amelia_watson`; la buena es `watson_amelia`): ficha completada con el traje de detective y diez trajes.
+- [ ] Amelia: probar el traje de detective completo cuando la placa quede libre.
+- [ ] Ninomae Ina'nis y Shirakami Fubuki entrenando (`build/encadenar.py`): revisión, envío y respaldo en D: de las tres.
+
+## Próxima versión (solo local, sin compilar)
+
+- [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón
 

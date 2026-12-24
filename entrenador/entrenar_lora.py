@@ -2712,7 +2712,7 @@ def entrenar_con_reintentos(o):
 
 
 ROPA = re.compile(r"(^|[_ ])((?<![_ ])miko|nontraditional[_ ]miko|hip[_ ]vent|dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|jacket|coat|cape|cloak|uniform|kimono|hoodie|sweater|vest|"
-                  r"apron|armor|gloves|sleeves?|thighhighs?|pantyhose|socks|kneehighs?|boots|shoes|sneakers|hats?|cap|beret|hood|feathers|"
+                  r"apron|armor|gloves|sleeves?|thighhighs?|pantyhose|socks|kneehighs?|boots|shoes|sneakers|hats?|cap|beret|deerstalker|hood|feathers|pocket_watch|magnifying_glass|stethoscope|"
                   r"ascot|miniskirt|cuffs|strap|capelet|double-breasted|plaid|wristband|sailor|neckerchief|"
                   r"ribbon|bow|bowtie|necktie|tie|choker|earrings|necklace|scarf|collar|belt|leotard|bodysuit|serafuku|"
                   r"hakama|tiara|crown|veil|costume|clothes|outfit|bikini|swimsuit|sandals|footwear|legwear|headwear|"

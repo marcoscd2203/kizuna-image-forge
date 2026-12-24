@@ -835,6 +835,25 @@ def chosen_tag(text):
     return (found.group(1).strip(), found.group(2)) if found else (" ".join(str(text or "").split()), "")
 
 
+def current_tag(tag):
+    """La etiqueta que Danbooru usa hoy para una elegida que quedó vacía: «amelia_watson» → «watson_amelia» (24-12-2026: con
+    la vieja, Amelia se entrenó sin traje oficial ni alternativos). Sin una mejor o sin conexión, la misma."""
+    def posts(name):
+        rows = _get(f"{DANBOORU}/tags.json", {"search[name]": name, "only": "name,post_count"})
+        return int(rows[0].get("post_count") or 0) if isinstance(rows, list) and rows else 0
+    try:
+        if not tag or posts(tag):
+            return tag
+        rows = _get(f"{DANBOORU}/tag_aliases.json", {"search[antecedent_name]": tag, "only": "consequent_name"})
+        options = [str(row.get("consequent_name") or "") for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+        words = tag.split("_")
+        if len(words) == 2 and "(" not in tag:   # nombre y apellido al revés
+            options.append("_".join(reversed(words)))
+        return next((name for name in options if name and posts(name)), tag)
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, AttributeError):
+        return tag
+
+
 def year_of(text):
     """El año de una versión escrito en el nombre o la etiqueta («… Snow 2027», «yuki_miku_(2027)»), o ""."""
     found = YEAR.search(str(text or ""))

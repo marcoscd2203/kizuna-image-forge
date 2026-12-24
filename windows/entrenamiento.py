@@ -1318,6 +1318,11 @@ class Entrenador:
         if tarea.get("video"):
             return self._desde_video(tarea)
         from puente.imagenes_web import WebImagesError, base_description, save_outfits, search_images
+        from puente.refinador import chosen_tag, current_tag
+        nombre, elegida = chosen_tag(tarea["consulta"])
+        vigente = current_tag(elegida) if elegida else ""
+        if vigente != elegida:   # una etiqueta vieja está vacía: la ficha quedaba sin traje oficial
+            tarea["consulta"] = f"{nombre} [{vigente}]"
         consulta = tarea["consulta"]
         self.asegurar_modelo(tarea.get("destino"))
         self._etapa(f"Buscando en internet la ficha oficial de «{consulta}»…")
