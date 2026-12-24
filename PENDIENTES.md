@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.228 instalada (23-12, 21:54), sin publicar; en GitHub, la 1.6.227; en GitHub sigue la v1.6.225 |
+| PC | 1.6.228 instalada (23-12, 21:54) y publicada en GitHub; en GitHub sigue la v1.6.225 |
 | APK | 2.74 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 140 (Yatogami Tenka, 23-12) |
@@ -25,7 +25,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 ## 1.6.228 (23-12-2026): cuerpo entero sin cara de fondo
 
 - [x] Instalada el 23-12 a las 21:54 y verificada (puente 200, 141 fichas, APK 2.74).
-- [ ] Publicar la 1.6.228 en GitHub: necesita un OK del usuario.
+- [x] Publicada en GitHub con APK 2.74 (OK del usuario): huellas iguales, descargas 200, `releases/latest` = v1.6.228.
+- [ ] 1.6.229, en la rama local `claude/version-1.6.229`: retoma sola lo que cortó un apagado de la PC. Falta el OK para instalarla.
 - [x] Takanashi Kiara entrenada (Anima, fuerza 0,85, 97 imágenes): ficha nueva `11e6ad0544eb`, seis pruebas enviadas y respaldo en D: hecho. Un corte de corriente a las 22:01 la interrumpió; se retomó con el relevo.
 - [ ] Entrenador: «multiple_hats», «feathers» y «fire» quedaron como rasgos de Kiara y su moño verde oficial fue al negativo; corregido en la ficha, falta en el algoritmo.
 - [ ] A Kiara le aparece a veces su boina con ropa de invierno.
