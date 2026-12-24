@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.75",
+   "codigo": 275,
+   "fecha": "24-12-2026",
+   "cambios": [
+    {
+     "titulo": "Abrí el programa con el motor apagado",
+     "detalle": "Con el programa de PC cerrado, el botón de encendido deja elegir: programa y motor, o solo el programa. Sin el motor, la placa de video queda libre. También está en el menú del logo y en Ajustes, Motor de la PC."
+    }
+   ]
+  },
+  {
    "version": "2.70",
    "codigo": 270,
    "fecha": "21-12-2026",

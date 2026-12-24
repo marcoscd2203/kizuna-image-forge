@@ -855,9 +855,19 @@ final class EstudioNativo extends FrameLayout {
     /** Con el programa de PC cerrado (Salir o Apagar) queda solo el puente, que lo puede volver a abrir. */
     boolean soloPuente() { return estado != null && estado.optBoolean("solo_puente"); }
 
+    /** Con el programa de PC cerrado: abrirlo con el motor o solo el programa, sin ocupar la placa de video. */
+    void elegirApertura() {
+        capas.menu("Abrir el programa de PC", new String[]{"⚡ Programa y motor · listo para generar",
+                "🖥 Solo el programa · motor apagado"}, null, i -> {
+            capas.cerrarHojas();
+            if (i == 0) motor("iniciar", "Abriendo el programa de PC y el motor…", 3000, false); else abrirPc();
+        });
+    }
+
+    /** Abre el programa en la bandeja de la PC con el motor apagado; se enciende después con el botón de encendido. */
     void abrirPc() {
         api.post("/api/movil/pc", obj("accion", "abrir"), (r, b, e) -> {
-            if (e != null) error(e); else tostada("Abriendo el programa de PC…");
+            if (e != null) error(e); else tostada("Abriendo el programa de PC con el motor apagado…");
             main.postDelayed(this::consultarEstado, 4000);
         });
     }
@@ -1091,7 +1101,7 @@ final class EstudioNativo extends FrameLayout {
         if (!info.optBoolean("motor_remoto")) { tostada("La PC no permite manejar el motor desde el celular."); return; }
         if (estado.optBoolean("motor"))
             confirmarApagado("Apagar la PC", "Apagando la app en la PC…");
-        else if (estado.optBoolean("solo_puente")) motor("iniciar", "Abriendo el programa de PC y el motor…", 3000, false);
+        else if (estado.optBoolean("solo_puente")) elegirApertura();
         else motor("iniciar", "Encendiendo el motor en la PC…", 800, false);
     }
 
@@ -1122,7 +1132,8 @@ final class EstudioNativo extends FrameLayout {
         boolean remoto = info.optBoolean("motor_remoto");
         String[] op = {"✨ Crear", "👤 Personajes", "🎬 Escena", "★ Favoritos", "🖼 Galería", "📝 Prompts guardados",
                 "🧠 Entrenar LoRA", "🔄 Recargar modelos y fichas", remoto ? (motorOn ? "🔌 Apagar motor" : "⚡ Iniciar motor") : null,
-                soloPuente() ? "🖥 Abrir programa de PC" : null, "📖 Instructivo", "🆕 Novedades", "⚙️ Ajustes"};
+                soloPuente() ? "🖥 Abrir solo el programa (motor apagado)" : null, "📖 Instructivo", "🆕 Novedades", "⚙️ Ajustes",
+                remoto && !motorOn && !soloPuente() ? "🔌 Apagar el programa" : null};
         capas.menu("Kizuna Image Forge", op, null, i -> {
             capas.cerrarHojas();
             switch (i) {
@@ -1138,6 +1149,7 @@ final class EstudioNativo extends FrameLayout {
                 case 9: abrirPc(); break;
                 case 10: main.postDelayed(() -> Instructivo.abrir(getContext(), ""), 200); break;
                 case 11: main.postDelayed(() -> Novedades.abrir(getContext(), capas), 260); break;
+                case 13: main.postDelayed(() -> confirmarApagado("Apagar el programa", "Apagando la app en la PC…"), 260); break;
                 default: mostrarVista("ajustes"); break;
             }
         });

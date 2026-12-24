@@ -36,6 +36,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 ## 1.6.231 (en preparación): instalarla cuando terminen Ina'nis y Fubuki (OK del usuario, 24-12); publicar necesita otro OK
 
+- [x] APK 2.75: con el programa cerrado, el botón de encendido ofrece «Programa y motor» o «Solo el programa» (`elegirApertura`); también en el menú del logo y Ajustes, y el menú suma «Apagar el programa» con el motor apagado. Compila; `pruebas/test_abrir_sin_motor.py`. Instalar con `--recompilar`, para que la APK llegue a `datos\movil`.
+- [ ] Ver el menú nuevo en el celular (lo prueba el usuario).
 - [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón

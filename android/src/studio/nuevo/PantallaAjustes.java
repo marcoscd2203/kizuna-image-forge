@@ -46,6 +46,7 @@ final class PantallaAjustes {
     private final TextView animacionNota;
     private final Lienzo muestra;
     private final LinearLayout tarjetaModelos, motorBotones;
+    private final TextView soloPrograma;   // solo con el programa de PC cerrado
     private final Selector amModelo, amSampler, amScheduler, amTamano, avisosPausar, borradoSinGuardar;
     /** Horas tras las que «Sin guardar» se borra solo en la PC; 0 (predeterminado) = nunca. */
     static int horasBorrado = 0;
@@ -187,11 +188,15 @@ final class PantallaAjustes {
         TextView iniciar = Estilo.secundarioChico(c, "Iniciar motor"), apagar = Estilo.secundarioChico(c, "Apagar motor");
         apagar.setTextColor(Estilo.PELIGRO_TEXTO);
         iniciar.setOnClickListener(v -> e.motor("iniciar"));
+        soloPrograma = Estilo.secundarioChico(c, "Abrir solo el programa (motor apagado)");
+        soloPrograma.setOnClickListener(v -> e.abrirPc());
+        soloPrograma.setVisibility(View.GONE);
         apagar.setOnClickListener(v -> e.confirmarApagado("Apagar motor", "Apagando el motor…"));
         motorBotones.addView(iniciar);
         motorBotones.addView(apagar, Estilo.margen(c, -2, -2, 0, 8));
         motorBotones.setVisibility(View.GONE);
         t.addView(motorBotones, Estilo.arriba(c, 10));
+        t.addView(soloPrograma, Estilo.arriba(c, 8));
 
         // Gemini -------------------------------------------------------------------------------------------
         t = tarjeta(col, "Gemini, asistente del entrenador");
@@ -597,7 +602,10 @@ final class PantallaAjustes {
         motorBotones.setVisibility(e.info.optBoolean("motor_remoto") ? View.VISIBLE : View.GONE);
     }
 
-    void estadoMotor(String texto, boolean conectado, boolean motor) { motorEstado.setText(texto); }
+    void estadoMotor(String texto, boolean conectado, boolean motor) {
+        motorEstado.setText(texto);
+        soloPrograma.setVisibility(conectado && e.soloPuente() ? View.VISIBLE : View.GONE);
+    }
 
     // Animaciones --------------------------------------------------------------------------------------
 
