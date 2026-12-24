@@ -14,6 +14,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
 - 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
 - 1.6.225 + APK 2.73 instaladas y publicadas el 23-12 (v1.6.225): el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
+- 24-12, 04:00: **1.6.238** en `claude/version-1.6.223`: une la 1.6.234 (publicada) con las medidas de `integracion/fichas-medidas` (1.6.235, 1.6.236 y su 1.6.237 sin commit). No quedan mejoras sueltas en otras ramas.
 - 24-12: 1.6.231 a 1.6.233 (APK 2.77) instaladas y publicadas. 1.6.234: `entrenamiento.pedir` suma personajes con el programa abierto, la preparación cede el procesador, trajes con peinado propio y el color interior del pelo bien medido. Moona y Nene entrenadas; sigue Houshou Marine.
 - Velocidad del entrenador medida: `fused`, pérdida sin esperar y bf16 no ganan en la RTX 3070 Ti; no repetirlas (números en PENDIENTES).
 - 1.6.230 instalada y PUBLICADA el 24-12: el entrenador revisa al personaje con otra ropa y corrige la ficha (`entrenador/revision.py`); colores del pelo, sombreros y moños oficiales bien separados.

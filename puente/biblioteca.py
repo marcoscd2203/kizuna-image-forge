@@ -199,6 +199,47 @@ def image_kind(data):
     return None
 
 
+def actualizar_medidas_instaladas(actual, paquete):
+    """Completar huecos y renovar estimaciones propias sin reemplazar correcciones del usuario."""
+    if not actual:
+        return paquete
+    if not isinstance(actual, dict) or not isinstance(paquete, dict):
+        return actual
+    cambios = {}
+    origen = dict(actual.get("origen") or {})
+    aprox = set(actual.get("estimadas") or [])
+    for k in ("altura", "busto", "cintura", "cadera"):
+        if not paquete.get(k):
+            continue
+        antes = origen.get(k) or actual.get("fuente", "ficha")
+        fuente = (paquete.get("origen") or {}).get(k) or paquete.get("fuente", "ficha")
+        estimada = k in (paquete.get("estimadas") or [])
+        if actual.get(k):
+            local = antes.startswith(("Estimación por proporciones", "Estimación de baja confianza",
+                                       "Estimación local por altura", "Punto medio de la biblioteca"))
+            if k not in aprox or not (local or fuente.startswith("Oficial · ")):
+                continue
+            if estimada and "http" not in fuente and not antes.startswith("Estimación por proporciones"):
+                continue
+        cambios[k] = paquete[k]
+        origen[k] = fuente
+        if estimada:
+            aprox.add(k)
+        else:
+            aprox.discard(k)
+    if not cambios:
+        return actual
+    for k in ("altura", "busto", "cintura", "cadera", "copa"):
+        if actual.get(k) and k not in origen:
+            origen[k] = actual.get("fuente") or "ficha"
+    salida = dict(actual, **cambios, origen=origen, fuente=", ".join(dict.fromkeys(origen.values())))
+    if aprox:
+        salida["estimadas"] = sorted(aprox)
+    else:
+        salida.pop("estimadas", None)
+    return salida
+
+
 class Library:
     def __init__(self, data_dir, gallery=lambda: None, thumbnail=None):
         self.data_dir = Path(data_dir)
@@ -249,13 +290,16 @@ class Library:
                 if seen is None:
                     seen = set(have)
                 new = [entry for entry in data if entry["id"] not in have and entry["id"] not in seen]
-                # Incorporar solo las medidas ausentes. El resto de cada ficha local queda intacto.
+                # Actualizar por campo, sin tocar las demás propiedades de la ficha.
                 medidas = {e["id"]: e["medidas"] for e in data if e.get("medidas")}
                 completadas = False
                 for entrada in current:
-                    if isinstance(entrada, dict) and not entrada.get("medidas") and entrada.get("id") in medidas:
-                        entrada["medidas"] = medidas[entrada["id"]]
-                        completadas = True
+                    if isinstance(entrada, dict) and entrada.get("id") in medidas:
+                        previas = entrada.get("medidas")
+                        nuevas = actualizar_medidas_instaladas(previas, medidas[entrada["id"]])
+                        if nuevas != previas:
+                            entrada["medidas"] = nuevas
+                            completadas = True
                 if new or completadas:
                     write_json(self.characters_file, current + new)
                 ids = {entry["id"] for entry in new}

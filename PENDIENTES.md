@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.233 instalada y publicada (24-12); la 1.6.234 se instala y se publica sola (autorizado) |
+| PC | 1.6.234 publicada (24-12); 1.6.235 instalada por el otro agente; **1.6.238** junta todo, compilada sin instalar ni publicar |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.230 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | con Moona Hoshinova y Momosuzu Nene (24-12) |
@@ -40,6 +40,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] El usuario abrió solo el programa desde la APK 2.75 (24-12, 01:44).
 - [x] 1.6.232 + APK 2.76 (apagar solo el motor) instalada el 24-12 a las 01:48. Falta publicarla.
 - [x] 1.6.233 + APK 2.77 instalada el 24-12 a la 01:54 (`--sin-motor`; la actualización de la APK no se traba). Publicación autorizada, subiendo.
+- [ ] 1.6.238 (24-12, 04:00): 1.6.234 + medidas del otro agente (`integracion/fichas-medidas` hasta 7bf7df1 y lo que tenía sin commit, su «1.6.237»). Corregido: `actualizar` volvía a cambiar el talle al reentrenar. Instalar cuando termine Marine; publicar solo con OK.
 - [ ] 1.6.234: carpeta `datos\entrenamientos\agregar` (`entrenamiento.pedir`): el programa abierto suma personajes a la cola sin reiniciarse. Se instala sola al terminar Nene y después se publica (autorizado).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
 - [x] Más velocidad, medido el 24-12 con la placa libre (40 pasos por variante): entrenador actual 0,84 y 0,78 s por paso; `fused` 0,80; sin esperar la pérdida 0,80; bf16 0,86 con 8 bloques y 1,71 con 14 (no entra en 8 GB). Ninguna gana: no se aplicó nada. La preparación tarda 144 s y 30 s en el segundo intento.

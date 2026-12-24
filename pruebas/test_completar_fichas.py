@@ -37,3 +37,31 @@ class Fichas(unittest.TestCase):
                 info["ficha"] = fichas[0]["id"]
                 for campo, valor in medidas.items():
                     self.assertEqual(fichas[0]["medidas"].get(campo), valor, resultado)
+
+    def test_catalogo_revisado(self):
+        e = dict(nombre="Nijika Ijichi (Bocchi the Rock!)")
+        m = completar_ficha(e, [])
+        self.assertEqual([m[k] for k in CAMPOS], [72,55,75])
+        self.assertIn("filmarks.com", m["origen"]["busto"])
+        for nombre,altura in (("Chofu Noriko",153),("Inugami Korone",156),("Nakiri Ayame",152)):
+            e = dict(nombre=nombre,medidas=dict(altura=158,estimadas=["altura"]))
+            m = completar_ficha(e, [])
+            self.assertEqual(m["altura"],altura)
+            self.assertNotIn("altura",m.get("estimadas",[]))
+
+    def test_altura_en_estimacion(self):
+        base = [dict(nombre=str(i),medidas=dict(altura=160,busto=80+i,cintura=60,cadera=84+i)) for i in range(5)]
+        def calcular(h):
+            return completar_ficha(dict(nombre="Prueba",medidas=dict(altura=h,proporciones=["medium_breasts"])),base)
+        self.assertLess(calcular(150)["cadera"],calcular(170)["cadera"])
+        self.assertEqual(calcular(170)["altura"],170)
+
+    def test_instalacion_parcial(self):
+        from puente.biblioteca import actualizar_medidas_instaladas
+        actual = dict(busto=81,cintura=56,estimadas=["cintura"],fuente="Notas del usuario",
+                      origen={"cintura":"Estimación por proporciones y mediana de fichas afines"})
+        paquete = dict(busto=85,cintura=57,cadera=86,estimadas=list(CAMPOS),fuente="Referencia · https://example.org")
+        m = actualizar_medidas_instaladas(actual,paquete)
+        self.assertEqual([m[k] for k in CAMPOS],[81,57,86])
+        self.assertEqual(m["origen"]["busto"],"Notas del usuario")
+        self.assertEqual(actualizar_medidas_instaladas(m,paquete),m)

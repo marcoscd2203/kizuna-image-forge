@@ -25,6 +25,7 @@ OFICIALES = {
     'Horikita Suzune': (79,54,79,COTE),
 }
 SECUNDARIAS = {
+    'Nijika Ijichi (Bocchi the Rock!)': (72,55,75,'https://filmarks.com/animes/2459/3144/reviews/3261985'),
     'Chisato Nishikigi': (90, 59, 90, 'https://zundad.com/licoreco-chisato-bust/'),
     'Kanon Shibuya': (90, 59, 84, 'https://lovelivematocha.com/blog-entry-52770.html'),
 
@@ -102,7 +103,9 @@ ALTURAS = {
     'Chika Fujiwara': (154, 'https://www.anime.com/characters/chika-fujiwara'),
     'Chisato Nishikigi': (162, 'https://en.wikipedia.org/wiki/Chisato_Nishikigi'),
     'Chiyu Tamade': (140, 'https://anilist.co/character/136986/Chiyu-Tamade'),
-    'Chofu Noriko': (153, 'https://llwiki.org/mediawiki/index.php?title=%E8%B0%83%E5%B8%83%E4%B9%83%E7%90%86%E5%AD%90&variant=zh-tw'),
+    'Chofu Noriko': (153, 'https://www.lovelive-anime.jp/lovehigh/member/?m=0'),
+    'Inugami Korone': (156, 'https://hololive.hololivepro.com/en/talents/inugami-korone/'),
+    'Nakiri Ayame': (152, 'https://hololive.hololivepro.com/en/talents/nakiri-ayame/'),
     'Cissia': (156, 'https://wiki.hoyolab.com/pc/zzz/entry/1039?lang=id-id'),
     'Emilia (Re:Zero)': (164, 'https://www.anime.com/characters/emilia-2'),
     'Frieren': (142, 'https://chara-height.com/frieren/'),
@@ -169,10 +172,12 @@ ALTURAS = {
 def datos(e):
     nombre = e['nombre']
     m = e.get('medidas') or {}
-    if nombre in ALTURAS and (not m.get('altura') or 'hololivepro.com' in ALTURAS[nombre][1] and m.get('altura')==ALTURAS[nombre][0]):
+    if nombre in ALTURAS and (not m.get('altura') or 'altura' in m.get('estimadas', [])):
         altura, url = ALTURAS[nombre]
-        oficial = any(host in url for host in ('hololivepro.com/', 'piapro.net/', 'you-zitsu.com/', 'colorfulstage.com/', 'lovelive-as', 'hoyolab.com/'))
-        m = combinar(dict(altura=altura, fuente=url, estimadas=[] if oficial else ['altura']), m)
+        oficial = any(host in url for host in ('hololivepro.com/', 'piapro.net/', 'you-zitsu.com/', 'colorfulstage.com/', 'lovelive-as', 'lovelive-anime.jp/', 'hoyolab.com/'))
+        if oficial or not m.get('altura'):
+            m = combinar(dict(altura=altura, fuente='Oficial · '+url if oficial else url,
+                              estimadas=[] if oficial else ['altura']), m)
     if nombre=='Hatsune Miku' or nombre.startswith('Hatsune Miku ') or e.get('id')=='90fd253eeefe':
         return combinar(dict(busto=74,cintura=55,cadera=78,fuente='Notas del usuario'),m)
     if nombre=='Yatogami Tenka' and 'baike.baidu.com' in m.get('fuente',''):
@@ -189,7 +194,7 @@ def datos(e):
                 return combinar(m,publicado)
             publicado['fuente'] = 'Oficial · '+url
             return combinar(publicado,m)
-        tipo = ('Estimación visual de fans · baja confianza' if any(x in url for x in ('dcinside.com','zundad.com','lovelivematocha.com')) else
+        tipo = ('Estimación visual de fans · baja confianza' if any(x in url for x in ('dcinside.com','zundad.com','lovelivematocha.com','filmarks.com')) else
                   'Puntos medios redondeados de 82–85, 56–58 y 83–86' if 'watchlistguide.com' in url else
                   'Modelo 3D NPC' if 'ezer.dmqf.me' in url else
                   'Cálculo por altura y peso' if 'livedoor.jp' in url else 'Referencia secundaria')
@@ -199,25 +204,37 @@ def datos(e):
 
 def estimar(e,m,base):
     tags = set(m.get('proporciones',[]))
-    fuente = 'Estimación por proporciones y mediana de fichas afines'
+    fuente = 'Estimación local por altura y proporciones · baja confianza'
+    if not any(t.endswith('_breasts') or t=='flat_chest' for t in tags):
+        tags.update(t for t in cuerpo_por_medidas(m)[0] if t.endswith('_breasts') or t=='flat_chest')
+    con_altura = [r for r in base if r.get('altura') and 'altura' not in r.get('estimadas', [])]
+    ajustar = bool(m.get('altura') and len(con_altura)>=5)
+    if ajustar:
+        base = con_altura
     def distancia(ref):
         tipo = set(cuerpo_por_medidas(ref)[0])
-        diferencia = len((tipo ^ tags) - {'petite','tall_female'})
+        diferencia = len((tipo ^ tags) - {'petite','tall_female','narrow_waist'})
         altura = abs(ref['altura']-m['altura']) if ref.get('altura') and m.get('altura') else 6
         return (diferencia,altura)
     vecinos = sorted(base,key=distancia)[:5]
-    valores = [round(statistics.median(r[k] for r in vecinos)) for k in CAMPOS]
+    def escala(r):
+        # Promediar la medida original con la ajustada proporcionalmente a la altura.
+        return (1 + m['altura']/r['altura'])/2 if ajustar else 1
+    valores = [round(statistics.median(r[k]*escala(r) for r in vecinos)) for k in CAMPOS]
     b,w,h = valores
     if 'narrow_waist' in tags:
         w = min(w,58)
     elif tags:
         w = max(w,59)
+    w = m.get('cintura') or w
     for tag,lo,hi in [('small_breasts',14,20),('medium_breasts',21,27),('large_breasts',28,36)]:
         if tag in tags:
+            if m.get('busto') and not m.get('cintura'):
+                w = min(m['busto']-lo,max(m['busto']-hi,w))
             b = w+min(hi,max(lo,b-w))
     if 'flat_chest' in tags:
         b = w+12
-    if not tags:
+    if not tags and not ajustar:
         fuente='Estimación de baja confianza · mediana de la biblioteca sin proporciones de referencia'
         b,w,h=[round(statistics.median(r[k] for r in base)) for k in CAMPOS]
     valores=[b,w,h]
@@ -247,10 +264,14 @@ def completar_ficha(entry, biblioteca):
     if not m.get("proporciones"):
         m["proporciones"] = [to_tag(t) for t in split(entry.get("positivo","")) if CUERPO_DESCRIPCION.fullmatch(to_tag(t))]
     if not all(m.get(k) for k in (*CAMPOS, "altura")):
-        base = [x.get("medidas") or {} for x in biblioteca]
-        # Las variantes de vestuario con las mismas medidas cuentan una sola vez.
-        base = list({tuple(r.get(k) for k in CAMPOS):r for r in base
-                     if all(r.get(k) for k in CAMPOS) and not set(CAMPOS).intersection(r.get("estimadas") or [])}.values())
+        # No duplicar variantes del mismo diseño. Desempatar por nombre, no por orden de creación.
+        unicas = {}
+        for otra in sorted(biblioteca, key=lambda x:x.get("nombre","")):
+            r = otra.get("medidas") or {}
+            if otra is entry or not all(r.get(k) for k in CAMPOS) or set(CAMPOS).intersection(r.get("estimadas") or []):
+                continue
+            unicas.setdefault(tuple(r.get(k) for k in (*CAMPOS,"altura")), r)
+        base = list(unicas.values())
         if len(base) >= 5 and not all(m.get(k) for k in CAMPOS):
             m = estimar(entry,m,base)
         if not m.get("altura") and all(m.get(k) for k in CAMPOS):
