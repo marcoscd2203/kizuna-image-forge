@@ -150,9 +150,9 @@ def pid_en_puerto(puerto):
     return 0
 
 
-def descendientes(pid):
-    """PIDs de todos los procesos que cuelgan de pid (hijos, nietos…), los más profundos primero."""
-    if not ES_WINDOWS or not pid:
+def _procesos():
+    """[(pid, padre, ejecutable)] de todo lo que corre en la PC."""
+    if not ES_WINDOWS:
         return []
     import ctypes
     from ctypes import wintypes
@@ -173,17 +173,33 @@ def descendientes(pid):
     foto = k.CreateToolhelp32Snapshot(0x2, 0)
     if not foto or foto == wintypes.HANDLE(-1).value:
         return []
-    hijos = {}
+    lista = []
     try:
         e = Entrada()
         e.dwSize = ctypes.sizeof(Entrada)
         ok = k.Process32FirstW(foto, ctypes.byref(e))
         while ok:
-            if e.th32ProcessID != e.th32ParentProcessID:
-                hijos.setdefault(e.th32ParentProcessID, []).append(e.th32ProcessID)
+            lista.append((e.th32ProcessID, e.th32ParentProcessID, e.szExeFile))
             ok = k.Process32NextW(foto, ctypes.byref(e))
     finally:
         k.CloseHandle(foto)
+    return lista
+
+
+def con_nombre(*prefijos):
+    """Los pid (sin contar este proceso) cuyo ejecutable empieza con alguno de esos nombres."""
+    prefijos = tuple(p.lower() for p in prefijos)
+    return [pid for pid, _, nombre in _procesos() if pid != os.getpid() and nombre.lower().startswith(prefijos)]
+
+
+def descendientes(pid):
+    """PIDs de todos los procesos que cuelgan de pid (hijos, nietos…), los más profundos primero."""
+    if not ES_WINDOWS or not pid:
+        return []
+    hijos = {}
+    for propio, padre, _ in _procesos():
+        if propio != padre:
+            hijos.setdefault(padre, []).append(propio)
     orden, vistos = [], {pid}
 
     def bajar(padre):

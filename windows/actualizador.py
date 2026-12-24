@@ -427,15 +427,49 @@ def unregister_task():
 
 
 # Sin ventana: la tarea programada ------------------------------------------------------------------------------
+def _en_transicion():
+    """True si hay otra copia del programa o un setup corriendo: arrancando, cerrándose o instalando."""
+    from puente.procesos import con_nombre
+    return bool(con_nombre(Path(sys.executable).name, "KizunaImageForge-Setup", "AnimeStudioNuevo-Setup"))
+
+
+def _esperar_transicion(program_running, bridge_running, limite=120, quieto=8, pausa=1.0):
+    """Espera a que el programa que está arrancando, cerrándose o instalándose termine. Devuelve "programa" si quedó
+    abierto, "puente" si atiende el puente, "colgado" si sigue ahí sin contestar y "" si no hay nada.
+    El 24-12-2026 la 1.6.238 llegó en el mismo segundo en que el setup de la 1.6.236 reabría el programa: como todavía
+    no contestaba, se lo dio por cerrado, el setup lo cortó y no lo volvió a abrir (el celular quedó sin puente)."""
+    visto, ultimo, fin = False, time.monotonic(), time.monotonic() + limite
+    while True:
+        if program_running():
+            return "programa"
+        if bridge_running():
+            return "puente"
+        ahora = time.monotonic()
+        if _en_transicion():
+            visto, ultimo = True, ahora
+        elif not visto or ahora - ultimo >= quieto:   # entre el cierre y el setup pasan unos segundos sin nadie
+            return ""
+        if ahora >= fin:
+            return "colgado"
+        time.sleep(pausa)
+
+
 def headless(program_running, bridge_running, bridge_busy=lambda: False):
     """Modo --actualizar. Devuelve el código de salida. program_running/bridge_running/bridge_busy: funciones sin
     argumentos. Si el puente está generando para el celular, no instala: la tarea vuelve a probar en la próxima vuelta."""
-    if not frozen() or program_running():
+    if not frozen():
         return 0
+    estado = _esperar_transicion(program_running, bridge_running)
+    if estado == "programa":
+        return 0          # abierto, él mismo encuentra la versión nueva y vuelve a abrirse como estaba
+    # Colgado: el setup lo cierra, pero algo tiene que quedar abierto para el celular.
+    abrir = lambda: "puente" if estado == "colgado" or bridge_running() else ""
+    if estado == "colgado":
+        traspaso("el programa está abierto pero no contesta: se reabre el puente al terminar")
     local = local_setup()
     if local and not (bridge_running() and bridge_busy()):
         try:
-            run_setup(local[1], "puente" if bridge_running() else "")
+            run_setup(local[1], abrir())
         except OSError:
             return 1
         return 0
@@ -450,7 +484,7 @@ def headless(program_running, bridge_running, bridge_busy=lambda: False):
         clean_downloads(keep=setup.name)
         if program_running() or (bridge_running() and bridge_busy()):
             return 0
-        run_setup(setup, "puente" if bridge_running() else "")
+        run_setup(setup, abrir())
     except (UpdateError, OSError):
         return 1
     return 0

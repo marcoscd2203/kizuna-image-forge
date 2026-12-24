@@ -15,7 +15,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
 - 1.6.225 + APK 2.73 instaladas y publicadas el 23-12 (v1.6.225): el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
 - 24-12, 04:15: **1.6.238** (6cc84bf) en `claude/version-1.6.223`, `build\kif221`: une la 1.6.234 (publicada) con las medidas de `integracion/fichas-medidas` (1.6.235, 1.6.236 y su 1.6.237 sin commit). Instalada y comprobada a las 04:15. Publicación autorizada: el registro `build/instalar-publicar-238.log` tiene que terminar en «TERMINADO».
-- Error abierto: dos actualizaciones seguidas dejan el programa cerrado (`actualizador.headless` no manda `/ABRIR` si el puente todavía no arrancó). Ver PENDIENTES.
+- 1.6.239 (en preparación): `actualizador.headless` ya no da por cerrado al programa que está arrancando o instalándose; antes, dos actualizaciones seguidas lo dejaban cerrado.
 - Houshou Marine entrenada, sin parche en la ficha, con nueve trajes y respaldada en D:.
 - Hay otro agente trabajando en `build\kif-medidas`. Antes de compilar, mirar `.git/kizuna-versiones.json` y juntar su rama. En las ramas viejas se comprobó función por función, no línea por línea, que lo importante ya esté.
 - Medidas: `completar_medidas.py` (catálogo y estimación), `puente/medidas_web.py` (búsqueda al entrenar) y `biblioteca.actualizar_medidas_instaladas` (no pisa lo del usuario). En `proporciones.actualizar`, `conservar=True` mantiene el talle salvo que haya copa: no aflojarlo.
