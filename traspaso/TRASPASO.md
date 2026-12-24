@@ -4,7 +4,23 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (24/12/2026, 05:03): 1.6.240 instalada y publicada (APK 2.77)
+## 0. ÚLTIMO (24/12/2026, 05:35): cambio de cuenta. 1.6.240 instalada y publicada (APK 2.77)
+
+**Para seguir desde otra cuenta en esta misma PC**
+1. Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`. `main` en GitHub está en c159bf0 (código de la 1.6.240); la rama local suma solo documentos, sin subir.
+2. Leer [PENDIENTES.md](../PENDIENTES.md) y la memoria: `C:\Users\MARCOS\.claude\projects\F--Kizuna-Image-Forge\memory` (copia en `traspaso/memoria-claude/` y en `D:\Respaldo Kizuna Image Forge\traspaso-2026-12-24`). Si la cuenta nueva empieza sin memoria, copiarla de ahí.
+3. Comprobar conexión: repositorio local, GitHub (`gh auth status`) y Remote Control. Lo hacen el hook `C:\Users\MARCOS\.claude\hooks\kizuna_conexion.py` y la tarea programada `kizuna-conexion`; ver que sigan activos en la cuenta nueva.
+
+**En marcha al cambiar: Alisa Mikhailovna Kujou** (ficha `55780e42a8da`, solo Anima)
+- La pidieron desde la PC a las 05:16 y el usuario dijo que siga y que le muestren cómo quedó. A las 05:30 todavía juntaba imágenes.
+- El entrenamiento lo lleva el programa, no Claude: sigue aunque se cierre la sesión.
+- La espera de las pruebas sí se puede cortar con la sesión. Si no existe `build\alisa\1-original.png` y Alisa terminó, correr desde `build\kif221`: `python -X utf8 -u build/alisa_al_terminar.py` (en segundo plano).
+- Después: comparar con el diseño oficial, mandar las imágenes sueltas, revisar sus trajes (el de delantal y gorro de enfermera parece fan art) y rehacer el respaldo de D: con `build\respaldar_marine.py`, cambiando el nombre de la LoRA, del dataset y la carpeta de `anteriores`.
+- No instalar ninguna versión mientras entrena.
+
+**Sin hacer:** ver los trajes nuevos en un entrenamiento completo de hololive (Alisa no sirve: la página oficial es solo de hololive) y dos actualizaciones seguidas de verdad. El resto está en PENDIENTES. Cada instalación o publicación nueva necesita un OK del usuario.
+
+### 1.6.240
 
 - 1.6.240 (c159bf0), trajes alternativos: `trajes_hoja.prendas_propias`, `sitio_oficial.con_nombres` y `escena` (`SHORT_HAIR`, `HAIR_ADORNS`); prueba `pruebas/test_trajes_propios.py`. Probado y descartado: pesos automáticos (no cambian nada) y bajar la fuerza de la LoRA (no hizo falta).
 

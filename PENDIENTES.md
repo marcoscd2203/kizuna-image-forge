@@ -9,16 +9,16 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 05:03)
+## Estado (24 de diciembre de 2026, 05:35, cambio de cuenta)
 
 | Qué | Estado |
 |---|---|
 | PC | **1.6.240** instalada (04:51), publicada y verificada: descargas 200, huellas iguales, última |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
-| Fichas vivas | 149, con Houshou Marine corregida (24-12); copia previa `personajes.json.antes-marine-sin-parche` |
-| Entrenamientos | Houshou Marine terminada (fuerza 1,0, 1.400 pasos, fidelidad 0,024); nada en la cola |
-| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Marine |
+| Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
+| Entrenamientos | **Alisa Mikhailovna Kujou en cola** (05:16, desde la PC): al terminar, mostrarla y respaldarla. Pasos en [TRASPASO](traspaso/TRASPASO.md), sección 0 |
+| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Marine, Moona y Nene; falta Alisa. Documentos, memoria y guiones: `traspaso-2026-12-24` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
