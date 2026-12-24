@@ -133,6 +133,9 @@ def datos(e):
         return combinar(dict(busto=74,cintura=55,cadera=78,fuente='Notas del usuario'),m)
     if nombre=='Yatogami Tenka' and 'baike.baidu.com' in m.get('fuente',''):
         m = dict(m, estimadas=sorted(set(m.get('estimadas',[])) | set(CAMPOS)))
+    if nombre == 'Azuma Yachiho':
+        m = combinar(dict(busto=80, estimadas=['busto'],
+                           fuente='Referencia secundaria · https://w.atwiki.jp/aniwotawiki/pages/47199.html'), m)
     registro = OFICIALES.get(nombre) or SECUNDARIAS.get(nombre)
     if registro:
         *valores,url = registro
