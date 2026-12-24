@@ -1563,11 +1563,50 @@ class Entrenador:
         self._etapa(f"Diseño oficial de «{nombre}»: {guardadas} imágenes nuevas y {len(self.paginas_diseno)} por revisar"
                     + (f" de {', '.join(sitios[:4])}" if sitios else "") + ".", nombre=nombre)
 
+    def _sitio_oficial(self, carpeta, nombre, etiqueta, serie):
+        """La página oficial de la talento (puente/sitio_oficial.py, hoy hololive): su traje principal entra como
+        referencia del diseño, los alternativos como imágenes fieles, cada uno con su ropa descrita, y todos quedan en
+        «trajes-hoja.json» para la ficha. Si algo falla, se entrena con lo demás."""
+        from puente import sitio_oficial
+        try:
+            if not sitio_oficial.direcciones(etiqueta, serie) or (carpeta / "trajes-hoja.json").is_file():
+                return
+            self._etapa(f"Buscando los trajes oficiales de «{nombre}» en su página…", nombre=nombre)
+            if not sitio_oficial.bajar_trajes(carpeta, etiqueta, serie):
+                return
+            python, script = self.paths()[0], script_entrenador("trajes_hoja.py")
+            env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+            proceso = subprocess.run([python, "-s", "-X", "utf8", "-u", str(script), "--carpeta", str(carpeta),
+                                      "--herramientas", str(self.jobs.parent / "herramientas"), "--oficiales"],
+                                     stdin=subprocess.DEVNULL, capture_output=True, env=env, text=True,
+                                     encoding="utf-8", errors="replace", timeout=300,
+                                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            salida = next((l[10:] for l in proceso.stdout.splitlines() if l.startswith("RESULTADO ")), "{}")
+            filas = json.loads(salida).get("oficiales") or []
+            if not filas:
+                return
+            otros = [(f["archivo"], f["prendas"], f["etiquetas"]) for f in filas if not f["principal"] and f["prendas"]]
+            lineas, _ = sitio_oficial.con_nombres(otros)
+            for fila in filas:
+                archivo = ("oficial-web-principal-" if fila["principal"] else "captura-oficial-traje-") + fila["archivo"]
+                if (carpeta / archivo).exists():
+                    continue
+                guardado = self.agregar(carpeta.name, archivo,
+                                        (carpeta / sitio_oficial.CARPETA / fila["archivo"]).read_bytes())
+                guardar_descripcion(carpeta / guardado, ", ".join(dict.fromkeys(["1girl", "solo", *fila["etiquetas"]])))
+            if lineas:
+                (carpeta / "trajes-hoja.json").write_text(json.dumps(
+                    {"oficial": True, "lineas": lineas}, ensure_ascii=False, indent=1), encoding="utf-8")
+                self._etapa(f"Trajes oficiales de «{nombre}»: " + " · ".join(l.split(":")[0] for l in lineas), nombre=nombre)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            pass
+
     def _capturas_oficiales(self, carpeta, nombre, consulta, etiqueta, serie):
         """Escenas del anime de la web oficial (historia, episodios, especiales de cada temporada): el entrenador
         (capturas_oficiales.py) recorta cada figura y guarda solo las del personaje, comparadas con CCIP contra sus
         imágenes oficiales. Son el trazo y los colores exactos del anime. Si la carpeta no tiene todavía imágenes
         oficiales del personaje, primero baja sus fichas de la web. Si algo falla, se sigue con lo que había."""
+        self._sitio_oficial(Path(carpeta), nombre, etiqueta, serie)
         from puente.refinador import year_of
         python, script = self.paths()[0], script_entrenador("capturas_oficiales.py")
         if not python or not Path(python).is_file() or not script.is_file():

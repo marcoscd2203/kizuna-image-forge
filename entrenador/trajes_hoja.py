@@ -14,11 +14,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 UMBRAL = 0.35
+MISMO_TRAJE = 0.5     # parte de las prendas en común con la ilustración principal
 LADO_MINIMO = 448      # los recortes de la hoja son chicos (~100 × 150 px): se agrandan para el etiquetador
-NO_PRENDA = ("holding", "zettai", "print", "trim", "lace", "frills", "buttons", "pocket", "strap", "cleavage")
+NO_PRENDA = ("holding", "zettai", "print", "trim", "lace", "frills", "buttons", "pocket", "strap", "cleavage", "official_alternate", "alternate_", "clothes_writing")
 
 
-def prendas(generales, el):
+def prendas(generales, el, tope=14):
     """Las prendas del recorte, de la más segura a la menos: un solo color por prenda («black_bow» y «blue_bow» en el
     mismo moño: queda el más seguro) y sin la genérica si está la precisa («ribbon» con «white_ribbon»)."""
     vistas = sorted(((t, p) for t, p in generales.items() if p >= UMBRAL and el.es_prenda(t)
@@ -32,7 +33,7 @@ def prendas(generales, el):
                 continue
             bases.add(base)
         elegidas.append(t)
-    return el.sin_genericas(elegidas)[:14]
+    return el.sin_genericas(elegidas)[:tope]
 
 
 def nombre_final(nombre, etiquetas):
@@ -77,13 +78,38 @@ def etiquetar(carpeta, herramientas):
     return {"ok": True, "trajes": lineas}
 
 
+def etiquetar_oficiales(carpeta, herramientas):
+    """Las ilustraciones de la página oficial (puente/sitio_oficial.py): la primera es el traje principal; las que
+    llevan esa misma ropa en otra pose también lo son, y el resto son los alternativos."""
+    from PIL import Image
+    import numpy as np
+    sys.path.append(str(Path(herramientas) / "lib"))
+    import entrenar_lora as el
+    import video_dataset as vd
+    modelos = Path(herramientas) / "modelos"
+    etiquetador = vd.Etiquetador(modelos / "wd-vit-tagger-v3.onnx", modelos / "wd-vit-tagger-v3.csv")
+    vistas = []
+    for archivo in sorted((Path(carpeta) / "trajes-oficiales").glob("*.png")):
+        with Image.open(archivo) as imagen:
+            generales, _ = etiquetador(np.array(imagen.convert("RGB")))
+        vistas.append((archivo.name, prendas(generales, el, 22), [t for t, p in generales.items() if p >= UMBRAL]))
+    if not vistas or not vistas[0][1]:
+        return {"ok": False, "error": "sin prendas en la ilustración principal"}
+    ancla = set(vistas[0][1])
+    filas = [{"archivo": n, "prendas": p, "etiquetas": e,
+              "principal": i == 0 or len(ancla & set(p)) / max(1, len(ancla | set(p))) >= MISMO_TRAJE}
+             for i, (n, p, e) in enumerate(vistas)]
+    return {"ok": True, "oficiales": filas}
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--carpeta", required=True)
     a.add_argument("--herramientas", required=True)
+    a.add_argument("--oficiales", action="store_true")
     o = a.parse_args()
     try:
-        resultado = etiquetar(o.carpeta, o.herramientas)
+        resultado = (etiquetar_oficiales if o.oficiales else etiquetar)(o.carpeta, o.herramientas)
     except Exception as error:  # noqa: BLE001
         resultado = {"ok": False, "error": f"{type(error).__name__}: {error}"}
     print("RESULTADO " + json.dumps(resultado, ensure_ascii=False), flush=True)

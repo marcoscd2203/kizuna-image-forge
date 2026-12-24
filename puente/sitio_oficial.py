@@ -1,0 +1,105 @@
+"""Las ilustraciones oficiales de las talentos de hololive: su página trae el traje principal y todos los alternativos de
+cuerpo entero, a 2000 px y sin fondo (pedido del 24-12-2026 con Momosuzu Nene). La primera es siempre el traje principal:
+con Shirakami Fubuki, que tiene doce trajes publicados con el mismo peso, el entrenador había elegido otro."""
+import io
+import json
+import re
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from urllib.request import Request, urlopen
+
+BASE = "https://hololive.hololivepro.com/en/talents/"
+ILUSTRACION = re.compile(r"""["'(]([^"'()\s]+_pr-img_\d+\.(?:webp|png|jpe?g))["')]""", re.IGNORECASE)
+CARPETA = "trajes-oficiales"
+MARCA = ".buscados"
+MAXIMO = 14
+
+
+def direcciones(etiqueta, serie=""):
+    """Las páginas donde puede estar: «momosuzu_nene» → …/momosuzu-nene/; el nombre también al revés."""
+    if not str(serie or "").lower().startswith("hololive"):
+        return []
+    nombre = str(etiqueta or "").lower().replace("_(hololive)", "")
+    if "(" in nombre:   # pidieron un traje o una versión puntual: el principal de la página no es ese
+        return []
+    partes = re.sub(r"[^a-z0-9_-]", "", nombre).strip("_").split("_")
+    partes = [p for p in partes if p]
+    if not partes:
+        return []
+    return [f"{BASE}{'-'.join(orden)}/" for orden in dict.fromkeys((tuple(partes), tuple(reversed(partes))))]
+
+
+def ilustraciones(html, pagina=BASE):
+    """Las ilustraciones de cuerpo entero en el orden de la página (la primera, el traje principal)."""
+    urls = [urljoin(pagina, u) for u in ILUSTRACION.findall(html)]
+    return [u for u in dict.fromkeys(urls) if urlsplit(u).hostname == urlsplit(BASE).hostname][:MAXIMO]
+
+
+def _bajar(url, limite=20_000_000):
+    from puente.imagenes_web import AGENT
+    with urlopen(Request(url, headers={"User-Agent": AGENT}), timeout=15) as respuesta:
+        datos = respuesta.read(limite + 1)
+    if len(datos) > limite:
+        raise ValueError("Archivo demasiado grande.")
+    return datos
+
+
+def en_blanco(datos):
+    """La figura recortada, sobre blanco: el fondo transparente entraba negro al entrenamiento."""
+    from PIL import Image
+    with Image.open(io.BytesIO(datos)) as imagen:
+        imagen = imagen.convert("RGBA")
+    caja = imagen.getchannel("A").getbbox()
+    if not caja or min(caja[2] - caja[0], caja[3] - caja[1]) < 200:
+        raise ValueError("Ilustración vacía o demasiado chica.")
+    figura = imagen.crop(caja)
+    margen = max(8, figura.height // 40)
+    hoja = Image.new("RGB", (figura.width + margen * 2, figura.height + margen * 2), "white")
+    hoja.paste(figura, (margen, margen), figura)
+    return hoja
+
+
+def bajar_trajes(carpeta, etiqueta, serie=""):
+    """Guarda las ilustraciones en «trajes-oficiales/» (01 es el traje principal). Una vez por dataset; sin internet se
+    reintenta la próxima. Devuelve los archivos en orden."""
+    destino = Path(carpeta) / CARPETA
+    if (destino / MARCA).is_file():
+        return sorted(destino.glob("*.png"))
+    paginas = direcciones(etiqueta, serie)
+    for pagina in paginas:
+        try:
+            urls = ilustraciones(_bajar(pagina, 5_000_000).decode("utf-8", "replace"), pagina)
+        except (OSError, ValueError):
+            continue
+        guardadas = []
+        for n, url in enumerate(urls, 1):
+            try:
+                imagen = en_blanco(_bajar(url))
+            except (OSError, ValueError):
+                if n == 1:
+                    break   # sin la primera no se sabe cuál es el principal
+                continue
+            destino.mkdir(parents=True, exist_ok=True)
+            archivo = destino / f"{n:02d}.png"
+            imagen.save(archivo)
+            guardadas.append(archivo)
+        if guardadas:
+            (destino / MARCA).write_text(json.dumps({"pagina": pagina, "imagenes": urls}), encoding="utf-8")
+            return guardadas
+    return []
+
+
+def con_nombres(trajes):
+    """[(archivo, prendas, etiquetas)] → (líneas «Nombre: prendas», {archivo: nombre}); los repetidos se numeran."""
+    from puente.imagenes_web import OUTFIT_BASICS, outfit_name
+    lineas, nombres, usados = [], {}, set()
+    for archivo, prendas, etiquetas in trajes:
+        base = nombre = (outfit_name([*prendas, *etiquetas]) or next(
+            (titulo for clave, titulo in OUTFIT_BASICS if any(clave in t for t in prendas)), "Traje oficial"))
+        n = 2
+        while nombre in usados:
+            nombre, n = f"{base} {n}", n + 1
+        usados.add(nombre)
+        nombres[archivo] = nombre
+        lineas.append(f"{nombre}: {', '.join(prendas)}")
+    return lineas, nombres

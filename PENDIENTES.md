@@ -41,6 +41,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
 - [ ] Momosuzu Nene [momosuzu_nene], solo Anima: en la misma cola, después de Moona. Diseño oficial: https://hololive.hololivepro.com/en/talents/momosuzu-nene/. Revisión, envío y respaldo.
+- [x] Trajes de la página oficial de hololive (`puente/sitio_oficial.py`, `trajes_hoja.py --oficiales`, `_sitio_oficial`): el principal entra como `oficial-web-principal-*` y manda en la ropa; los otros, como `captura-oficial-traje-*` y en «trajes-hoja.json». Probado con Nene y Fubuki; falta verlo en un entrenamiento entero (Moona y Nene).
+- [x] Ina'nis y Fubuki entrenadas, revisadas y enviadas. Fubuki tenía un traje alternativo como oficial: ficha corregida con el de la página y sus 8 trajes. Amelia, probada con el traje de detective.
+- [ ] El retrato de la ficha de Fubuki sigue con el traje azul.
+- [ ] Respaldo en D: de Amelia, Ina'nis y Fubuki.
 - [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón

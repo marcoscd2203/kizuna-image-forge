@@ -56,6 +56,7 @@ ORDEN_FAN_ART = ("oficial-", "obra-", "danbooru-", "safebooru-", "konachan-", "y
 # azules y la chaqueta en la cintura) deja de ser referencia y entra como fan art de primera.
 DEL_ANIME = ("oficial-web-", "oficial-anime", "referencia-", "captura-", "video-")
 PESO_REFERENCIA_MAXIMO = 6
+PRINCIPAL = "oficial-web-principal-"   # el traje principal según la página oficial (puente/sitio_oficial.py)
 # Fan art: solo entra el casi igual al diseño original. Distancia CCIP (la del reconocedor de personajes) a la
 # referencia más cercana; el umbral del modelo para «mismo personaje» es 0,178. Medido con Horikita y Amasawa
 # (11-12-2026): hasta ~0,11 son capturas del anime e ilustraciones fieles; arriba, otro estilo, otro cuerpo, bikinis.
@@ -1862,13 +1863,22 @@ def un_solo_traje(o, fuente, muestras=()):
     propias = set().union(*(todas[m] for m in suyas)) if suyas else set()
     if len(fuente) < 2 and not suyas:
         return fuente, []
+    principales = [m for m in fuente if m.name.lower().startswith(PRINCIPAL)]
     if suyas:
         ancla = propias
+    elif principales:   # la página oficial dice cuál es (Shirakami Fubuki, 24-12-2026: doce trajes con el mismo peso)
+        return principales, []
     elif len(fuente) == 2:
         resto = [prendas(m) for m in dict.fromkeys(muestras) if m not in fuente]
         ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], r) for r in resto))]
     else:
+        def iguales(m):
+            return sum(parecido(todas[m], todas[x]) >= TRAJE_PARECIDO for x in fuente)
         ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], todas[x]) for x in fuente if x is not m))]
+        resto = [prendas(m) for m in dict.fromkeys(muestras) if m not in fuente]
+        if max(map(iguales, fuente)) * 2 < len(fuente) and len(resto) >= 10:
+            # ningún traje es mayoría: decide el que más lleva en el resto del dataset
+            ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], r) for r in resto))]
     mismas = [m for m in fuente if m in suyas or parecido(todas[m], ancla) >= TRAJE_PARECIDO]
     otras = [m.name for m in fuente if m not in mismas]
     if otras and mismas:

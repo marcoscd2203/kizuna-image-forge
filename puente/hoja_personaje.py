@@ -621,6 +621,8 @@ def guardar_trajes_hoja(carpeta):
         previo = json.loads(destino.read_text(encoding="utf-8")) if destino.is_file() else {}
     except (OSError, ValueError):
         previo = {}
+    if previo.get("oficial") and previo.get("lineas"):
+        return previo   # los de la página oficial (puente/sitio_oficial.py) mandan sobre los de una hoja
     if previo.get("hoja") and (carpeta / "hojas" / previo["hoja"]).is_file():
         return previo
     for hoja in hojas:
