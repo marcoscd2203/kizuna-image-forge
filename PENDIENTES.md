@@ -9,11 +9,11 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 04:22)
+## Estado (24 de diciembre de 2026, 04:34)
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.238** instalada (04:15, comprobada). Código en `main`; la release se está subiendo: confirmar «TERMINADO» en `build\kif221\build\instalar-publicar-238.log` |
+| PC | **1.6.239** instalada (04:32, comprobada; se reabrió sola). Código en `main`; la release se está subiendo: confirmar «TERMINADO» en `build\kif221\build\instalar-publicar-239.log`. La 1.6.238 está publicada y verificada |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149, con Houshou Marine corregida (24-12); copia previa `personajes.json.antes-marine-sin-parche` |
@@ -41,9 +41,11 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] 1.6.232 + APK 2.76 (apagar solo el motor) instalada el 24-12 a las 01:48. Falta publicarla.
 - [x] 1.6.233 + APK 2.77 instalada el 24-12 a la 01:54 (`--sin-motor`; la actualización de la APK no se traba). Publicación autorizada, subiendo.
 - [x] 1.6.238 instalada: 1.6.234 + todas las medidas del otro agente. Corregido `actualizar`, que cambiaba el talle al reentrenar. Fichas intactas, puente 200. No repetir 1.6.235 a 1.6.237.
-- [ ] 1.6.238 en GitHub: confirmar descargas 200, huellas iguales y que sea la última.
+- [x] 1.6.238 publicada: descargas 200 y huellas iguales.
 - [x] El programa no se reabría si dos actualizaciones se instalaban seguidas (24-12, 04:15). `actualizador.headless` espera ahora al que arranca, se cierra o se instala (`_esperar_transicion`, `procesos.con_nombre`) y, si está colgado, reabre el puente. Prueba: `pruebas/test_reabrir.py`.
-- [ ] 1.6.239 con ese arreglo: commit y compilación al terminar de subir la 1.6.238 (misma carpeta). Instalar y publicar necesitan OK. Ver una actualización real con dos versiones seguidas.
+- [x] 1.6.239 con ese arreglo, instalada (04:32).
+- [ ] 1.6.239 en GitHub (OK del usuario): confirmar descargas 200, huellas iguales y que sea la última.
+- [ ] Ver el arreglo en un caso real: dos versiones seguidas.
 - [x] 1.6.234 instalada (03:34) y publicada: huellas iguales y descargas 200. Suma personajes a la cola con el programa abierto (`datos\entrenamientos\agregar`, `entrenamiento.pedir`).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
 - [x] Más velocidad, medido el 24-12 con la placa libre (40 pasos por variante): entrenador actual 0,84 y 0,78 s por paso; `fused` 0,80; sin esperar la pérdida 0,80; bf16 0,86 con 8 bloques y 1,71 con 14 (no entra en 8 GB). Ninguna gana: no se aplicó nada. La preparación tarda 144 s y 30 s en el segundo intento.
@@ -52,7 +54,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Ficha de Moona corregida (violeta por fuera, rubio por dentro) y sus siete trajes oficiales descritos completos, con su peinado: probados contra el arte oficial. El más flojo, «Idol con capa».
 - [x] Nene entrenada (fuerza 1,0, 1.700 pasos, fidelidad 0,026) y sus siete trajes con peinado, probados. Flojos: pelo corto y sombrero del jiangshi, patines del idol rosa.
 - [x] Houshou Marine: imágenes enviadas, ficha sin parche (pedido del usuario) con un ojo rojo y otro amarillo, y sus nueve trajes completos con peinado, probados.
-- [ ] Marine, flojos: capitana de gala (sale con chaleco y pollera rojos del original), forro a rayas en la oficinista y mangas del kimono marinero.
+- [x] Marine: capitana de gala, oficinista y kimono marinero mejorados, probados y respaldados. Las etiquetas que comparten varios trajes (`off_shoulder`, `gold_trim`, `red_ascot`, `obi`) traían el traje original: hay que nombrar el color y la forma de cada prenda.
+- [ ] Que el entrenador haga eso solo: sacar de cada traje las etiquetas que también describen al original y no lo distinguen. Sirve para el idol con capa de Moona y el jiangshi de Nene.
 - [x] Trajes con peinado propio: `sitio_oficial.peinado` lo anota al entrenar y `condition_scene` saca el largo y el peinado de la ficha.
 - [x] 1.6.231 a 1.6.233 publicadas en GitHub (24-12).
 - [x] Trajes de la página oficial de hololive (`puente/sitio_oficial.py`, `trajes_hoja.py --oficiales`, `_sitio_oficial`): el principal entra como `oficial-web-principal-*` y manda en la ropa; los otros, como `captura-oficial-traje-*` y en «trajes-hoja.json». Probado con Nene y Fubuki; falta verlo en un entrenamiento entero (Moona y Nene).
