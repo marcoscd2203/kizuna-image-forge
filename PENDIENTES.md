@@ -43,7 +43,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] 1.6.234: carpeta `datos\entrenamientos\agregar` (`entrenamiento.pedir`): el programa abierto suma personajes a la cola sin reiniciarse. Se instala sola al terminar Nene y después se publica (autorizado).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
 - [ ] Más velocidad, a medir con la placa libre: AdamW `fused`, menos esperas por la pérdida en pantalla y tope de pasos (hoy cantidad × 13) apoyado en el segundo intento. Nada de esto si baja el parecido.
-- [ ] Entrenar Moona (empezó 02:03), Nene y Houshou Marine (en `cola-guardada.json`, entra al reabrirse); comparar con el arte oficial, mandar imágenes y respaldar en D:.
+- [x] Moona entrenada (fuerza 1,0, 1.650 pasos con segundo intento, fidelidad 0,019, ropa 90 %) e imágenes enviadas.
+- [ ] Ficha de Moona: dice pelo rubio con interior violeta y es al revés. El entrenador ya lo mide bien (`color_interior`, `interior_por_descarte`); probar la ficha corregida con la placa libre y recién ahí guardarla.
+- [ ] Entrenar Nene (empezó 02:46) y Houshou Marine (en `cola-guardada.json`, entra al reabrirse); comparar con el arte oficial, mandar imágenes y respaldar en D:.
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
 - [ ] Momosuzu Nene [momosuzu_nene], solo Anima: en la misma cola, después de Moona. Diseño oficial: https://hololive.hololivepro.com/en/talents/momosuzu-nene/. Revisión, envío y respaldo.

@@ -23,6 +23,14 @@ class Pelo(unittest.TestCase):
     def test_la_mecha_que_ya_lo_nombra_si(self):
         self.assertNotIn("red_hair", el.sin_colores_repetidos(["white_hair", "red_hair", "streaked_hair", "red_streaks"]))
         self.assertNotIn("blue_hair", el.sin_colores_repetidos(["white_hair", "blue_hair", "colored_inner_hair", "blue inner hair"]))
+        # Moona: violeta por fuera, rubia por dentro, con el rubio primero en la lista
+        self.assertEqual(["purple_hair", "colored_inner_hair", "blonde inner hair"], el.sin_colores_repetidos(
+            ["blonde_hair", "purple_hair", "colored_inner_hair", "blonde inner hair"]))
+        self.assertEqual("purple", el.tono_de((128, 104, 190)))
+        self.assertEqual("", el.tono_de((200, 200, 205)))
+        moona = [{"blonde_hair", "purple_hair", "long_hair", "colored_inner_hair"}] * 3 + [{"blonde_hair", "purple_hair", "blue_hair"}]
+        self.assertEqual("yellow", el.interior_por_descarte(moona, "purple"))
+        self.assertEqual("", el.interior_por_descarte(moona, "red"))
 
     def test_el_segundo_color_va_en_las_puntas(self):
         rasgos, _ = el.rasgos_y_ropa(["long_hair", "orange_hair", "green_hair", "gradient_hair", "green_bow"])

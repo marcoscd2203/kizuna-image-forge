@@ -2048,6 +2048,23 @@ def colores_prendas(o, muestras):
 INTERIOR_MINIMO = 0.03   # parte de la zona del cuello pintada de ese color para contarla
 
 
+def tono_de(rgb):
+    """El color de TONOS de un RGB, o "" si es un gris."""
+    import colorsys
+    h, s, v = colorsys.rgb_to_hsv(*(float(c) / 255 for c in rgb))
+    if s < .15 or v < .15:
+        return ""
+    return next((c for c, (d, a) in TONOS.items() if (d <= h * 360 < a if d < a else h * 360 >= d or h * 360 < a)), "")
+
+
+def interior_por_descarte(textos, arriba):
+    """Con el interior tapado por el pelo de afuera (el rubio de Moona asoma recién en la cintura): si las imágenes del diseño
+    nombran dos colores de pelo y el de arriba, medido, es uno, el interior es el otro. textos: las etiquetas de cada una."""
+    veces = Counter(c for t in textos for c in {color_de(e) for e in t if re.fullmatch(r"[a-z]+(_[a-z]+)?_hair", e)} if c)
+    dos = [c for c, n in veces.items() if n * 2 > len(textos)]
+    return next(c for c in dos if c != arriba) if len(dos) == 2 and arriba in dos else ""
+
+
 def color_interior(o, muestras):
     """El color del interior del pelo en el arte oficial, como frase («blue inner hair»), o "". Danbooru solo dice
     colored_inner_hair, sin el color: el de Alina Clover es azul y salía violáceo en Anima y turquesa en WAI. Se mide a los
@@ -2059,7 +2076,7 @@ def color_interior(o, muestras):
     con = [m for m in disenos if "colored_inner_hair" in textos[m] and m not in DEGRADADAS][:16]
     if not con:
         return ""
-    votos, medidas = Counter(), 0
+    votos, medidas, afuera = Counter(), 0, Counter()
     try:
         carpeta = herramientas(o)   # suma sus librerías (cv2)
         import cv2
@@ -2083,7 +2100,17 @@ def color_interior(o, muestras):
             sirve = (hsv[..., 1] > 50) & (hsv[..., 2] > 40) & (np.abs(zona.astype(int) - base).max(2) > 30)
             sirve[:max(0, int(y + .95 * h) - y0), max(0, int(x + .1 * w) - x0):max(0, int(x + .9 * w) - x0)] = False
             tono, partes = hsv[..., 0] * 2, {}
+            propio = tono_de(base)
+            afuera[propio] += 1
+            rueda = list(TONOS)
+            vecinos = {rueda[(rueda.index(propio) + k) % len(rueda)] for k in (-1, 1)} if propio else set()
+            otro = any(color_de(t) not in ("", propio) for t in textos[m] if re.fullmatch(r"[a-z]+(_[a-z]+)?_hair", t))
             for color, (desde, hasta) in TONOS.items():
+                # la sombra del pelo de afuera no es el interior: la ficha de Moona, violeta por fuera y rubia por dentro,
+                # salía al revés (24-12-2026)
+                if otro and (color == propio or color in vecinos and not any(color_de(t) == color for t in textos[m]
+                                                                              if t.endswith("_hair"))):
+                    continue
                 # la piel es roja y naranja: ahí solo vale si el etiquetador también vio ese color en el pelo
                 nombres = {color, "blonde"} if color == "yellow" else {color}
                 if color in ("red", "orange", "yellow") and not any(f"{n}_hair" in textos[m] for n in nombres):
@@ -2103,6 +2130,11 @@ def color_interior(o, muestras):
         color, n = votos.most_common(1)[0]
         segundo = max((v for c, v in votos.items() if c != color), default=0)
         if n >= 2 and n >= max(0.5 * medidas, 2 * segundo) or n == medidas == 1 and del_usuario(con[0]):
+            COLOR_INTERIOR["valor"] = f"{'blonde' if color == 'yellow' else color} inner hair"
+    if not COLOR_INTERIOR["valor"] and afuera:
+        arriba, n = afuera.most_common(1)[0]
+        color = interior_por_descarte([textos[m] for m in con], arriba) if n * 2 > medidas else ""
+        if color:
             COLOR_INTERIOR["valor"] = f"{'blonde' if color == 'yellow' else color} inner hair"
     return COLOR_INTERIOR["valor"]
 
@@ -2839,6 +2871,8 @@ def sin_colores_repetidos(rasgos):
     pelo = [t for t in rasgos if t.lower().endswith("_hair") and color_de(t) or t.lower() in GRISES | {"white_hair"}]
     if len(pelo) < 2:
         return rasgos
+    interior = {color_de(t) for t in rasgos if clave(t).endswith("inner_hair") and color_de(t)}
+    pelo.sort(key=lambda t: color_de(t) in interior)   # el del interior no es el color base aunque venga primero
     base = pelo[0].lower()
     # solo lo que nombra un color DEL PELO: el moño y la gargantilla verdes de Kiara le borraban «green_hair» de la ficha y
     # de todas las descripciones, y el degradé del pelo quedaba sin color (23-12-2026)
