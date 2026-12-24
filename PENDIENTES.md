@@ -13,14 +13,21 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.229 instalada (23-12, 23:03) y publicada en GitHub; en GitHub sigue la v1.6.225 |
+| PC | 1.6.229 instalada (23-12, 23:03) y publicada en GitHub |
 | APK | 2.74 en `datos\movil` y dentro del setup |
-| Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.225 está en `main`; lo de la próxima versión, solo local |
-| Fichas vivas | 140 (Yatogami Tenka, 23-12) |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.229 está en `main`; lo de la próxima versión, solo local |
+| Fichas vivas | 143 (Hakos Baelz, 23-12) |
 | Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière terminada el 23-12 (Anima); Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.230 (en preparación): el entrenador hace la revisión que se hacía a mano
+
+- [x] Al terminar pinta al personaje con otra ropa (`entrenador/revision.py`: militar y dos casuales), el etiquetador mira si conserva sus rasgos distintivos y refuerza los que pierde, solo si mejora. Las imágenes quedan en Pruebas (`prueba-*.png`). Probado con Kiara, Baelz y Miko sin reentrenar.
+- [x] `sin_colores_repetidos` borraba un color de pelo si una prenda era del mismo color (el verde de Kiara por su moño), también en las descripciones del entrenamiento. El segundo color de un degradé va a las puntas (`puntas_con_color`).
+- [x] Sombreros y plumas a la ropa, el fuego fuera de la ficha y el moño del color de la gargantilla oficial no va al negativo. Prueba: `pruebas/test_revision.py`.
+- [ ] Cambiar `windows/version.py`, instalar y publicar cuando el usuario lo confirme; verlo en un entrenamiento entero.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón
 

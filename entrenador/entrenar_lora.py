@@ -186,6 +186,7 @@ EXPRESIONES = {
     "alternate hairstyle", "alternate hair color", "commentary", "commentary request", "highres", "absurdres",
     "translated", "english text", "japanese text", "artist name", "signature", "watermark", "dated", "twitter username",
     "copyright name", "character name", "logo", "simple background", "transparent background", "white background",
+    "fire", "flame", "flames", "embers", "smoke",   # efectos de una imagen (Kiara quedó con «fire» como rasgo fijo)
     "multiple views", "reference sheet", "chibi", "cropped legs", "cropped torso", "looking at viewer",
     # estilo de la ilustración, no del personaje: fijado en la ficha pelea con el estilo elegido en Crear
     "anime coloring", "anime screenshot", "official style", "game cg", "sketch", "lineart", "cel shading",
@@ -1197,6 +1198,7 @@ def alcanza(o, distancia, ropa, diseno):
 
 
 def muestra_y_retrato(o, trabajo, resultado):
+    o.refuerzo = []
     try:
         resultado["fuerza"], resultado["calibracion"] = generar_muestra(o, trabajo / "muestra.png")
         resultado["muestra"] = "muestra.png"
@@ -1208,6 +1210,11 @@ def muestra_y_retrato(o, trabajo, resultado):
             resultado["fuerza_cambios"] = o.fuerza_cambios
         if getattr(o, "calibracion_fuga", None):
             resultado["fuga_traje"] = o.calibracion_fuga
+        resultado["pruebas"] = sorted(p.name for p in trabajo.glob("prueba-*.png"))
+        if o.refuerzo:
+            import revision
+            resultado["rasgos"] = revision.con_peso(resultado["rasgos"], o.refuerzo)
+            resultado["rasgos_reforzados"] = o.refuerzo
     except Exception:  # noqa: BLE001 — la LoRA ya está guardada; la muestra es un extra
         logging.exception("No se pudo generar la muestra")
         o.notas.append("No se pudo generar la imagen de muestra.")
@@ -1325,7 +1332,7 @@ def autocontrol(o, trabajo, resultado):
     respaldo = trabajo / "intento-1"
     respaldo.mkdir(exist_ok=True)
     shutil.copy2(o.salida, respaldo / Path(o.salida).name)
-    for nombre in ("muestra.png", "retrato.png"):
+    for nombre in ("muestra.png", "retrato.png", *resultado.get("pruebas", [])):
         if (trabajo / nombre).is_file():
             shutil.copy2(trabajo / nombre, respaldo / nombre)
     anterior = dict(resultado)
@@ -1364,7 +1371,7 @@ def autocontrol(o, trabajo, resultado):
         return
     # el primero era mejor (o el segundo falló): vuelve todo a como estaba
     shutil.copy2(respaldo / Path(o.salida).name, o.salida)
-    for nombre in ("muestra.png", "retrato.png"):
+    for nombre in ("muestra.png", "retrato.png", *anterior.get("pruebas", [])):
         if (respaldo / nombre).is_file():
             shutil.copy2(respaldo / nombre, trabajo / nombre)
     resultado.clear()
@@ -2294,6 +2301,9 @@ def ficha_fiel(o, muestras):
             continue   # ninguna referencia muestra esa prenda (un retrato no dice nada de las medias)
         del_diseno = {x for r in con_grupo for x in r if grupo_ropa(x) == g}
         colores = {color_prenda(x) for x in del_diseno if color_prenda(x)}
+        if g == "cuello":   # el moño de una gargantilla es del color de ella: «green_bow» de Kiara es oficial
+            colores |= {color_prenda(x) for r in con_grupo for x in r
+                        if color_prenda(x) and re.search(r"_(choker|ribbon)$", x) and "hair" not in x}
         tipos = {tipo_ropa(x, g) for x in del_diseno} - {""}
         contradice = ((color_prenda(t) and colores and color_prenda(t) not in colores)
                       or (tipo_ropa(t, g) and tipos and tipo_ropa(t, g) not in tipos)
@@ -2702,7 +2712,7 @@ def entrenar_con_reintentos(o):
 
 
 ROPA = re.compile(r"(^|[_ ])((?<![_ ])miko|nontraditional[_ ]miko|hip[_ ]vent|dress|shirt|skirt|cheerleader|pom_pom|shorts|pants|jacket|coat|cape|cloak|uniform|kimono|hoodie|sweater|vest|"
-                  r"apron|armor|gloves|sleeves?|thighhighs?|pantyhose|socks|kneehighs?|boots|shoes|sneakers|hat|cap|beret|hood|"
+                  r"apron|armor|gloves|sleeves?|thighhighs?|pantyhose|socks|kneehighs?|boots|shoes|sneakers|hats?|cap|beret|hood|feathers|"
                   r"ascot|miniskirt|cuffs|strap|capelet|double-breasted|plaid|wristband|sailor|neckerchief|"
                   r"ribbon|bow|bowtie|necktie|tie|choker|earrings|necklace|scarf|collar|belt|leotard|bodysuit|serafuku|"
                   r"hakama|tiara|crown|veil|costume|clothes|outfit|bikini|swimsuit|sandals|footwear|legwear|headwear|"
@@ -2738,7 +2748,8 @@ def rasgos_y_ropa(etiquetas):
         # lo que va en el pelo (moño, broche) es del personaje y queda aunque cambie la ropa
         es_ropa = (ROPA.search(t.lower()) and "hair" not in t.lower()) or "costume)" in t.lower()
         (ropa if es_ropa else rasgos).append(t)
-    return sin_ojos_repetidos(sin_colores_repetidos(sin_genericas(rasgos)))[:MAXIMO_RASGOS], sin_genericas(ropa)[:MAXIMO_ROPA]
+    rasgos = sin_ojos_repetidos(sin_colores_repetidos(sin_genericas(rasgos)))[:MAXIMO_RASGOS]
+    return puntas_con_color(rasgos), sin_genericas(ropa)[:MAXIMO_ROPA]
 
 
 MAXIMO_RASGOS, MAXIMO_ROPA = 18, 22   # la ropa prenda por prenda: blazer, moño, medias y calzado incluidos
@@ -2795,6 +2806,21 @@ AFINES = ({"blonde", "light_brown"}, {"light_brown", "brown"}, {"blue", "light_b
 MECHAS = ("multicolored", "two-tone", "gradient", "streaked", "colored_inner", "split-color", "colored_tips")
 
 
+COLOR_DEL_PELO = re.compile(r"_(streaks?|highlights|hair_tips|inner_hair|roots|bangs|sidelocks)$")
+
+
+def puntas_con_color(rasgos):
+    """«red_hair, black_hair, colored_tips» → «red_hair, (black hair tips:1.1), colored_tips»: el segundo color de un
+    degradé va en las puntas. Como «black_hair» suelto, competía con el primero y podía teñir todo el pelo."""
+    claves = [clave(t) for t in rasgos]
+    if not {"gradient_hair", "colored_tips"} & set(claves):
+        return rasgos
+    pelo = [t for t in claves if re.fullmatch(r"(?:%s|blonde)_hair" % "|".join(COLORES_ROPA), t)]
+    if len(pelo) != 2:   # con tres colores no se sabe cuál es el de las puntas
+        return rasgos
+    return [f"({pelo[1][:-5].replace('_', ' ')} hair tips:1.1)" if k == pelo[1] else t for t, k in zip(rasgos, claves)]
+
+
 def sin_colores_repetidos(rasgos):
     """Un solo color de pelo base. Danbooru etiqueta todos los colores de un pelo con mechas («white_hair,
     grey_hair, red_hair»): en el prompt suman y tiñen todo (Ayame salía pelirroja y saturada). Queda el primero (el más
@@ -2803,7 +2829,9 @@ def sin_colores_repetidos(rasgos):
     if len(pelo) < 2:
         return rasgos
     base = pelo[0].lower()
-    nombrados = {color_de(t) for t in rasgos if not t.lower().endswith("_hair") and color_de(t)}
+    # solo lo que nombra un color DEL PELO: el moño y la gargantilla verdes de Kiara le borraban «green_hair» de la ficha y
+    # de todas las descripciones, y el degradé del pelo quedaba sin color (23-12-2026)
+    nombrados = {color_de(t) for t in rasgos if COLOR_DEL_PELO.search(clave(t)) and color_de(t)}
     mechas = any(m in t.lower() for t in rasgos for m in MECHAS)
     colores = {t.lower().replace(" ", "_").strip("()").split(":")[0][:-5] for t in pelo}
     if not mechas and ({"blue", "green"} <= colores or ("aqua" in colores and colores & {"blue", "green", "dark_blue"})):
@@ -3066,6 +3094,25 @@ def pintar_rapido():
         memoria.PRIORITIZE_FP16, torch.backends.cuda.matmul.allow_fp16_accumulation = antes
 
 
+def revisar_ropa(o, carpeta, pintar):
+    """El personaje con tres conjuntos ajenos (prueba-*.png) y en o.refuerzo los rasgos que hay que pedir con más peso.
+    pintar(prompt, i) da los píxeles (entrenador/revision.py)."""
+    import revision
+    from PIL import Image
+    fase("retrato", 1, "Revisando al personaje con otra ropa")
+    rasgos = con_refuerzo(rasgos_y_ropa(o.etiquetas)[0])
+    sujeto = [t.strip() for t in o.base_texto.split(",") if t.strip().lower() in SUJETOS - {"solo"}]
+
+    def escena(con, i):
+        partes = ["masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador, *con,
+                  *getattr(o, "expresion", EXPRESION_POR_DEFECTO), revision.ESCENAS[i][1]]
+        return pintar(", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip())), i)
+
+    imagenes_, o.refuerzo = revision.revisar(escena, etiquetador_wd(o), rasgos, lambda t: print(t, flush=True))
+    for nombre, pixeles in imagenes_:
+        Image.fromarray(pixeles).save(Path(carpeta) / f"prueba-{nombre}.png")
+
+
 def generar_muestra(o, destino):
     with pintar_rapido():
         return _generar_muestra(o, destino)
@@ -3133,6 +3180,10 @@ def _generar_muestra(o, destino):
                 logging.exception("No se pudieron preparar las pruebas de cambio de diseño")
         del clip
         cache = {}
+
+        @lru_cache(maxsize=1)
+        def textos():   # solo si hace falta: durante la calibración esa memoria es del modelo
+            return nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
 
         def pintar(fuerza, positivo, negativo_, semilla, ancho=832, alto=1216):
             if fuerza not in cache:
@@ -3241,6 +3292,12 @@ def _generar_muestra(o, destino):
                       f"(con el suyo, {elegida:.2f}).", flush=True)
             except Exception:  # noqa: BLE001
                 logging.exception("No se pudo medir hasta qué fuerza se le puede cambiar el diseño")
+            if not getattr(o, "sin_retrato", False):
+                try:
+                    revisar_ropa(o, Path(destino).parent, lambda texto, i: pintar(elegida, nodes.CLIPTextEncode().encode(
+                        textos(), para_modelo(o, texto, True))[0], negativo, o.semilla + 40 + i))
+                except Exception:  # noqa: BLE001 — es una revisión extra: la LoRA y la muestra ya están
+                    logging.exception("No se pudo revisar al personaje con otra ropa")
         cache.clear()
     del lora   # suelta el archivo: con él abierto Windows no deja reemplazarlo
     memoria.unload_all_models()
@@ -3319,6 +3376,11 @@ def contra_anterior(o, trabajo, resultado):
     shutil.copy2(vieja / "muestra.png", trabajo / "muestra.png")
     (trabajo / "retrato.png").unlink(missing_ok=True)
     resultado.pop("retrato", None)
+    for nombre in resultado.pop("pruebas", []):   # eran de la nueva, igual que su refuerzo
+        (trabajo / nombre).unlink(missing_ok=True)
+    if resultado.get("rasgos_reforzados"):
+        import revision
+        resultado["rasgos"] = revision.sin_peso(resultado["rasgos"], resultado.pop("rasgos_reforzados"))
     resultado.update(fuerza=o.fuerza_anterior, conservada=True)
     o.notas.append(f"La LoRA anterior es más fiel ({notas[1]:.3f} contra {notas[0]:.3f}; menos es mejor): queda esa.")
     print(o.notas[-1], flush=True)

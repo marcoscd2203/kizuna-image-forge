@@ -2491,6 +2491,10 @@ class Entrenador:
             nombre = Path(str(carpeta)[:-4]).name
             foto = self.jobs / nombre / "wai" / "muestra.png"
             return foto if nombre and nombre == str(carpeta)[:-4] and foto.is_file() else None
+        if carpeta and "@prueba-" in str(carpeta):   # el personaje con otra ropa (entrenador/revision.py)
+            nombre, cual = str(carpeta).split("@", 1)
+            foto = self.jobs / nombre / f"{cual}.png"
+            return foto if re.fullmatch(r"prueba-[a-z0-9-]+", cual) and nombre == Path(nombre).name and foto.is_file() else None
         if carpeta:
             nombre = Path(str(carpeta)).name
             job = self.jobs / nombre if nombre and nombre == str(carpeta) and (self.jobs / nombre).is_dir() else None
@@ -2499,7 +2503,7 @@ class Entrenador:
             return job / result["muestra"]
         return None
 
-    def muestras(self, limite=30):
+    def muestras(self, limite=60):
         """Las imágenes de prueba de las LoRA entrenadas, de la más nueva a la más vieja: una por trabajo que
         terminó bien y la generó. «id» es la carpeta del trabajo (sirve para muestra(id))."""
         salida = []
@@ -2528,9 +2532,15 @@ class Entrenador:
                 if elegible:
                     salida[-1]["comparacion"] = {k: v if isinstance(v, str) else {"fuerza": v["fuerza"], "medida": v["medida"]}
                                                  for k, v in elegible.items()}
+            propia = {k: v for k, v in salida[-1].items() if k not in ("comparacion", "prompt")}
+            for archivo in result.get("pruebas") or []:
+                cual = Path(str(archivo)).stem
+                if (job / f"{cual}.png").is_file():
+                    salida.append({**propia, "id": f"{job.name}@{cual}", "prompt": "",
+                                   "nombre": f"{propia['nombre']} · {cual.removeprefix('prueba-').replace('-', ' ')}"})
             wai = result.get("wai") or {}
             if wai.get("ok") and wai.get("muestra") and (job / "wai" / wai["muestra"]).is_file():
-                salida.append({**{k: v for k, v in salida[-1].items() if k != "comparacion"}, "id": job.name + "@wai", "nombre": salida[-1]["nombre"] + " · WAI",
+                salida.append({**propia, "id": job.name + "@wai", "nombre": propia["nombre"] + " · WAI",
                                "archivo": wai.get("archivo", ""), "fuerza": wai.get("fuerza"), "pasos": wai.get("pasos"),
                                "imagenes": wai.get("imagenes"), "prompt": wai.get("prompt_muestra", "")})
         return salida
