@@ -192,6 +192,32 @@ def escribir_json(path, datos):
     Path(path).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+# Preparar al siguiente ocupaba casi los 6 núcleos y el entrenamiento, que depende de un solo hilo para darle trabajo a la
+# placa, pasaba de 0,77 a 1,0-1,4 s por paso con la placa al 45 % (Moona con Nene en la cola, 24-12-2026).
+HILOS_DEL_ENTRENAMIENTO = 4
+
+
+def en_segundo_plano():
+    """Banderas de los procesos que preparan imágenes: sin ventana y cediéndole el procesador al entrenamiento."""
+    if os.name != "nt":
+        return 0
+    return subprocess.CREATE_NO_WINDOW | (subprocess.IDLE_PRIORITY_CLASS if entrenamiento_activo()
+                                          else subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+
+
+def ceder_nucleos(proceso):
+    """Con un entrenamiento en curso, le deja libres los primeros hilos del procesador. Devuelve si limitó el proceso."""
+    hilos = os.cpu_count() or 0
+    if os.name != "nt" or not 8 <= hilos <= 64 or not entrenamiento_activo():
+        return False
+    import ctypes
+    from ctypes import wintypes
+    poner = ctypes.WinDLL("kernel32", use_last_error=True).SetProcessAffinityMask
+    poner.argtypes, poner.restype = (wintypes.HANDLE, ctypes.c_size_t), wintypes.BOOL
+    mascara = ((1 << hilos) - 1) & ~((1 << HILOS_DEL_ENTRENAMIENTO) - 1)
+    return bool(poner(int(proceso._handle), mascara))
+
+
 def pedir(data_dir, consulta, destino="anima"):
     """Pide un personaje sin tocar la cola del programa abierto: lo suma él solo a los pocos segundos (o al abrirse)."""
     carpeta = Path(data_dir) / "entrenamientos" / PEDIDOS
@@ -777,7 +803,8 @@ class Entrenador:
             memoria = memoria_disponible()   # si se corta, dice si fue por falta de memoria
             try:
                 with log.open("wb") as out:
-                    banderas = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+                    banderas = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+                                | subprocess.ABOVE_NORMAL_PRIORITY_CLASS) if os.name == "nt" else 0
 
                     def abrir(extra=0):
                         return subprocess.Popen(args, cwd=comfy, stdin=subprocess.DEVNULL, stdout=out,
@@ -1192,7 +1219,7 @@ class Entrenador:
                  "--herramientas", str(self.jobs.parent / "herramientas")],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True,
                 encoding="utf-8", errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                creationflags=en_segundo_plano())
             reloj = threading.Timer(900, proceso.kill)
             reloj.daemon = True
             reloj.start()
@@ -1301,7 +1328,7 @@ class Entrenador:
                  "--herramientas", str(herramientas)],
                 stdin=subprocess.DEVNULL, capture_output=True, env=env, text=True, encoding="utf-8",
                 errors="replace", timeout=900,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                creationflags=en_segundo_plano())
         except (OSError, subprocess.TimeoutExpired) as error:
             raise ValueError(f"No se pudo etiquetar la imagen. {error}") from None
         finally:
@@ -1635,7 +1662,7 @@ class Entrenador:
                                       "--herramientas", str(self.jobs.parent / "herramientas"), "--oficiales"],
                                      stdin=subprocess.DEVNULL, capture_output=True, env=env, text=True,
                                      encoding="utf-8", errors="replace", timeout=300,
-                                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                     creationflags=en_segundo_plano())
             salida = next((l[10:] for l in proceso.stdout.splitlines() if l.startswith("RESULTADO ")), "{}")
             filas = json.loads(salida).get("oficiales") or []
             if not filas:
@@ -1724,10 +1751,11 @@ class Entrenador:
                                         *(["--version"] if year_of(etiqueta) else [])],
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        env=env, text=True, encoding="utf-8", errors="replace",
-                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                       creationflags=en_segundo_plano())
         except OSError:
             return
         self.subproceso = proceso.pid
+        ceder_nucleos(proceso)
         try:
             for linea in proceso.stdout:
                 if self.cancelar_auto:
@@ -1769,10 +1797,11 @@ class Entrenador:
                                             str(self.jobs.parent / "herramientas"), "--crudo"],
                                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                            env=env, text=True, encoding="utf-8", errors="replace",
-                                           creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                           creationflags=en_segundo_plano())
             except OSError:
                 break
             self.subproceso = proceso.pid
+            ceder_nucleos(proceso)
             try:
                 for linea in proceso.stdout:
                     if self.cancelar_auto:
@@ -1906,7 +1935,7 @@ class Entrenador:
                                       "--herramientas", str(self.jobs.parent / "herramientas")],
                                      stdin=subprocess.DEVNULL, capture_output=True, env=env, text=True,
                                      encoding="utf-8", errors="replace", timeout=900,
-                                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                     creationflags=en_segundo_plano())
         except (OSError, subprocess.TimeoutExpired):
             return {}
         finally:
@@ -1942,7 +1971,7 @@ class Entrenador:
                                       "--herramientas", str(self.jobs.parent / "herramientas")],
                                      stdin=subprocess.DEVNULL, capture_output=True, env=env, text=True,
                                      encoding="utf-8", errors="replace", timeout=600,
-                                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                     creationflags=en_segundo_plano())
         except (OSError, subprocess.TimeoutExpired):
             return
         for linea in proceso.stdout.splitlines():
@@ -1969,10 +1998,11 @@ class Entrenador:
                                         str(self.jobs.parent / "herramientas"), "--carpeta", str(carpeta)],
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        env=env, text=True, encoding="utf-8", errors="replace",
-                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                       creationflags=en_segundo_plano())
         except OSError:
             return
         self.subproceso = proceso.pid
+        ceder_nucleos(proceso)
         try:
             for linea in proceso.stdout:
                 if self.cancelar_auto:
@@ -2078,8 +2108,9 @@ class Entrenador:
             proceso = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, env=env, text=True, encoding="utf-8",
                                        errors="replace",
-                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                       creationflags=en_segundo_plano())
             self.subproceso = proceso.pid
+            ceder_nucleos(proceso)
             etapa = ""
             for linea in proceso.stdout:
                 linea = linea.strip()
@@ -2133,10 +2164,11 @@ class Entrenador:
             proceso = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, env=env, text=True, encoding="utf-8",
                                        errors="replace",
-                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                       creationflags=en_segundo_plano())
         except OSError as error:
             raise ValueError(f"No se pudo abrir el video. {error}") from None
         self.subproceso = proceso.pid
+        ceder_nucleos(proceso)
         try:
             for linea in proceso.stdout:
                 linea = linea.strip()

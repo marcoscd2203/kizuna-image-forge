@@ -85,6 +85,29 @@ class Pedidos(Base):
         self.assertTrue(pedido.exists())
 
 
+class Velocidad(Base):
+    @unittest.skipUnless(os.name == "nt" and 8 <= (os.cpu_count() or 0) <= 64, "solo Windows con 8 hilos o más")
+    def test_la_preparacion_le_cede_el_procesador_al_entrenamiento(self):
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.GetPriorityClass.argtypes = (wintypes.HANDLE,)
+        k.GetProcessAffinityMask.argtypes = (wintypes.HANDLE, ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(ctypes.c_size_t))
+        for activo, prioridad in ((None, 0x4000), ({"pid": 1}, 0x40)):   # por debajo de lo normal; inactiva
+            with patch.object(entrenamiento, "entrenamiento_activo", return_value=activo):
+                p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"],
+                                     creationflags=entrenamiento.en_segundo_plano())
+                try:
+                    self.assertEqual(bool(activo), entrenamiento.ceder_nucleos(p))
+                    self.assertEqual(prioridad, k.GetPriorityClass(int(p._handle)))
+                    propia, todas = ctypes.c_size_t(), ctypes.c_size_t()
+                    k.GetProcessAffinityMask(int(p._handle), ctypes.byref(propia), ctypes.byref(todas))
+                    self.assertEqual(0 if activo else 15, propia.value & 15)   # los primeros cuatro hilos
+                finally:
+                    p.kill()
+                    p.wait()
+
+
 class Cola(Base):
     def test_ceder_guarda_el_que_se_preparaba_y_los_que_esperan(self):
         t = self.entrenador()
