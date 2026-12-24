@@ -65,6 +65,23 @@ class TrajePrincipal(unittest.TestCase):
             fuente = [r for r in rutas if r.stem.startswith(("oficial-web-", "captura-"))]
             return [m.stem for m in el.un_solo_traje(o, fuente, rutas)[0]]
 
+    def test_cada_traje_con_su_peinado(self):
+        base = ["long_hair", "very_long_hair", "purple_hair"]
+        self.assertEqual(["short_hair"], so.peinado(["short_hair", "purple_hair", "glasses"], base))
+        self.assertEqual(["twin_braids", "hair_flower"], so.peinado(["long_hair", "braid", "twin_braids", "hair_flower"], base))
+        self.assertEqual([], so.peinado(["absurdly_long_hair", "purple_hair"], base))
+        lineas, _ = so.con_nombres([("a.png", ["kimono"], ["kimono", "long_hair", "ponytail"])], base)
+        self.assertEqual(["Kimono: kimono, ponytail"], lineas)
+
+    def test_el_peinado_del_traje_le_gana_al_de_la_ficha(self):
+        from puente import escena
+        ficha = "1girl, adult, purple hair, very long hair, purple eyes"
+        def con(ropa):
+            return escena.condition_scene(ficha, "", {"ropa": escena.CUSTOM_OUTFIT, escena.CUSTOM_KEY: ropa}, 1, "black_shirt", ficha)[0]
+        self.assertNotIn("very long hair", con("purple_jacket, short_hair").replace("_", " "))
+        self.assertIn("purple hair", con("purple_jacket, short_hair").replace("_", " "))
+        self.assertIn("very long hair", con("purple_jacket").replace("_", " "))
+
     def test_manda_la_pagina_oficial(self):
         self.assertEqual(self.elegir([("captura-1", "blue_jacket, blue_skirt, white_shirt"),
                                       ("captura-2", "blue_jacket, blue_skirt, white_shirt"),

@@ -1696,6 +1696,9 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     replace_outfit = ("ropa" in selected and choices["ropa"] not in ORIGINAL_OUTFITS) or user_outfit or undress
     original = tag_set(original_outfit) - asked if replace_outfit else set()
     user_hair = {_hair_kind(tag) for tag in user} - {None}
+    if choices.get("ropa") == CUSTOM_OUTFIT:
+        # el traje que trae su peinado (Moona, pelo corto con el blazer) le gana al largo y al peinado de la ficha
+        user_hair |= {_hair_kind(tag) for tag in tag_set(selected.get("ropa", ""))} & {"largo", "peinado"}
     user_tied = any(TIED_HAIR.search(tag) for tag in user)
     if user_tied and "hair_down" in required:  # escribiste un peinado atado: le gana al pelo suelto de la escena
         for key in selected:

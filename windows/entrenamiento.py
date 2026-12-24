@@ -1668,7 +1668,8 @@ class Entrenador:
             if not filas:
                 return
             otros = [(f["archivo"], f["prendas"], f["etiquetas"]) for f in filas if not f["principal"] and f["prendas"]]
-            lineas, _ = sitio_oficial.con_nombres(otros)
+            lineas, _ = sitio_oficial.con_nombres(
+                otros, next((f["etiquetas"] for f in filas if f["principal"]), ()))
             for fila in filas:
                 archivo = ("oficial-web-principal-" if fila["principal"] else "captura-oficial-traje-") + fila["archivo"]
                 if (carpeta / archivo).exists():

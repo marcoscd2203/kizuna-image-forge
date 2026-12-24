@@ -89,8 +89,27 @@ def bajar_trajes(carpeta, etiqueta, serie=""):
     return []
 
 
-def con_nombres(trajes):
-    """[(archivo, prendas, etiquetas)] → (líneas «Nombre: prendas», {archivo: nombre}); los repetidos se numeran."""
+LARGOS = ("absurdly_long_hair", "very_long_hair", "long_hair", "medium_hair", "short_hair", "very_short_hair")
+PEINADO = re.compile(r"(?:^|_)(?:ponytail|twintails|braids?|bun|drills|updo|ahoge)$|^(?:wavy|curly|straight)_hair$|"
+                     r"^(?:hair_up|two_side_up|one_side_up|hime_cut|bob_cut|hairband|hairclip|hair_(?:flower|bow|ribbon|bun|rings))$|"
+                     r"^(?:star|crescent|heart|snowflake|butterfly|skull)_hair_ornament$")
+
+
+def peinado(etiquetas, base):
+    """El peinado de un traje cuando no es el del traje principal: largo, forma y adornos del pelo. Los largos
+    entre sí («long» y «very long») son el mismo pelo; el corto del blazer de Moona no."""
+    def largo(todas):
+        return next((t for t in LARGOS if t in todas), "")
+    propio, de_base = largo(etiquetas), largo(base)
+    salida = [propio] if propio and de_base and (propio in LARGOS[:3]) != (de_base in LARGOS[:3]) else []
+    formas = [t for t in etiquetas if PEINADO.search(t) and t not in base]
+    # «braid» sobra con «twin_braids», y «ahoge» con «heart_ahoge»
+    return salida + [t for t in formas if not any(o != t and t.rstrip("s") in o for o in formas)]
+
+
+def con_nombres(trajes, base=()):
+    """[(archivo, prendas, etiquetas)] → (líneas «Nombre: prendas», {archivo: nombre}); los repetidos se numeran.
+    base: las etiquetas del traje principal; con ellas cada línea suma el peinado propio de su traje."""
     from puente.imagenes_web import OUTFIT_BASICS, outfit_name
     lineas, nombres, usados = [], {}, set()
     for archivo, prendas, etiquetas in trajes:
@@ -101,5 +120,5 @@ def con_nombres(trajes):
             nombre, n = f"{base} {n}", n + 1
         usados.add(nombre)
         nombres[archivo] = nombre
-        lineas.append(f"{nombre}: {', '.join(prendas)}")
+        lineas.append(f"{nombre}: {', '.join([*prendas, *(peinado(etiquetas, base) if base else ())])}")
     return lineas, nombres
