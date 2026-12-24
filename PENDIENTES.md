@@ -26,7 +26,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] Instalada el 23-12 a las 21:54 y verificada (puente 200, 141 fichas, APK 2.74).
 - [ ] Publicar la 1.6.228 en GitHub: necesita un OK del usuario.
-- [ ] Takanashi Kiara: entrenando su LoRA para Anima (pedido del usuario; respaldo `personajes.json.antes-kiara`). Al terminar: revisar ficha, probar, mandar imágenes sueltas y respaldar en D:.
+- [x] Takanashi Kiara entrenada (Anima, fuerza 0,85, 97 imágenes): ficha nueva `11e6ad0544eb`, seis pruebas enviadas y respaldo en D: hecho. Un corte de corriente a las 22:01 la interrumpió; se retomó con el relevo.
+- [ ] Entrenador: «multiple_hats», «feathers» y «fire» quedaron como rasgos de Kiara y su moño verde oficial fue al negativo; corregido en la ficha, falta en el algoritmo.
+- [ ] A Kiara le aparece a veces su boina con ropa de invierno.
 
 - [x] `autocontrol.cuerpo_entero`: Suisei de cuerpo entero salía con su propia cara gigante detrás. En Anima, con un solo personaje, se sacan los detalles finos del ojo y, sin lugar elegido, va «indoors»; lo escrito a mano queda. Nueve uniformes de Suisei rehechos sin la cara. Prueba: `pruebas/test_cuerpo_entero.py`.
 - [x] Sakura Miko (VTuber) entrenada el 23-12 (Anima, fuerza 1,0, 55 imágenes, 800 pasos): ficha nueva `44e5ce26d05b`, 12 trajes, seis pruebas enviadas y respaldo en D: hecho.
