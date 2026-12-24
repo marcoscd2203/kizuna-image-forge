@@ -22,7 +22,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## Próxima versión: en código, sin compilar
+## 1.6.228 (23-12-2026): cuerpo entero sin cara de fondo
 
 - [x] `autocontrol.cuerpo_entero`: Suisei de cuerpo entero salía con su propia cara gigante detrás. En Anima, con un solo personaje, se sacan los detalles finos del ojo y, sin lugar elegido, va «indoors»; lo escrito a mano queda. Nueve uniformes de Suisei rehechos sin la cara. Prueba: `pruebas/test_cuerpo_entero.py`.
 - [x] Sakura Miko (VTuber) entrenada el 23-12 (Anima, fuerza 1,0, 55 imágenes, 800 pasos): ficha nueva `44e5ce26d05b`, 12 trajes, seis pruebas enviadas y respaldo en D: hecho.
