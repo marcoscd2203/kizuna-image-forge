@@ -9,16 +9,16 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 04:15)
+## Estado (24 de diciembre de 2026, 04:22)
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.238** compilada (6cc84bf): se instala, se comprueba y se publica sola al terminar Marine (OK del usuario). Resultado en `build\kif221\build\instalar-publicar-238.log`. Hasta entonces: 1.6.235 instalada, 1.6.234 en GitHub |
+| PC | **1.6.238** instalada (04:15, comprobada). Código en `main`; la release se está subiendo: confirmar «TERMINADO» en `build\kif221\build\instalar-publicar-238.log` |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
-| Fichas vivas | 148 antes de Marine, todas con medidas; Moona y Nene corregidas con sus trajes (24-12) |
-| Entrenamientos | Houshou Marine terminando (`20261224-034534-Houshou-Marine`, 1.400 pasos); cola vacía |
-| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, con Moona y Nene; falta Marine |
+| Fichas vivas | 149, con Houshou Marine corregida (24-12); copia previa `personajes.json.antes-marine-sin-parche` |
+| Entrenamientos | Houshou Marine terminada (fuerza 1,0, 1.400 pasos, fidelidad 0,024); nada en la cola |
+| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Marine |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
@@ -40,7 +40,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] El usuario abrió solo el programa desde la APK 2.75 (24-12, 01:44).
 - [x] 1.6.232 + APK 2.76 (apagar solo el motor) instalada el 24-12 a las 01:48. Falta publicarla.
 - [x] 1.6.233 + APK 2.77 instalada el 24-12 a la 01:54 (`--sin-motor`; la actualización de la APK no se traba). Publicación autorizada, subiendo.
-- [ ] 1.6.238: 1.6.234 + todas las medidas del otro agente (hasta 7bf7df1 y su «1.6.237» sin commit). Corregido `actualizar`, que volvía a cambiar el talle al reentrenar. Todas las pruebas bien y las 148 fichas iguales al guardarlas en una copia. Instalar y publicar: encadenado con `build/instalar_publicar_238.py`, que se frena si algo no cierra. No repetir 1.6.235 a 1.6.237.
+- [x] 1.6.238 instalada: 1.6.234 + todas las medidas del otro agente. Corregido `actualizar`, que cambiaba el talle al reentrenar. Fichas intactas, puente 200. No repetir 1.6.235 a 1.6.237.
+- [ ] 1.6.238 en GitHub: confirmar descargas 200, huellas iguales y que sea la última.
+- [ ] **El programa no se reabre si dos actualizaciones se instalan seguidas** (24-12, 04:15: 1.6.236 y enseguida 1.6.238; puente caído hasta las 04:19). `actualizador.headless` pasa `/ABRIR` solo si `bridge_running()`, y el programa recién estaba arrancando: el setup corrió sin `/ABRIR`. Arreglar y probar. Mientras tanto: `schtasks /run /tn "\Kizuna Image Forge (puente)"`.
 - [x] 1.6.234 instalada (03:34) y publicada: huellas iguales y descargas 200. Suma personajes a la cola con el programa abierto (`datos\entrenamientos\agregar`, `entrenamiento.pedir`).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
 - [x] Más velocidad, medido el 24-12 con la placa libre (40 pasos por variante): entrenador actual 0,84 y 0,78 s por paso; `fused` 0,80; sin esperar la pérdida 0,80; bf16 0,86 con 8 bloques y 1,71 con 14 (no entra en 8 GB). Ninguna gana: no se aplicó nada. La preparación tarda 144 s y 30 s en el segundo intento.
@@ -48,7 +50,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Moona entrenada (fuerza 1,0, 1.650 pasos con segundo intento, fidelidad 0,019, ropa 90 %) e imágenes enviadas.
 - [x] Ficha de Moona corregida (violeta por fuera, rubio por dentro) y sus siete trajes oficiales descritos completos, con su peinado: probados contra el arte oficial. El más flojo, «Idol con capa».
 - [x] Nene entrenada (fuerza 1,0, 1.700 pasos, fidelidad 0,026) y sus siete trajes con peinado, probados. Flojos: pelo corto y sombrero del jiangshi, patines del idol rosa.
-- [ ] Houshou Marine: nueve trajes oficiales anotados solos, ocho con peinado (falta el casual con capucha). Falta comparar con el arte oficial, mandar las imágenes sueltas, probar los trajes después de instalar la 1.6.238 y respaldar en D:.
+- [x] Houshou Marine: imágenes enviadas, ficha sin parche (pedido del usuario) con un ojo rojo y otro amarillo, y sus nueve trajes completos con peinado, probados.
+- [ ] Marine, flojos: capitana de gala (sale con chaleco y pollera rojos del original), forro a rayas en la oficinista y mangas del kimono marinero.
 - [x] Trajes con peinado propio: `sitio_oficial.peinado` lo anota al entrenar y `condition_scene` saca el largo y el peinado de la ficha.
 - [x] 1.6.231 a 1.6.233 publicadas en GitHub (24-12).
 - [x] Trajes de la página oficial de hololive (`puente/sitio_oficial.py`, `trajes_hoja.py --oficiales`, `_sitio_oficial`): el principal entra como `oficial-web-principal-*` y manda en la ropa; los otros, como `captura-oficial-traje-*` y en «trajes-hoja.json». Probado con Nene y Fubuki; falta verlo en un entrenamiento entero (Moona y Nene).

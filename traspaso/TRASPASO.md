@@ -4,7 +4,7 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (24/12/2026): 1.6.238 compilada, se instala y publica sola al terminar Marine (APK 2.77)
+## 0. ÚLTIMO (24/12/2026, 04:22): 1.6.238 instalada; código en `main` y release subiéndose (APK 2.77)
 
 - Rama `claude/version-1.6.223`, sale de `integracion/medidas-221` más los documentos de `main`.
 - Medidas por ficha en `puente/proporciones.py` (`combinar`, `actualizar`, `cuerpo_por_medidas`), campo `medidas`.
@@ -14,7 +14,9 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 - Abierto: peso del cuerpo escrito a mano y `hair down` de Miku PPPP (ver PENDIENTES). La LoRA de Roselia de Ako ya está resuelta: usa `roselia-anima-v1.safetensors`.
 - 1.6.224 instalada sin publicar: el entrenador arma la ficha con un traje, un color y un largo de pelo (`pruebas/test_entrenador_ficha.py`).
 - 1.6.225 + APK 2.73 instaladas y publicadas el 23-12 (v1.6.225): el entrenador sigue con el programa apagado (`windows/relevo.py`) y Apagar deja elegir si seguir o detener.
-- 24-12, 04:15: **1.6.238** (6cc84bf) en `claude/version-1.6.223`, `build\kif221`: une la 1.6.234 (publicada) con las medidas de `integracion/fichas-medidas` (1.6.235, 1.6.236 y su 1.6.237 sin commit). Instalar y publicar tienen OK y corren solos (`build/instalar_publicar_238.py`, registro `build/instalar-publicar-238.log`): si el registro no termina en «TERMINADO», mirar dónde se frenó.
+- 24-12, 04:15: **1.6.238** (6cc84bf) en `claude/version-1.6.223`, `build\kif221`: une la 1.6.234 (publicada) con las medidas de `integracion/fichas-medidas` (1.6.235, 1.6.236 y su 1.6.237 sin commit). Instalada y comprobada a las 04:15. Publicación autorizada: el registro `build/instalar-publicar-238.log` tiene que terminar en «TERMINADO».
+- Error abierto: dos actualizaciones seguidas dejan el programa cerrado (`actualizador.headless` no manda `/ABRIR` si el puente todavía no arrancó). Ver PENDIENTES.
+- Houshou Marine entrenada, sin parche en la ficha, con nueve trajes y respaldada en D:.
 - Hay otro agente trabajando en `build\kif-medidas`. Antes de compilar, mirar `.git/kizuna-versiones.json` y juntar su rama. En las ramas viejas se comprobó función por función, no línea por línea, que lo importante ya esté.
 - Medidas: `completar_medidas.py` (catálogo y estimación), `puente/medidas_web.py` (búsqueda al entrenar) y `biblioteca.actualizar_medidas_instaladas` (no pisa lo del usuario). En `proporciones.actualizar`, `conservar=True` mantiene el talle salvo que haya copa: no aflojarlo.
 - 24-12: 1.6.231 a 1.6.233 (APK 2.77) instaladas y publicadas. 1.6.234: `entrenamiento.pedir` suma personajes con el programa abierto, la preparación cede el procesador, trajes con peinado propio y el color interior del pelo bien medido. Moona y Nene entrenadas; sigue Houshou Marine.
@@ -263,7 +265,7 @@ Illustrious y NoobAI-XL. Incluye:
 
 | Qué | Dónde |
 |---|---|
-| **Código vigente** | `F:\Kizuna Image Forge\.claude\worktrees\wizardly-satoshi-635f22` (worktree, rama `claude/vigilant-swirles-9f87c3`) |
+| **Código vigente** | `F:\Kizuna Image Forge\build\kif221` (worktree, rama `claude/version-1.6.223`) |
 | Programa instalado | `F:\Kizuna Image Forge` (`KizunaImageForge.exe`), que también es la carpeta principal del repo |
 | GitHub | `https://github.com/marcoscd2203/kizuna-image-forge` (**público**) |
 | Página web | carpeta `docs/` (GitHub Pages): lo que se pone ahí queda publicado |
