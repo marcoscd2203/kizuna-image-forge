@@ -855,6 +855,26 @@ final class EstudioNativo extends FrameLayout {
     /** Con el programa de PC cerrado (Salir o Apagar) queda solo el puente, que lo puede volver a abrir. */
     boolean soloPuente() { return estado != null && estado.optBoolean("solo_puente"); }
 
+    /** Con el motor encendido: apagar solo el motor (el programa sigue abierto) o todo. Una PC vieja solo sabe apagar todo. */
+    void elegirApagado() {
+        if (!info.optBoolean("apagar_solo_motor")) { confirmarApagado("Apagar la PC", "Apagando la app en la PC…"); return; }
+        capas.menu("Apagar", new String[]{"🔌 Solo el motor · el programa sigue abierto",
+                "⏻ El programa y el motor"}, new boolean[]{false, true}, i -> {
+            capas.cerrarHojas();
+            if (i == 0) apagarMotor();
+            else main.postDelayed(() -> confirmarApagado("Apagar el programa", "Apagando la app en la PC…"), 260);
+        });
+    }
+
+    /** Cierra ComfyUI y libera la placa; el programa de PC queda abierto. Si está generando, pregunta antes. */
+    void apagarMotor() {
+        if (!info.optBoolean("apagar_solo_motor")) { confirmarApagado("Apagar motor", "Apagando el motor…"); return; }
+        Runnable apagar = () -> motor("apagar", "Apagando el motor · el programa sigue abierto…", 1500, false, "seguir", true);
+        if (!ocupado) { apagar.run(); return; }
+        main.postDelayed(() -> capas.confirmar("Apagar motor", "Hay una imagen generándose: se corta al apagar el motor.",
+                "Apagar", true, apagar), 260);
+    }
+
     /** Con el programa de PC cerrado: abrirlo con el motor o solo el programa, sin ocupar la placa de video. */
     void elegirApertura() {
         capas.menu("Abrir el programa de PC", new String[]{"⚡ Programa y motor · listo para generar",
@@ -1100,7 +1120,7 @@ final class EstudioNativo extends FrameLayout {
         if (estado == null) { tostada("Sin conexión con la PC."); return; }
         if (!info.optBoolean("motor_remoto")) { tostada("La PC no permite manejar el motor desde el celular."); return; }
         if (estado.optBoolean("motor"))
-            confirmarApagado("Apagar la PC", "Apagando la app en la PC…");
+            elegirApagado();
         else if (estado.optBoolean("solo_puente")) elegirApertura();
         else motor("iniciar", "Encendiendo el motor en la PC…", 800, false);
     }
@@ -1115,11 +1135,15 @@ final class EstudioNativo extends FrameLayout {
     }
 
     private void motor(String accion, String aviso, int espera, boolean puente, String entrenador) {
+        motor(accion, aviso, espera, puente, entrenador, false);
+    }
+
+    private void motor(String accion, String aviso, int espera, boolean puente, String entrenador, boolean soloMotor) {
         if (Build.VERSION.SDK_INT >= 30) encendido.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         transicion = "iniciar".equals(accion) ? "iniciando" : "apagando";
         transicionHasta = System.currentTimeMillis() + ("iniciar".equals(accion) ? 240000 : 90000);
         pintarEncendido(transicion);  // anima hasta que la PC confirme el estado nuevo
-        api.post("/api/movil/motor", obj("accion", accion, "puente", puente, "entrenador", entrenador), (r, b, e) -> {
+        api.post("/api/movil/motor", obj("accion", accion, "puente", puente, "entrenador", entrenador, "solo_motor", soloMotor), (r, b, e) -> {
             if (e != null) { transicion = null; error(e); } else tostada(aviso);
             main.postDelayed(this::consultarEstado, espera);
         });
@@ -1133,7 +1157,7 @@ final class EstudioNativo extends FrameLayout {
         String[] op = {"✨ Crear", "👤 Personajes", "🎬 Escena", "★ Favoritos", "🖼 Galería", "📝 Prompts guardados",
                 "🧠 Entrenar LoRA", "🔄 Recargar modelos y fichas", remoto ? (motorOn ? "🔌 Apagar motor" : "⚡ Iniciar motor") : null,
                 soloPuente() ? "🖥 Abrir solo el programa (motor apagado)" : null, "📖 Instructivo", "🆕 Novedades", "⚙️ Ajustes",
-                remoto && !motorOn && !soloPuente() ? "🔌 Apagar el programa" : null};
+                remoto && !soloPuente() && (!motorOn || info.optBoolean("apagar_solo_motor")) ? "⏻ Apagar el programa" : null};
         capas.menu("Kizuna Image Forge", op, null, i -> {
             capas.cerrarHojas();
             switch (i) {
@@ -1145,7 +1169,7 @@ final class EstudioNativo extends FrameLayout {
                 case 5: mostrarVista("crear"); main.postDelayed(crear::abrirPromptsGuardados, 260); break;
                 case 6: main.postDelayed(() -> new PantallaEntrenar(this).abrir(), 260); break;
                 case 7: recargarTodo(); break;
-                case 8: if (motorOn) main.postDelayed(() -> confirmarApagado("Apagar motor", "Apagando el motor…"), 260); else motor("iniciar"); break;
+                case 8: if (motorOn) apagarMotor(); else motor("iniciar"); break;
                 case 9: abrirPc(); break;
                 case 10: main.postDelayed(() -> Instructivo.abrir(getContext(), ""), 200); break;
                 case 11: main.postDelayed(() -> Novedades.abrir(getContext(), capas), 260); break;

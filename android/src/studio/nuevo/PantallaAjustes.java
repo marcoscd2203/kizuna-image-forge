@@ -191,7 +191,7 @@ final class PantallaAjustes {
         soloPrograma = Estilo.secundarioChico(c, "Abrir solo el programa (motor apagado)");
         soloPrograma.setOnClickListener(v -> e.abrirPc());
         soloPrograma.setVisibility(View.GONE);
-        apagar.setOnClickListener(v -> e.confirmarApagado("Apagar motor", "Apagando el motor…"));
+        apagar.setOnClickListener(v -> e.apagarMotor());
         motorBotones.addView(iniciar);
         motorBotones.addView(apagar, Estilo.margen(c, -2, -2, 0, 8));
         motorBotones.setVisibility(View.GONE);

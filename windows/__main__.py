@@ -1080,6 +1080,9 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     def phone_motor(action, training="seguir"):
         if action == "iniciar" and engine.configured() and not closing():
             engine.start()
+        elif action == "apagar_motor":
+            if not closing():
+                engine.stop()   # como «Apagar» en Motor y modelos: se cierra ComfyUI y el programa sigue abierto
         elif action in ("apagar", "apagar_todo"):
             # El botón de encendido de la APK es el mismo que el de la barra: cierra todos los procesos de la app y
             # libera la memoria, con la misma animación en la PC. «apagar_todo»: con «Apagar también el puente móvil»
@@ -1391,7 +1394,7 @@ class BridgeOnly:
         return folder / "loras" if folder else None
 
     def motor_request(self, action, training="seguir"):
-        if action in ("apagar", "apagar_todo"):
+        if action in ("apagar", "apagar_todo", "apagar_motor"):
             # Mismo apagado que el botón de la barra: con el programa de PC ya cerrado solo puede quedar ComfyUI
             # (propio o suelto); el entrenador que quedó solo termina y se cierra, y el puente sigue para volver a encender desde el celular.
             for action_ in (self.motor.stop, self.motor.stop_external,

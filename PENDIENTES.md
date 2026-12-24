@@ -37,14 +37,15 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 ## 1.6.231 (en preparación): instalarla cuando terminen Ina'nis y Fubuki (OK del usuario, 24-12)
 
 - [x] APK 2.75: con el programa cerrado, el botón de encendido ofrece «Programa y motor» o «Solo el programa» (`elegirApertura`); también en el menú del logo y Ajustes, y el menú suma «Apagar el programa» con el motor apagado. Compila; `pruebas/test_abrir_sin_motor.py`. Instalar con `--recompilar`, para que la APK llegue a `datos\movil`.
-- [ ] Ver el menú nuevo en el celular (lo prueba el usuario).
+- [x] El usuario abrió solo el programa desde la APK 2.75 (24-12, 01:44).
+- [ ] 1.6.232 + APK 2.76: «Apagar motor» del celular cerraba también el programa. Ahora `solo_motor` en `/api/movil/motor` → `apagar_motor`; el botón de encendido pregunta. Compila y pasa las pruebas; falta la versión, instalar (con OK) y publicar.
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
 - [ ] Momosuzu Nene [momosuzu_nene], solo Anima: en la misma cola, después de Moona. Diseño oficial: https://hololive.hololivepro.com/en/talents/momosuzu-nene/. Revisión, envío y respaldo.
 - [x] Trajes de la página oficial de hololive (`puente/sitio_oficial.py`, `trajes_hoja.py --oficiales`, `_sitio_oficial`): el principal entra como `oficial-web-principal-*` y manda en la ropa; los otros, como `captura-oficial-traje-*` y en «trajes-hoja.json». Probado con Nene y Fubuki; falta verlo en un entrenamiento entero (Moona y Nene).
 - [x] Ina'nis y Fubuki entrenadas, revisadas y enviadas. Fubuki tenía un traje alternativo como oficial: ficha corregida con el de la página y sus 8 trajes. Amelia, probada con el traje de detective.
 - [ ] El retrato de la ficha de Fubuki sigue con el traje azul.
-- [ ] Respaldo en D: de Amelia, Ina'nis y Fubuki.
+- [x] Respaldo en D: de Amelia, Ina'nis y Fubuki (24-12).
 - [x] Una etiqueta de Danbooru vacía se cambia sola por la vigente (`refinador.current_tag`). `deerstalker`, `capelet` y el reloj de bolsillo cuentan como ropa. Prueba: `pruebas/test_revision.py`.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón

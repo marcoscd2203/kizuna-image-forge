@@ -29,6 +29,20 @@ class Abrir(unittest.TestCase):
                     self.assertTrue(json.load(r)["abriendo"])
         self.assertEqual(pedidos, [False, True])
 
+    def test_apagar_solo_el_motor(self):
+        from puente.__main__ import bridge
+        from puente.biblioteca import Library
+        pedidos = []
+        escritorio = types.SimpleNamespace(motor_request=lambda *a: pedidos.append(a))
+        with tempfile.TemporaryDirectory() as d, bridge(port=0, pairing_key="clave-de-prueba", library=Library(Path(d)),
+                                                        desktop=escritorio, discovery_port=0) as servidor:
+            for cuerpo in ({"accion": "apagar", "solo_motor": True}, {"accion": "apagar"}, {"accion": "apagar", "puente": True}):
+                pedido = urllib.request.Request(f"http://127.0.0.1:{servidor.server_port}/api/movil/motor",
+                                                json.dumps(cuerpo).encode(), {"X-Studio-Key": "clave-de-prueba",
+                                                                               "Content-Type": "application/json"})
+                urllib.request.urlopen(pedido, timeout=5).close()
+        self.assertEqual(pedidos, [("apagar_motor", "seguir"), ("apagar", "seguir"), ("apagar_todo", "seguir")])
+
     def test_solo_el_programa_no_pide_el_motor(self):
         from windows import __main__ as w
         clase = next(c for c in vars(w).values() if isinstance(c, type) and "open_desktop" in vars(c))

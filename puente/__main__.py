@@ -502,6 +502,10 @@ class Handler(BaseHTTPRequestHandler):
             # «puente»: el celular marcó «Apagar también el puente móvil»
             # «entrenador»: qué hacer con el entrenamiento en curso y la cola; una APK anterior no lo manda y sigue todo
             training = body.get("entrenador")
+            if action == "apagar" and body.get("solo_motor") is True:
+                desktop.motor_request("apagar_motor", "seguir")   # el programa queda abierto (pedido del 24-12-2026)
+                self.respond(202, {"ok": True})
+                return
             desktop.motor_request("apagar_todo" if action == "apagar" and body.get("puente") is True else action,
                                   training if training in ("actual", "cola", "todo") else "seguir")
             self.respond(202, {"ok": True})
@@ -847,6 +851,7 @@ class Handler(BaseHTTPRequestHandler):
                 "version_pc": getattr(desktop, "version", "") if desktop else "",
                 "apk": apk, "direcciones": addresses, "remota": self.remote_url(),
                 "motor_remoto": bool(desktop and getattr(desktop, "motor_request", None)),
+                "apagar_solo_motor": bool(desktop and getattr(desktop, "motor_request", None)),
                 "solo_puente": bool(getattr(desktop, "bridge_only", False)),
                 "sin_guardar_horas": self.server.library.unsaved_cleanup()}
 

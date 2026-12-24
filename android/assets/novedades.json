@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.76",
+   "codigo": 276,
+   "fecha": "24-12-2026",
+   "cambios": [
+    {
+     "titulo": "Apagá solo el motor",
+     "detalle": "El botón de encendido deja elegir: solo el motor, con el programa de PC abierto y la placa de video libre, o el programa y el motor. «Apagar motor», en el menú del logo y en Ajustes, ya no cierra el programa."
+    }
+   ]
+  },
+  {
    "version": "2.75",
    "codigo": 275,
    "fecha": "24-12-2026",
