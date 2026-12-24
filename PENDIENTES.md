@@ -13,10 +13,10 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.230 instalada (24-12, 00:12) y publicada en GitHub |
-| APK | 2.74 en `datos\movil` y dentro del setup |
+| PC | 1.6.233 instalada y publicada (24-12); la 1.6.234 se instala y se publica sola (autorizado) |
+| APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.230 está en `main`; lo de la próxima versión, solo local |
-| Fichas vivas | 143 (Hakos Baelz, 23-12) |
+| Fichas vivas | con Moona Hoshinova y Momosuzu Nene (24-12) |
 | Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière terminada el 23-12 (Anima); Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
 
@@ -42,10 +42,13 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] 1.6.233 + APK 2.77 instalada el 24-12 a la 01:54 (`--sin-motor`; la actualización de la APK no se traba). Publicación autorizada, subiendo.
 - [ ] 1.6.234: carpeta `datos\entrenamientos\agregar` (`entrenamiento.pedir`): el programa abierto suma personajes a la cola sin reiniciarse. Se instala sola al terminar Nene y después se publica (autorizado).
 - [ ] Velocidad de entrenamiento: con otro personaje preparándose, Moona iba a 1,0-1,4 s por paso (placa al 41 %, la preparación usaba 5,9 núcleos); Fubuki sola, 0,77. En la 1.6.234 la preparación va con prioridad baja y deja 4 hilos libres (`en_segundo_plano`, `ceder_nucleos`). Falta medirlo en un entrenamiento real.
-- [ ] Más velocidad, a medir con la placa libre: AdamW `fused`, menos esperas por la pérdida en pantalla y tope de pasos (hoy cantidad × 13) apoyado en el segundo intento. Nada de esto si baja el parecido.
+- [x] Más velocidad, medido el 24-12 con la placa libre (40 pasos por variante): entrenador actual 0,84 y 0,78 s por paso; `fused` 0,80; sin esperar la pérdida 0,80; bf16 0,86 con 8 bloques y 1,71 con 14 (no entra en 8 GB). Ninguna gana: no se aplicó nada. La preparación tarda 144 s y 30 s en el segundo intento.
+- [ ] Confirmar en un entrenamiento con cola que la preparación del siguiente ya no frena al que entrena (1.6.234).
 - [x] Moona entrenada (fuerza 1,0, 1.650 pasos con segundo intento, fidelidad 0,019, ropa 90 %) e imágenes enviadas.
-- [ ] Ficha de Moona: dice pelo rubio con interior violeta y es al revés. El entrenador ya lo mide bien (`color_interior`, `interior_por_descarte`); probar la ficha corregida con la placa libre y recién ahí guardarla.
-- [ ] Entrenar Nene (empezó 02:46) y Houshou Marine (en `cola-guardada.json`, entra al reabrirse); comparar con el arte oficial, mandar imágenes y respaldar en D:.
+- [x] Ficha de Moona corregida (violeta por fuera, rubio por dentro) y sus siete trajes oficiales descritos completos, con su peinado: probados contra el arte oficial. El más flojo, «Idol con capa».
+- [x] Nene entrenada (fuerza 1,0, 1.700 pasos, fidelidad 0,026) y sus siete trajes con peinado, probados. Flojos: pelo corto y sombrero del jiangshi, patines del idol rosa.
+- [ ] Houshou Marine: en `cola-guardada.json`, arranca al instalarse la 1.6.234. Comparar, revisar trajes y peinados, mandar imágenes y respaldar en D:.
+- [x] Trajes con peinado propio: `sitio_oficial.peinado` lo anota al entrenar y `condition_scene` saca el largo y el peinado de la ficha.
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
 - [ ] Momosuzu Nene [momosuzu_nene], solo Anima: en la misma cola, después de Moona. Diseño oficial: https://hololive.hololivepro.com/en/talents/momosuzu-nene/. Revisión, envío y respaldo.
