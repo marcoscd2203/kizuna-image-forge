@@ -1,10 +1,9 @@
 """Completa fichas por nombre e id. Solo toca el campo medidas y permite revisar antes de guardar."""
 import json
-import re
 import statistics
 from pathlib import Path
 from puente.escena import split, to_tag
-from puente.proporciones import actualizar, combinar, cuerpo_por_medidas
+from puente.proporciones import actualizar, combinar, cuerpo_por_medidas, CUERPO_DESCRIPCION
 
 CAMPOS = ('busto', 'cintura', 'cadera')
 LL = 'https://lovelive-as.bushimo.jp/member/'
@@ -26,6 +25,9 @@ OFICIALES = {
     'Horikita Suzune': (79,54,79,COTE),
 }
 SECUNDARIAS = {
+    'Aqua (KonoSuba)': (83,56,83,'https://www.online-otaku.com/en/series/konosuba/aqua'),
+    'Hoshimachi Suisei': (70,55,75,'https://imas.gamedbs.jp/cgss/card/detail/3871/3871'),
+    'Moona Hoshinova': (96,66,103,'https://seesaawiki.jp/hololivetv/d/Moona%20Hoshinova'),
     'Rem (Re:Zero)': (83,54,86,'https://myfigurelist.com/character/658/Rem'),
     'Asuka Langley Soryu': (83,56,82,'https://myfigurelist.com/character/24/Asuka-Langley-Soryu'),
     'Aya Maruyama': (84,58,83,'https://myfigurelist.com/character/609/Aya-Maruyama'),
@@ -45,50 +47,129 @@ SECUNDARIAS = {
 def cargar(p):
     return json.loads(p.read_text('utf8'))
 
+ALTURAS = {
+    'Akita Neru': (150, 'https://anilist.co/character/16490/Neru-Akita'),
+    'Alisa Mikhailovna Kujou': (170, 'https://www.wotpack.ru/en/vse-personazhi-alja-inogda-koketnichaet-so-mnoj-po-russki-imena-rost-vozrast-i-znaki-zodiaka/'),
+    'Amelia Watson': (150, 'https://hololive.hololivepro.com/en/talents/watson-amelia/'),
+    'Anon Chihaya': (160, 'https://anilist.co/character/302094'),
+    'Aqua (KonoSuba)': (158, 'https://www.online-otaku.com/en/series/konosuba/aqua'),
+    'Asuka Langley Soryu': (157, 'https://mechabay.com/asuka-langley-soryu'),
+    'Ayase Eli': (162, 'https://lovelive-as.bushimo.jp/member/eli/'),
+    'Chika Fujiwara': (154, 'https://www.anime.com/characters/chika-fujiwara'),
+    'Chisato Nishikigi': (162, 'https://en.wikipedia.org/wiki/Chisato_Nishikigi'),
+    'Chiyu Tamade': (140, 'https://anilist.co/character/136986/Chiyu-Tamade'),
+    'Chofu Noriko': (153, 'https://llwiki.org/mediawiki/index.php?title=%E8%B0%83%E5%B8%83%E4%B9%83%E7%90%86%E5%AD%90&variant=zh-tw'),
+    'Cissia': (156, 'https://wiki.hoyolab.com/pc/zzz/entry/1039?lang=id-id'),
+    'Emilia (Re:Zero)': (164, 'https://www.anime.com/characters/emilia-2'),
+    'Frieren': (142, 'https://chara-height.com/frieren/'),
+    'GUMI': (157, 'https://cassiotaku.wordpress.com/2012/03/27/idol-info-vocaloid-profile-age-height-etc/'),
+    'Graceful SEKAI Dress': (158, 'https://piapro.net/intl/en_character.html'),
+    'Hakos Baelz': (149, 'https://hololive.hololivepro.com/en/talents/hakos-baelz/'),
+    'Hitori Gotou (Bocchi the Rock!)': (156, 'https://www.anime.com/characters/hitori-gotou'),
+    'Honoka Kōsaka': (157, 'https://lovelive-as-global.com/member/honoka/'),
+    'Hoshimachi Suisei': (160, 'https://hololive.hololivepro.com/en/talents/hoshimachi-suisei'),
+    'IA': (155, 'https://www.vocaloidnews.net/ia-6th-one-3rd-anniversary-special-talk-live-news-roundup/'),
+    'Ikuyo Kita (Bocchi the Rock!)': (158, 'https://anibase.net/en/character/lNpY1/Ikuyo-Kita'),
+    'Iroha Tamaki': (156, 'https://wiki.puella-magi.net/Iroha_Tamaki_%28Anime%29'),
+    'Juufuutei Raden': (159, 'https://hololive.hololivepro.com/en/talents/juufuutei-raden/'),
+    'Kagamine Rin': (152, 'https://www.colorfulstage.com/characters/virtualsinger/rin/'),
+    'Kaguya Shinomiya': (158, 'https://anilist.co/character/120649/Shinomiya-Kaguya'),
+    'Kanon Shibuya': (159, 'https://www.animecharactersdatabase.com/characters.php?id=109586'),
+    'Karuizawa Kei': (154, 'https://you-zitsu.com/1st/character/'),
+    'Kasane Teto SV2': (159.5, 'https://voca.wiki/%E9%87%8D%E9%9F%B3Teto'),
+    'Kikuri Hiroi (Bocchi the Rock!)': (158, 'https://anibase.net/en/character/1qrN4/Kikuri-Hiroi'),
+    'Kitagawa Marin': (164, 'https://www.animecharactersdatabase.com/characters.php?id=115747'),
+    'Konno Yuuki': (152, 'https://myfigurelist.com/character/1308/Yuuki-Konno'),
+    'MEIKO': (167, 'https://colorfulstage.com/characters/virtualsinger/meiko/'),
+    'Maki Nishikino': (161, 'https://lovelive-as-global.com/member/maki/'),
+    'Masuki Satō': (170, 'https://anibase.net/en/character/mR7J1/Masuki-Sat%C5%8D'),
+    'Megumin': (148, 'https://anibase.net/en/character/lyZGm/Megumin'),
+    'Megurine Luka': (162, 'https://www.colorfulstage.com/characters/virtualsinger/luka/'),
+    'Miyako Fuji': (155, 'https://anilist.co/character/374187/Miyako-Fuji'),
+    'Momosuzu Nene': (159, 'https://hololive.hololivepro.com/en/talents/momosuzu-nene'),
+    'Moona Hoshinova': (165, 'https://hololive.hololivepro.com/en/talents/moona-hoshinova/'),
+    'Mutsumi Wakaba': (153, 'https://www.erepublik.com/en/article/2796856'),
+    'Nibutani Shinka': (165, 'https://anibase.net/en/character/lrOyg/Shinka-Nibutani'),
+    'Nico Yazawa': (154, 'https://www.animecharactersdatabase.com/characters.php?id=56654'),
+    'Nijika Ijichi (Bocchi the Rock!)': (154, 'https://anibase.net/en/character/mprx4/Nijika-Ijichi'),
+    "Ninomae Ina'nis": (157, 'https://hololive.hololivepro.com/en/talents/ninomae-inanis'),
+    'Nonoka Miyanaga': (161, 'https://anilist.co/character/374186/Nonoka-Miyanaga'),
+    'Nyamu Yūtenji': (164, 'https://haneoka.org/jp/id/characters/9/'),
+    'Osaka Shizuku': (157, 'https://lovelive-as-global.com/member/shizuku/'),
+    'PA-san (Bocchi the Rock!)': (162, 'https://myanibase.com/en/character/289055/pa-san-289055'),
+    'Ram (Re:Zero)': (154, 'https://myanibase.com/en/character/88576/ram-88576'),
+    'Raphtalia': (168, 'https://www.anime.com/characters/raphtalia'),
+    'Rem (Re:Zero)': (154, 'https://www.anime.com/characters/rem-1'),
+    'Reona Nyūbara': (162, 'https://anilist.co/character/136985/Reona-Nyubara'),
+    'Ryo Yamada (Bocchi the Rock!)': (163, 'https://mywaifulist.moe/waifu/ryo-yamada'),
+    'Rāna Kaname': (150, 'https://wiki.xygg.de/en/g/sirius/ch/3'),
+    'Sakiko Togawa': (155, 'https://anilist.co/character/312796/Sakiko-Togawa'),
+    'Sakura Miko': (152, 'https://hololive.hololivepro.com/en/talents/sakuramiko/'),
+    'Seika Ijichi (Bocchi the Rock!)': (166, 'https://www.anime-private.com/characters/seika-ijichi'),
+    'Shana': (141, 'https://anibase.net/en/character/4MdrA/Shana'),
+    'Shirakami Fubuki': (155, 'https://hololive.hololivepro.com/en/talents/shirakami-fubuki'),
+    'Soyo Nagasaki': (162, 'https://www.gacha.gg/bang-dream-our-notes/members/soyo-nagasaki'),
+    'Sāya Yamabuki': (157, 'https://www.erepublik.com/en/article/2794357'),
+    'Takanashi Kiara': (165, 'https://hololive.hololivepro.com/en/talents/takanashi-kiara/'),
+    'Taki Shiina': (156, 'https://www.gacha.gg/bang-dream-our-notes/members/taki-shiina'),
+    'Takina Inoue': (160, 'https://mywaifulist.moe/waifu/takina-inoue'),
+    'Tomori Takamatsu': (155, 'https://haneoka.org/intl/en/characters/1/?return=%2Fintl%2Fen%2Fcharacters%2F'),
+    'Tōko Kirigaya': (164, 'https://www.namu.moe/w/%ED%82%A4%EB%A6%AC%EA%B0%80%EC%95%BC%20%ED%86%A0%EC%9A%B0%EC%BD%94'),
+    'Uika Misumi': (160, 'https://anilist.co/character/312797/Uika-Misumi'),
+    'Umiri Yahata': (158, 'https://www.gacha.gg/bang-dream-our-notes/members/umiri-yahata'),
+    'Weiss Schnee': (160, 'https://www.animecharactersdatabase.com/characters.php?id=89047'),
+    'Yatogami Tohka': (155, 'https://www.animecharactersdatabase.com/characters.php?dice=&id=54651'),
+    'Yuki Asuna SAO': (168, 'https://es.wikipedia.org/wiki/Asuna_%28Sword_Art_Online%29'),
+}
+
 def datos(e):
     nombre = e['nombre']
     m = e.get('medidas') or {}
-    if nombre == 'Hoshimachi Suisei':
-        m = combinar(dict(altura=160,fuente='https://hololive.hololivepro.com/en/talents/hoshimachi-suisei/'),m)
+    if nombre in ALTURAS and (not m.get('altura') or 'hololivepro.com' in ALTURAS[nombre][1] and m.get('altura')==ALTURAS[nombre][0]):
+        altura, url = ALTURAS[nombre]
+        oficial = any(host in url for host in ('hololivepro.com/', 'piapro.net/', 'you-zitsu.com/', 'colorfulstage.com/', 'lovelive-as', 'hoyolab.com/'))
+        m = combinar(dict(altura=altura, fuente=url, estimadas=[] if oficial else ['altura']), m)
+    if nombre=='Hatsune Miku' or nombre.startswith('Hatsune Miku ') or e.get('id')=='90fd253eeefe':
+        return combinar(dict(busto=74,cintura=55,cadera=78,fuente='Notas del usuario'),m)
+    if nombre=='Yatogami Tenka' and 'baike.baidu.com' in m.get('fuente',''):
+        m = dict(m, estimadas=sorted(set(m.get('estimadas',[])) | set(CAMPOS)))
     registro = OFICIALES.get(nombre) or SECUNDARIAS.get(nombre)
     if registro:
         *valores,url = registro
         publicado = dict(zip(CAMPOS,valores))
         if nombre in OFICIALES:
+            if 'usuario' in str(m.get('fuente','')).lower():
+                return combinar(m,publicado)
             publicado['fuente'] = 'Oficial · '+url
             return combinar(publicado,m)
         publicado.update(estimadas=list(CAMPOS), fuente='Referencia secundaria · '+url)
-        return combinar(m,publicado)
+        return combinar(publicado,m)
     return m
 
 def estimar(e,m,base):
     tags = set(m.get('proporciones',[]))
     fuente = 'Estimación por proporciones y mediana de fichas afines'
-    if re.search('55–63/38–45/65–73',e.get('notas','')) or (not tags and e['nombre'].startswith('Hatsune Miku')):
-        valores = [59,42,69]
-        fuente = 'Punto medio de los rangos de vestuario de las fichas de Miku'
-    else:
-        def distancia(ref):
-            tipo = set(cuerpo_por_medidas(ref)[0])
-            diferencia = len((tipo ^ tags) - {'petite','tall_female'})
-            altura = abs(ref['altura']-m['altura']) if ref.get('altura') and m.get('altura') else 6
-            return (diferencia,altura)
-        vecinos = sorted(base,key=distancia)[:5]
-        valores = [round(statistics.median(r[k] for r in vecinos)) for k in CAMPOS]
-        b,w,h = valores
-        if 'narrow_waist' in tags:
-            w = min(w,58)
-        elif tags:
-            w = max(w,59)
-        for tag,lo,hi in [('small_breasts',14,20),('medium_breasts',21,27),('large_breasts',28,36)]:
-            if tag in tags:
-                b = w+min(hi,max(lo,b-w))
-        if 'flat_chest' in tags:
-            b = w+12
-        if not tags:
-            fuente='Estimación de baja confianza · mediana de la biblioteca sin proporciones de referencia'
-            b,w,h=[round(statistics.median(r[k] for r in base)) for k in CAMPOS]
-        valores=[b,w,h]
+    def distancia(ref):
+        tipo = set(cuerpo_por_medidas(ref)[0])
+        diferencia = len((tipo ^ tags) - {'petite','tall_female'})
+        altura = abs(ref['altura']-m['altura']) if ref.get('altura') and m.get('altura') else 6
+        return (diferencia,altura)
+    vecinos = sorted(base,key=distancia)[:5]
+    valores = [round(statistics.median(r[k] for r in vecinos)) for k in CAMPOS]
+    b,w,h = valores
+    if 'narrow_waist' in tags:
+        w = min(w,58)
+    elif tags:
+        w = max(w,59)
+    for tag,lo,hi in [('small_breasts',14,20),('medium_breasts',21,27),('large_breasts',28,36)]:
+        if tag in tags:
+            b = w+min(hi,max(lo,b-w))
+    if 'flat_chest' in tags:
+        b = w+12
+    if not tags:
+        fuente='Estimación de baja confianza · mediana de la biblioteca sin proporciones de referencia'
+        b,w,h=[round(statistics.median(r[k] for r in base)) for k in CAMPOS]
+    valores=[b,w,h]
     estimacion=dict(zip(CAMPOS,valores))
     estimacion.update(estimadas=list(CAMPOS),fuente=fuente)
     if 'flat_chest' in tags:
@@ -96,20 +177,43 @@ def estimar(e,m,base):
     return combinar(m,estimacion)
 
 def completar(fichas):
-    previas=[datos(e) for e in fichas]
-    base=[m for m in previas if all(m.get(k) for k in CAMPOS) and not m.get('estimadas')]
-    assert len(base)>=10
-    for e,m in zip(fichas,previas):
-        if not all(m.get(k) for k in CAMPOS):
-            m=estimar(e,m,base)
+    referencias = [dict(medidas=datos(e)) for e in fichas]
+    for e in fichas:
+        m=completar_ficha(e,referencias)
         anterior = e.get("negativo", "")
         actualizar(e,m)
         if not set(e["medidas"]["proporciones"]).intersection(map(to_tag,split(anterior))):
             e["negativo"] = anterior
         else:
             e["negativo"] = ", ".join(t for t in split(anterior) if to_tag(t) not in e["medidas"]["proporciones"])
-        assert e['medidas']['cintura'] < min(e['medidas']['busto'],e['medidas']['cadera'])
+        if all(m.get(k) for k in CAMPOS):
+            assert m['cintura'] < min(m['busto'],m['cadera'])
     return fichas
+
+def completar_ficha(entry, biblioteca):
+    """Después de la búsqueda web, completar únicamente los campos que faltan."""
+    m = dict(datos(entry))
+    if not m.get("proporciones"):
+        m["proporciones"] = [to_tag(t) for t in split(entry.get("positivo","")) if CUERPO_DESCRIPCION.fullmatch(to_tag(t))]
+    if not all(m.get(k) for k in (*CAMPOS, "altura")):
+        base = [x.get("medidas") or {} for x in biblioteca]
+        # Las variantes de vestuario con las mismas medidas cuentan una sola vez.
+        base = list({tuple(r.get(k) for k in CAMPOS):r for r in base
+                     if all(r.get(k) for k in CAMPOS) and not set(CAMPOS).intersection(r.get("estimadas") or [])}.values())
+        if len(base) >= 5 and not all(m.get(k) for k in CAMPOS):
+            m = estimar(entry,m,base)
+        if not m.get("altura") and all(m.get(k) for k in CAMPOS):
+            vecinos = sorted((r for r in base if r.get("altura") and "altura" not in r.get("estimadas",[])),
+                              key=lambda r: sum(abs(r[k]-m[k]) for k in CAMPOS))[:5]
+            if len(vecinos)==5:
+                talla = statistics.median(r["altura"] for r in vecinos)
+                m = combinar(m, dict(altura=talla, estimadas=["altura"],
+                             fuente="Estimación de baja confianza · mediana de altura de cinco fichas con contornos similares"))
+    if not m.get("proporciones"):
+        m.pop("proporciones", None)
+    entry["medidas"] = m
+    return m
+
 
 if __name__=='__main__':
     from collections import Counter

@@ -378,6 +378,9 @@ class Library:
                     entry["identidad"] = entries[old].get("identidad") or ""
                 entry["creado"] = entry["creado"] or entries[old].get("creado", 0)   # editar no la vuelve nueva
                 entries[old] = entry
+            if not all(entry["medidas"].get(k) for k in ("busto", "cintura", "cadera", "altura")):
+                from completar_medidas import completar_ficha
+                completar_ficha(entry, entries)
             entry = next(item for item in self.save_characters(entries) if item["id"] == entry["id"])
         return dict(entry)
 

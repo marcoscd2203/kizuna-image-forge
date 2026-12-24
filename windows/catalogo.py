@@ -157,6 +157,40 @@ class LoraEditor(QWidget):
         return result
 
 
+class MedidasFicha(QWidget):
+    """Contornos en centímetros y procedencia por dato, separados de las notas."""
+    def __init__(self, medidas=None):
+        super().__init__()
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setVerticalSpacing(2)
+        self.valores = {}
+        for i, campo in enumerate(("busto", "cintura", "cadera", "altura")):
+            grid.addWidget(label(campo.capitalize(), "faint"), 0, i)
+            self.valores[campo] = label("")
+            grid.addWidget(self.valores[campo], 1, i)
+            grid.setColumnStretch(i, 1)
+        self.origen = label("", "faint", True)
+        grid.addWidget(self.origen, 2, 0, 1, 4)
+        self.mostrar(medidas)
+
+    def mostrar(self, medidas):
+        m = medidas or {}
+        aproximadas = m.get("estimadas") or []
+        for campo, valor in self.valores.items():
+            prefijo = "≈" if campo in aproximadas else ""
+            valor.setText(f"{prefijo}{m[campo]}" if m.get(campo) else "—")
+            fuente = (m.get("origen") or {}).get(campo) or m.get("fuente", "")
+            valor.setToolTip(str(fuente) if m.get(campo) else "Sin dato")
+        extras = ["≈ estimación"] if aproximadas else []
+        if m.get("copa"):
+            extras.append("Copa " + ("≈ " if "copa" in aproximadas else "") + str(m["copa"]))
+        if m.get("fuente"):
+            extras.append("Fuente al pasar el cursor")
+        self.origen.setText(" · ".join(extras))
+        self.origen.setToolTip(resumen(m))
+
+
 class FichaDialog(QDialog):
     def __init__(self, parent, entry, data_dir, available_loras, loras_folder, preferences=None, on_installed=None):
         super().__init__(parent)
@@ -233,9 +267,8 @@ class FichaDialog(QDialog):
         form.addLayout(row(None, self.build_illustrious, grow=0))
         form.addLayout(field("LoRA para WAI / Illustrious", self.loras_wai))
         form.addWidget(divider())
-        medidas = QPlainTextEdit(resumen(self.entry.get("medidas")), readOnly=True)
-        medidas.setFixedHeight(62)
-        form.addLayout(field("Medidas", medidas))
+        medidas = MedidasFicha(self.entry.get("medidas"))
+        form.addLayout(field("Medidas (cm)", medidas))
         form.addLayout(field("Notas", self.notes))
         self.message = label("", "error")
         cancel = button("Cancelar", None, "ghost")
@@ -453,7 +486,7 @@ class Catalog(Page):
         detail = Card(margins=18)
         detail.setFixedWidth(370)
         self.portrait = ImageView("")
-        self.portrait.setFixedHeight(250)
+        self.portrait.setFixedHeight(190)
         self.portrait.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.portrait.customContextMenuRequested.connect(
             lambda point: self.entry_menu(self.portrait.mapToGlobal(point)))
@@ -462,11 +495,13 @@ class Catalog(Page):
         self.lora_badges = label("", "faint", True)
         detail.add(self.name)
         detail.add(self.lora_badges)
+        self.medidas = MedidasFicha()
+        detail.add(field("Medidas (cm)", self.medidas))
         self.tags = QPlainTextEdit(readOnly=True)
         self.tags.setMinimumHeight(110)
         detail.add(field("Prompt", self.tags), 1)
         self.notes = QPlainTextEdit(readOnly=True)
-        self.notes.setFixedHeight(80)
+        self.notes.setFixedHeight(68)
         self.notes_field = field("Notas", self.notes)
         detail.add(self.notes_field)
         self.use = button("Usar solo este", "spark", "accent")
@@ -688,6 +723,7 @@ class Catalog(Page):
             self.portrait.set_pixmap(None)
             self.name.setText("")
             self.lora_badges.setText("")
+            self.medidas.mostrar(None)
             self.tags.clear()
             self.notes.clear()
             return
@@ -711,7 +747,8 @@ class Catalog(Page):
         if entry["negativo"] or entry["ropa_negativo"]:
             text += "\n\nNegativo: " + ", ".join(part for part in (entry["negativo"], entry["ropa_negativo"]) if part)
         self.tags.setPlainText(text)
-        self.notes.setPlainText(resumen(entry.get("medidas")) + "\n" + entry["notas"])
+        self.medidas.mostrar(entry.get("medidas"))
+        self.notes.setPlainText(entry["notas"])
         self.update_add_button()
 
     # Menú contextual ------------------------------------------------------------
