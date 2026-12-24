@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 from http.client import HTTPException
 from urllib.parse import urlsplit
@@ -189,6 +190,17 @@ def leer_json(path):
 
 def escribir_json(path, datos):
     Path(path).write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def pedir(data_dir, consulta, destino="anima"):
+    """Pide un personaje sin tocar la cola del programa abierto: lo suma él solo a los pocos segundos (o al abrirse)."""
+    carpeta = Path(data_dir) / "entrenamientos" / PEDIDOS
+    carpeta.mkdir(parents=True, exist_ok=True)
+    pedido = carpeta / f"{time.time_ns()}.json"
+    temporal = pedido.with_suffix(".tmp")
+    escribir_json(temporal, {"consulta": consulta, "destino": destino})
+    temporal.replace(pedido)   # nunca se lee a medio escribir
+    return pedido
 
 
 def imagenes(carpeta):
@@ -407,6 +419,7 @@ def hay_internet():
 
 MEMORIA_ENTRENAR = 14   # GB que reserva el entrenador de Anima al cargar (medido el 23-12-2026: pico de 13,8)
 MODOS_AL_APAGAR = ("seguir", "actual", "cola", "todo")
+PEDIDOS = "agregar"   # carpeta: cada .json es un personaje pedido desde afuera, con el programa abierto o cerrado
 COLA_GUARDADA = "cola-guardada.json"   # la cola detenida al apagar: vuelve cuando se abre el programa
 
 
@@ -855,6 +868,48 @@ class Entrenador:
                 self.hilo = threading.Thread(target=self._trabajar_cola, name="lora-automatica", daemon=True)
                 self.hilo.start()
             return self.estado_auto()
+
+    def recoger_pedidos(self):
+        """Suma a la cola lo pedido desde afuera (pedir), en orden. El que no se puede sumar queda como «.rechazado» con su
+        motivo; el repetido se descarta. Devuelve cuántos entraron."""
+        sumados = 0
+        for archivo in sorted((self.jobs / PEDIDOS).glob("*.json")):
+            if self.cedido:
+                break   # se está cerrando: lo toma el que siga
+            pedido = leer_json(archivo)
+            try:
+                if not isinstance(pedido, dict):
+                    raise ValueError("El pedido no se puede leer.")
+                consulta = str(pedido.get("consulta") or "")
+                with self.lock:
+                    en_cola = [c["consulta"] for c in self.cola] + ([self.auto["consulta"]] if self.auto else [])
+                if not any(mismo_pedido(consulta, c) for c in en_cola):
+                    self.encolar(consulta, destino=pedido.get("destino") or "anima")
+                    sumados += 1
+                archivo.unlink()
+            except ValueError as error:
+                if self.cedido:
+                    break
+                try:
+                    escribir_json(archivo, {**(pedido if isinstance(pedido, dict) else {}), "motivo": str(error)})
+                    archivo.replace(archivo.with_suffix(".rechazado"))
+                except OSError:
+                    pass
+            except OSError:
+                pass   # tomado por el antivirus o a medio borrar: en la próxima vuelta se descarta por repetido
+        return sumados
+
+    def vigilar_pedidos(self, cada=10):
+        """Con el programa abierto: revisa la carpeta de pedidos sin ocupar la interfaz."""
+        def vigilar():
+            time.sleep(25)   # primero se retoma la cola que quedó del cierre anterior
+            while not self.cedido:
+                try:
+                    self.recoger_pedidos()
+                except Exception:  # noqa: BLE001 — un pedido malo no deja de atender a los demás
+                    traceback.print_exc()
+                time.sleep(cada)
+        threading.Thread(target=vigilar, name="pedidos-de-entrenar", daemon=True).start()
 
     def _recordar_foto(self, datos, personajes):
         """La foto con que se identificó a un personaje: si después se pide una versión suya que Danbooru no tiene, esa

@@ -1006,6 +1006,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     trainer = Entrenador(lambda: (fresh_value("motor/python"), fresh_value("motor/main")), studio.busy, data_dir,
                          lambda: fresh_value("entrenar/carpeta"))
     window.trainer = trainer   # el botón de encendido le deja el entrenamiento al relevo
+    trainer.vigilar_pedidos()
 
     def completar_colores():
         try:

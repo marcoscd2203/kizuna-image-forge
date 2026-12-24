@@ -61,6 +61,30 @@ class Base(unittest.TestCase):
         return job, p
 
 
+class Pedidos(Base):
+    def test_se_suman_sin_reiniciar_ni_repetir(self):
+        t = self.entrenador()
+        t.cola = [{"consulta": "Momosuzu Nene [momosuzu_nene]"}]
+        t.hilo = threading.current_thread()   # hay un personaje preparándose: la cola no arranca acá
+        for nombre in ("Houshou Marine [houshou_marine]", "Momosuzu Nene [momosuzu_nene]", "x"):
+            entrenamiento.pedir(self.datos, nombre)
+        with patch.object(t, "problema_motor", return_value=""):
+            self.assertEqual(1, t.recoger_pedidos())
+            self.assertEqual(0, t.recoger_pedidos())
+        self.assertEqual(["Momosuzu Nene [momosuzu_nene]", "Houshou Marine [houshou_marine]"], self.cola())
+        self.assertEqual("anima", t.cola[-1]["destino"])
+        quedan = list((self.jobs / entrenamiento.PEDIDOS).iterdir())
+        self.assertEqual([".rechazado"], [p.suffix for p in quedan])   # «x»: nombre demasiado corto
+        self.assertIn("nombre", json.loads(quedan[0].read_text(encoding="utf-8"))["motivo"])
+
+    def test_cerrandose_no_los_toca(self):
+        t = self.entrenador()
+        pedido = entrenamiento.pedir(self.datos, "Houshou Marine [houshou_marine]")
+        t.cedido = True
+        self.assertEqual(0, t.recoger_pedidos())
+        self.assertTrue(pedido.exists())
+
+
 class Cola(Base):
     def test_ceder_guarda_el_que_se_preparaba_y_los_que_esperan(self):
         t = self.entrenador()

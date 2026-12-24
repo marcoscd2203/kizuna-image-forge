@@ -115,6 +115,7 @@ def atender(entrenador, biblioteca, pausa=REVISAR):
         if programa_abierto():
             entrenador.ceder()
             return "devuelto"
+        entrenador.recoger_pedidos()
         _anotar(entrenador)
         entrenador.estado()   # cierra con su motivo un entrenamiento que se cortó sin dejar resultado
         try:
