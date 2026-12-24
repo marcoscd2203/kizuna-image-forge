@@ -2969,11 +2969,15 @@ class Entrenador:
             vistos = {t.lower() for t in tags}
             if trigger.lower() not in vistos:
                 tags.insert(0, trigger)
+            # lo que la ficha ya tenía como ropa no vuelve como rasgo: el broche de Louise («pentagram») traía la capa con
+            # cualquier vestimenta
+            en_ropa = {pelada(t) for t in str(entry.get("ropa") or "").split(",")}
+            propios = [t for t in info.get("rasgos") or [] if pelada(t) not in en_ropa]
             if not reentreno:
-                tags += [t for t in info.get("rasgos") or [] if t.lower() not in vistos and t.lower() != trigger.lower()]
+                tags += [t for t in propios if t.lower() not in vistos and t.lower() != trigger.lower()]
             if intacta:
                 vistos = {t.strip("()").split(":")[0].lower() for t in tags}
-                tags += [t for t in info.get("rasgos") or [] if t.strip("()").split(":")[0].lower() not in vistos]
+                tags += [t for t in propios if t.strip("()").split(":")[0].lower() not in vistos]
             from puente.escena import DEFAULT_EXPRESSIONS
             if not reentreno and not any(t.lower().replace(" ", "_") in DEFAULT_EXPRESSIONS for t in tags):
                 tags += info.get("expresion") or []  # sin expresión propia, la del arte oficial
@@ -3034,7 +3038,7 @@ class Entrenador:
             if falsos:
                 entry["positivo"] = sin_falsos(entry["positivo"], falsos)
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
-            actualizar(entry, medidas)
+            actualizar(entry, medidas, conservar=True)
             entry["danbooru"] = prompt_danbooru(entry, previa)
             if falsos:
                 entry["danbooru"] = sin_falsos(entry["danbooru"], falsos)

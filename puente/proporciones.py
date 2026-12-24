@@ -119,8 +119,17 @@ def rasgo(t):
     return t.strip().strip("()").split(":")[0].lower().replace(" ", "_")
 
 
-def actualizar(entry, medidas):
+TALLES = ("flat_chest", "small_breasts", "medium_breasts", "large_breasts", "huge_breasts", "gigantic_breasts")
+
+
+def actualizar(entry, medidas, conservar=False):
+    """conservar: reentrenar no cambia el talle que la ficha ya tenía si no hay una copa que lo diga. Louise (76-53)
+    pasaba de «small» a «medium» por la sola diferencia entre busto y cintura."""
     m = combinar(medidas, entry.get("medidas"))
+    talle = next((t for t in (entry.get("medidas") or {}).get("proporciones") or [] if t in TALLES), None)
+    if conservar and talle and m.get("busto") and not m.get("copa"):   # el busto queda como estimado: manda el talle
+        m["estimadas"] = sorted({*(m.get("estimadas") or []), "busto"})
+        m["proporciones"] = [talle, *(t for t in m.get("proporciones") or [] if t not in TALLES)]
     positivas, negativo = cuerpo_por_medidas(m)
     grupos = []
     if m.get("altura"):

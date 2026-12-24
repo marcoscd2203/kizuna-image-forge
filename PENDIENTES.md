@@ -27,7 +27,13 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Nueve vestimentas «Militar · … con minifalda» sin estilo idol (pedido del usuario): ejército de gala, marina de guerra, fuerza aérea, combate, camuflaje desértico, fuerzas especiales, piloto de caza, médica militar y cadete.
 - [x] Vestimenta al azar en cada imagen (pedido del usuario): «Militar con minifalda (aleatorio)» y «🎲 Aleatorio», que ya existía, sortean con `escena.draw_outfit`: no repiten las últimas, no sacan el traje oficial y la fuerza de la LoRA se decide con la ropa que salió. Prueba en `pruebas/test_vestimenta_al_azar.py`.
 - [x] Catorce «Casual · … con minifalda» y «Casual con minifalda (aleatorio)» (pedido del usuario).
-- [ ] Probarlas con imágenes sueltas cuando termine Louise; versión y notas listas; instalar después (OK del usuario del 23-12, sin publicar).
+- [x] Probadas con 28 imágenes (Tenka, Yuki, Louise, Miku): corregidos el brazalete de la médica, el parche de combate y el color del cadete.
+- [x] Trajes alternativos del entrenador (pedido del usuario): hasta 8 (`outfit_catalog`), `dress_shirt` ya no es «Vestido», «maid» es «Mucama» y no «Delantal», sin accesorios sueltos ni ropa repetida. Prueba en `pruebas/test_trajes_ficha.py`.
+- [x] Reentrenar conserva el talle de la ficha sin copa oficial (`actualizar(conservar=True)`), y lo que ya estaba en la ropa no vuelve como rasgo.
+- [x] Louise de La Vallière con LoRA propia (Anima, fuerza 1,0, fidelidad 0,026). Ficha corregida: talle, broche fuera de los rasgos y dos «trajes» falsos. Respaldo `personajes.json.antes-louise-ajuste`.
+- [ ] Louise: con el uniforme de cadete la capa todavía aparece en algunas imágenes.
+- [ ] Hoshimachi Suisei tiene en la ficha «trajes» que son accesorios (Earrings, Black pantyhose, Blue necktie): sacarlos si el usuario quiere.
+- [ ] Instalar la 1.6.227 (OK del usuario del 23-12, sin publicar).
 
 ## 1.6.226 + APK 2.74 (23-12-2026): la ropa pedida reemplaza el traje
 

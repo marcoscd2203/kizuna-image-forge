@@ -654,11 +654,26 @@ DISTINCT_OUTFITS = {"Uniforme escolar", "Porrista", "Mucama", "Kimono", "Yukata"
                     "Idol", "Armadura"}
 
 
+# «dress_shirt» es una camisa: con ella el uniforme de Louise quedaba como «Vestido».
+NOT_A_DRESS = re.compile(r"dress_shirt|headdress")
+# Sin nombre propio, el traje se llama por su prenda principal; con accesorios solos («Earrings») no es un traje.
+OUTFIT_BASICS = (("skirt", "Conjunto con falda"), ("pants", "Conjunto con pantalón"), ("jeans", "Conjunto con pantalón"),
+                 ("hoodie", "Conjunto con buzo"), ("sweater", "Conjunto con suéter"), ("shirt", "Conjunto con camisa"))
+
+
+def outfit_name(tags, titles=None):
+    """Nombre del traje que llevan estas etiquetas («» si ninguno). titles: solo entre esos nombres."""
+    tags = [NOT_A_DRESS.sub("", tag) for tag in tags]
+    if "maid" in tags:   # con «maid» el delantal es parte del uniforme de mucama, no otro traje
+        return "Mucama"
+    return next((title for key, title in OUTFIT_NAMES
+                 if (titles is None or title in titles) and any(key in tag for tag in tags)), "")
+
+
 def outfit_title(tags):
     """Nombre del traje que llevan estas etiquetas, solo si es uno de los trajes completos de DISTINCT_OUTFITS."""
     # solo entre los trajes completos: un uniforme de mucama con «apron» o «dress» es «Mucama», no «Delantal»
-    return next((title for key, title in OUTFIT_NAMES
-                 if title in DISTINCT_OUTFITS and any(key in tag for tag in tags)), "")
+    return outfit_name(tags, DISTINCT_OUTFITS)
 
 
 def main_outfit(posts):
@@ -692,11 +707,11 @@ def outfit_line(post, character):
     name = next((tag[len(character) + 2:-1].replace("_", " ").strip().capitalize()
                  for tag in post.get("tag_string_character", "").split()
                  if tag.startswith(character + "_(") and tag.endswith(")")), "")
-    name = name or next((title for key, title in OUTFIT_NAMES if any(key in tag for tag in garments)), "")
-    return f"{name or garments[0].replace('_', ' ').capitalize()}: {', '.join(garments)}"
+    name = name or outfit_name(garments) or next((title for key, title in OUTFIT_BASICS if any(key in tag for tag in garments)), "")
+    return f"{name}: {', '.join(garments)}" if name else ""
 
 
-def outfit_catalog(character, series, official=(), wanted=5, pages=2):
+def outfit_catalog(character, series, official=(), wanted=8, pages=2):
     """Trajes con nombre (uniforme, yukata, verano, vestido…) que el personaje usa en sus imágenes comunes, para la
     lista de Escena cuando Danbooru casi no tiene «alternate_costume» (Suou Yuki quedaba con la lista vacía). Solo
     entran los que aparecen en al menos dos imágenes; la ropa de cada uno es la de su imagen mejor puntuada."""
@@ -715,7 +730,7 @@ def outfit_catalog(character, series, official=(), wanted=5, pages=2):
             tags = post_tags(post)
             if sum(tag.endswith("_school_uniform") for tag in tags) > 1:
                 continue   # el uniforme de otra serie encima (crossover): no es un traje suyo
-            title = next((title for key, title in OUTFIT_NAMES if any(key in tag for tag in tags)), "")
+            title = outfit_name(tags)
             if not title or (official and len(official & tags) >= max(2, len(official) // 2)):
                 continue
             line = outfit_line(post, character)
@@ -729,12 +744,17 @@ def outfit_catalog(character, series, official=(), wanted=5, pages=2):
 
 
 def merge_outfits(current, new):
-    """Suma trajes a una lista «Nombre: etiquetas» sin repetir nombres (lo que ya estaba se respeta)."""
+    """Suma trajes a una lista «Nombre: etiquetas» sin repetir nombres ni la misma ropa con otro nombre (lo que ya
+    estaba se respeta)."""
+    def garments(line):
+        return {tag.strip().lower().replace(" ", "_") for tag in line.partition(":")[2].split(",") if tag.strip()}
     lines = [line.strip() for line in str(current or "").splitlines() if line.strip()]
     names = {line.split(":", 1)[0].strip().lower() for line in lines}
     for line in new or ():
         name = line.split(":", 1)[0].strip().lower()
-        if line and name not in names:
+        mine = garments(line)
+        if line and name not in names and not any(
+                len(mine & garments(other)) >= 0.7 * max(1, min(len(mine), len(garments(other)))) for other in lines):
             names.add(name)
             lines.append(line)
     return "\n".join(lines)
