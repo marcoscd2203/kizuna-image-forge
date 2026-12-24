@@ -1,7 +1,10 @@
 """Los trajes alternativos que el entrenador suma a la ficha: con nombre, sin accesorios sueltos ni repetidos."""
+import ast
+import re
 import unittest
+from pathlib import Path
 
-from puente.imagenes_web import merge_outfits, outfit_line, outfit_name
+from puente.imagenes_web import OUTFIT_ACTION, merge_outfits, outfit_line, outfit_name
 from puente.proporciones import actualizar
 
 
@@ -40,6 +43,19 @@ class Trajes(unittest.TestCase):
         con_copa = ficha()
         actualizar(con_copa, {**medidas, "copa": "C", "fuente": "oficial · web"}, conservar=True)
         self.assertIn("medium_breasts", con_copa["positivo"])
+
+    def test_el_traje_de_miko_es_ropa_y_el_nombre_no(self):
+        fuente = (Path(__file__).parent.parent / "entrenador" / "entrenar_lora.py").read_text(encoding="utf8")
+        nodo = next(n for n in ast.parse(fuente).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "ROPA")
+        ropa = eval(ast.unparse(nodo.value), {"re": re})
+        for tag in ("miko", "nontraditional_miko", "hip_vent", "white_kimono"):
+            self.assertTrue(ropa.search(tag), tag)
+        for tag in ("sakura_miko", "yae miko", "misaka_mikoto", "ahoge"):
+            self.assertFalse(ropa.search(tag), tag)
+
+    def test_un_meme_no_es_una_prenda(self):
+        self.assertTrue(OUTFIT_ACTION.search("your_bra_strap_is_showing_(meme)"))
+        self.assertFalse(OUTFIT_ACTION.search("white_jacket"))
 
 
 if __name__ == "__main__":

@@ -25,7 +25,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 ## Próxima versión: en código, sin compilar
 
 - [x] `autocontrol.cuerpo_entero`: Suisei de cuerpo entero salía con su propia cara gigante detrás. En Anima, con un solo personaje, se sacan los detalles finos del ojo y, sin lugar elegido, va «indoors»; lo escrito a mano queda. Nueve uniformes de Suisei rehechos sin la cara. Prueba: `pruebas/test_cuerpo_entero.py`.
-- [ ] Sakura Miko (VTuber): entrenando su LoRA para Anima desde el 23-12 a las 21:23 (pedido del usuario; respaldo `personajes.json.antes-miko`). Al terminar: revisar ficha, probar, mandar imágenes sueltas y rehacer el respaldo de D:.
+- [x] Sakura Miko (VTuber) entrenada el 23-12 (Anima, fuerza 1,0, 55 imágenes, 800 pasos): ficha nueva `44e5ce26d05b`, 12 trajes, seis pruebas enviadas y respaldo en D: hecho.
+- [x] Entrenador: «miko», «nontraditional_miko» y «hip_vent» son ropa, no rasgos («sakura_miko» sigue siendo nombre), y las etiquetas «(meme)» no entran en los trajes. Pruebas en `test_trajes_ficha.py`.
 
 ## 1.6.227 (23-12-2026): uniformes, casuales y vestimenta al azar
 
