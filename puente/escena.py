@@ -1696,9 +1696,12 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     replace_outfit = ("ropa" in selected and choices["ropa"] not in ORIGINAL_OUTFITS) or user_outfit or undress
     original = tag_set(original_outfit) - asked if replace_outfit else set()
     user_hair = {_hair_kind(tag) for tag in user} - {None}
+    restyled = False
     if choices.get("ropa") == CUSTOM_OUTFIT:
         # el traje que trae su peinado (Moona, pelo corto con el blazer) le gana al largo y al peinado de la ficha
-        user_hair |= {_hair_kind(tag) for tag in tag_set(selected.get("ropa", ""))} & {"largo", "peinado"}
+        outfit_hair = tag_set(selected.get("ropa", ""))
+        user_hair |= {_hair_kind(tag) for tag in outfit_hair} & {"largo", "peinado"}
+        restyled = any(TIED_HAIR.search(tag) for tag in outfit_hair)
     user_tied = any(TIED_HAIR.search(tag) for tag in user)
     if user_tied and "hair_down" in required:  # escribiste un peinado atado: le gana al pelo suelto de la escena
         for key in selected:
@@ -1733,7 +1736,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if replace_outfit and "hair" not in tag and (
                     OUTFIT_REMNANT.search(tag) or (not original_outfit.strip() and LOOSE_TRIM.search(tag))):
                 continue
-            if _hair_kind(tag) in user_hair:
+            if _hair_kind(tag) in user_hair or (restyled and TIED_HAIR.search(tag)):
                 continue  # el usuario pidió otro peinado / color: el de la ficha sale
             if gaze_away and tag in {"looking_at_viewer", "eye_contact"}:
                 continue  # mira hacia otro lado: nada de mirar a cámara

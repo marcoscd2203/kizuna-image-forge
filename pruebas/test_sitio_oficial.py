@@ -81,6 +81,9 @@ class TrajePrincipal(unittest.TestCase):
         self.assertNotIn("very long hair", con("purple_jacket, short_hair").replace("_", " "))
         self.assertIn("purple hair", con("purple_jacket, short_hair").replace("_", " "))
         self.assertIn("very long hair", con("purple_jacket").replace("_", " "))
+        ficha += ", double bun, two side up"   # Nene con la cola al costado
+        self.assertNotIn("two side up", con("green_jacket, side_ponytail").replace("_", " "))
+        self.assertIn("two side up", con("green_jacket").replace("_", " "))
 
     def test_manda_la_pagina_oficial(self):
         self.assertEqual(self.elegir([("captura-1", "blue_jacket, blue_skirt, white_shirt"),
