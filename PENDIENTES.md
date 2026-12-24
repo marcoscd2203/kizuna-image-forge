@@ -38,7 +38,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] APK 2.75: con el programa cerrado, el botón de encendido ofrece «Programa y motor» o «Solo el programa» (`elegirApertura`); también en el menú del logo y Ajustes, y el menú suma «Apagar el programa» con el motor apagado. Compila; `pruebas/test_abrir_sin_motor.py`. Instalar con `--recompilar`, para que la APK llegue a `datos\movil`.
 - [x] El usuario abrió solo el programa desde la APK 2.75 (24-12, 01:44).
-- [ ] 1.6.232 + APK 2.76: «Apagar motor» del celular cerraba también el programa. Ahora `solo_motor` en `/api/movil/motor` → `apagar_motor`; el botón de encendido pregunta. Compila y pasa las pruebas; falta la versión, instalar (con OK) y publicar.
+- [x] 1.6.232 + APK 2.76 (apagar solo el motor) instalada el 24-12 a las 01:48. Falta publicarla.
+- [ ] 1.6.233 + APK 2.77: «solo el programa» encendía igual el motor por «Iniciar ComfyUI al abrir» (ahora `--sin-motor`); la actualización de la APK quedaba en la descarga. Falta instalar en la PC (con OK) y publicar.
 - [ ] Publicarla en GitHub apenas quede instalada y verificada (OK del usuario, 24-12).
 - [ ] Moona Hoshinova [moona_hoshinova], solo Anima: entrenarla después de instalar la 1.6.231, porque con cola no se instala. Revisión, mandarle las imágenes sueltas apenas termine (lo pidió) y respaldo.
 - [ ] Momosuzu Nene [momosuzu_nene], solo Anima: en la misma cola, después de Moona. Diseño oficial: https://hololive.hololivepro.com/en/talents/momosuzu-nene/. Revisión, envío y respaldo.

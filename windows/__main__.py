@@ -1207,7 +1207,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
             return   # el puente todavía no contestó: no cuenta como primera lectura
         first = not auto_started[0]
         auto_started[0] = True
-        if (first and motor == "apagado" and not closing() and engine.auto_start() and engine.configured()):
+        if (first and motor == "apagado" and not closing() and engine.arranca_solo() and engine.configured()):
             engine.start(remember=False)
 
     def training_state(state):
@@ -1414,7 +1414,7 @@ class BridgeOnly:
         if time.monotonic() - self.opening < 30:
             return
         self.opening = time.monotonic()
-        launch_self("--bandeja", *(["--motor"] if start_motor else []))
+        launch_self("--bandeja", "--motor" if start_motor else "--sin-motor")
 
     def addresses(self):
         # Arrancado con Windows, el Wi‑Fi puede no estar conectado todavía: se vuelven a leer cada minuto.
@@ -1571,7 +1571,7 @@ def listen_for_copies(window):
     return server
 
 
-def main(start_in_tray=False, show_credentials=False, start_motor=False):
+def main(start_in_tray=False, show_credentials=False, start_motor=False, without_motor=False):
     record_errors()
     app = QApplication(sys.argv[:1])
     if already_running(show=not start_in_tray):
@@ -1594,6 +1594,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False):
         except Exception:
             pass
     context = window.context
+    context.engine.esta_vez_no = without_motor
     release_bridge_only(context.studio.key)
     wait_port_free(5)
     engine = Comfy()
@@ -1658,6 +1659,8 @@ if __name__ == "__main__":
     parser.add_argument("--inicio", action="store_true")
     parser.add_argument("--funnel", default="")
     parser.add_argument("--motor", action="store_true")
+    # «Solo el programa» desde el celular: manda sobre «Iniciar ComfyUI al abrir», sin desmarcarla
+    parser.add_argument("--sin-motor", action="store_true")
     parser.add_argument("--actualizar", action="store_true")
     parser.add_argument("--registrar-actualizador", action="store_true")
     parser.add_argument("--segundo-plano", choices=("si", "no"))   # lo elegido en el instalador
@@ -1720,7 +1723,7 @@ if __name__ == "__main__":
         raise SystemExit(relevo.correr(user_data(), thumbnail))
     if args.solo_puente:
         raise SystemExit(bridge_only(args.funnel, at_logon=args.inicio))
-    code = main(start_in_tray=args.bandeja, start_motor=args.motor)
+    code = main(start_in_tray=args.bandeja, start_motor=args.motor, without_motor=args.sin_motor)
     # Salida dura: ningún hilo, descarga o servidor que haya quedado suelto retiene memoria del programa.
     # El puente móvil, si se pidió dejarlo, ya corre aparte como un proceso chico (--solo-puente).
     try:

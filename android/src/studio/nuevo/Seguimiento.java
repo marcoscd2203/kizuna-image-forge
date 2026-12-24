@@ -106,7 +106,7 @@ public final class Seguimiento extends Service {
                 }
                 // La PC publicó otra APK: avisa (una vez por versión) o la instala si está habilitado.
                 long apk = estado.optLong("apk_codigo");
-                if (apk > Actualizador.codigoActual(this) && apk != apkRevisada) {
+                if (apk > Actualizador.codigoActual(this) && (apk != apkRevisada || Actualizador.reintentar())) {
                     apkRevisada = apk;
                     Actualizador.revisar(this, false);
                 }

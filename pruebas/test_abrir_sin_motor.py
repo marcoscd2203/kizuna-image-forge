@@ -46,10 +46,18 @@ class Abrir(unittest.TestCase):
     def test_solo_el_programa_no_pide_el_motor(self):
         from windows import __main__ as w
         clase = next(c for c in vars(w).values() if isinstance(c, type) and "open_desktop" in vars(c))
-        for motor, esperado in ((False, ["--bandeja"]), (True, ["--bandeja", "--motor"])):
+        for motor, esperado in ((False, ["--bandeja", "--sin-motor"]), (True, ["--bandeja", "--motor"])):
             with mock.patch.object(w, "launch_self") as lanzar:
                 clase.open_desktop(types.SimpleNamespace(opening=-100.0), start_motor=motor)
             self.assertEqual(list(lanzar.call_args.args), esperado)
+
+    def test_solo_el_programa_manda_sobre_iniciar_al_abrir(self):
+        from windows import motor as m
+        clase = next(c for c in vars(m).values() if isinstance(c, type) and "arranca_solo" in vars(c))
+        for marcada in (True, False):
+            for sin_motor in (True, False):
+                e = types.SimpleNamespace(auto_start=lambda: marcada, esta_vez_no=sin_motor)
+                self.assertEqual(clase.arranca_solo(e), marcada and not sin_motor)
 
 
 if __name__ == "__main__":

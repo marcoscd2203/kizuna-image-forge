@@ -1207,6 +1207,9 @@ final class EstudioNativo extends FrameLayout {
             barraInst.setPadding(dp(14), dp(10), dp(14), dp(12));
             barraInst.setBackground(Estilo.borde(Color.argb(240, 0x18, 0x18, 0x24), Estilo.BORDE, dp(1), dp(14)));
             barraInst.setElevation(dp(8));
+            barraInst.setOnClickListener(v -> {
+                if (Actualizador.faltaElToque(getContext())) inicio.actualizarNativa(this::progresoActualizacion);
+            });
             barraInstTexto = Estilo.texto(c, "", 13, Estilo.TEXTO, Estilo.NORMAL);
             barraInst.addView(barraInstTexto);
             FrameLayout pista = new FrameLayout(c);
@@ -1237,7 +1240,7 @@ final class EstudioNativo extends FrameLayout {
 
     /** La barrita acompaña toda instalación en curso (cartel, Ajustes o la automática), no solo tras «Más tarde». */
     private void pintarBarraInstalacion(String etapa, int avance) {
-        boolean activa = "descargando".equals(etapa) || "instalando".equals(etapa) || "esperando".equals(etapa);
+        boolean activa = "descargando".equals(etapa) || "instalando".equals(etapa) || "esperando".equals(etapa) || "listo".equals(etapa);
         if (activa && (barraInst == null || barraInst.getVisibility() != VISIBLE)) mostrarBarraInstalacion(cartelVersion);
         if (barraInst == null || barraInst.getVisibility() != VISIBLE) return;
         if ("descargando".equals(etapa)) {
@@ -1247,7 +1250,10 @@ final class EstudioNativo extends FrameLayout {
             Estilo.fijarTexto(barraInstTexto, "Descargando la actualización… " + avance + "%");
         } else if ("instalando".equals(etapa)) {
             barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
-            barraInstTexto.setText("Verificada. Instalando… la app se reinicia sola.");
+            barraInstTexto.setText("Verificada. Tocá «Actualizar» en el instalador de Android.");
+        } else if ("listo".equals(etapa)) {
+            barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
+            barraInstTexto.setText("Descargada. Tocá acá para abrir el instalador.");
         } else if ("esperando".equals(etapa)) {
             barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
             barraInstTexto.setText("Lista. Se instala cuando termine lo que se está generando.");
@@ -1404,6 +1410,11 @@ final class EstudioNativo extends FrameLayout {
         c.animate().alpha(0).setDuration(200).withEndAction(() -> removeView(c)).start();
     }
 
+    /** Descargada y verificada, pero Android no mostró el instalador (o se cerró): queda un botón para abrirlo. */
+    private void ofrecerInstalador() {
+        if (!cerrado && Inicio.visible && Actualizador.faltaElToque(getContext())) progresoActualizacion("listo:100");
+    }
+
     /** Avance del actualizador ("fase:avance"): lo muestra el cartel y Ajustes → Actualizaciones. */
     void progresoActualizacion(String fase) {
         int corte = fase.lastIndexOf(':');
@@ -1412,7 +1423,15 @@ final class EstudioNativo extends FrameLayout {
         try { avance = Integer.parseInt(corte < 0 ? "0" : fase.substring(corte + 1)); } catch (Exception ignorada) { }
         ajustes.progresoActualizacion(etapa, avance);
         pintarBarraInstalacion(etapa, avance);
+        if ("instalando".equals(etapa)) main.postDelayed(this::ofrecerInstalador, 4000);
         if (cartel == null) return;
+        if ("listo".equals(etapa)) {
+            anchoBarra(100);
+            cartelBoton.setText("Abrir el instalador");
+            Estilo.habilitar(cartelBoton, true);
+            cartelTexto.setText("Ya está descargada y verificada. Abrí el instalador de Android y tocá «Actualizar».");
+            return;
+        }
         if ("descargando".equals(etapa)) {
             cartelProgreso.setVisibility(VISIBLE);
             anchoBarra(avance);
@@ -1420,7 +1439,7 @@ final class EstudioNativo extends FrameLayout {
         } else if ("instalando".equals(etapa)) {
             anchoBarra(100);
             cartelBoton.setText("Instalando…");
-            cartelTexto.setText("Verificada. La app se va a reiniciar con la versión nueva.");
+            cartelTexto.setText("Verificada. Tocá «Actualizar» en el instalador de Android.");
         } else if ("esperando".equals(etapa)) {
             anchoBarra(100);
             cartelBoton.setText("Esperando…");
@@ -1561,6 +1580,7 @@ final class EstudioNativo extends FrameLayout {
             });
         }
         if ("ajustes".equals(vista)) ajustes.mostrada();
+        main.postDelayed(this::ofrecerInstalador, 600);   // volvió sin instalar: que se pueda abrir otra vez
         PantallaEntrenar.alVolver(this);   // una identificación terminada en segundo plano: se pregunta ahora
     }
 

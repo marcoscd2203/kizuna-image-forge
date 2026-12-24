@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.77",
+   "codigo": 277,
+   "fecha": "24-12-2026",
+   "cambios": [
+    {
+     "titulo": "Las actualizaciones ya no se traban",
+     "detalle": "Con la app abierta, a veces la descarga terminaba y el instalador no aparecía. Ahora reintenta sola si algo falla y, si el instalador no se abre o lo cerrás, queda un botón para abrirlo otra vez."
+    }
+   ]
+  },
+  {
    "version": "2.76",
    "codigo": 276,
    "fecha": "24-12-2026",

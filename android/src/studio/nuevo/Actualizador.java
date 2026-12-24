@@ -214,28 +214,61 @@ final class Actualizador {
     /** Quien mira el progreso (la app abierta), aunque la instalación la haya empezado el segundo plano. */
     private static volatile Progreso oyente;
 
+    private static final Object LLAVE = new Object();
+    /** Lo último que se avisó: quien se engancha tarde (una descarga por Wi‑Fi dura menos de un segundo) lo recibe igual. */
+    private static String ultimaFase;
+    private static int ultimoAvance;
+    private static volatile long falloEn;
+
+    /** La última descarga falló hace un rato: el segundo plano puede volver a intentarla. */
+    static boolean reintentar() { return falloEn > 0 && System.currentTimeMillis() - falloEn > 60_000; }
+
+    /** Verificada y entregada al instalador de Android, pero sigue la versión vieja: falta abrirlo o tocar «Actualizar». */
+    static boolean faltaElToque(Context context) {
+        return !instalando && !pcGenerando && codigoEnviado > codigoActual(context)
+                && new File(new File(context.getCacheDir(), Archivos.CARPETA), APK).isFile();
+    }
+
     static void instalar(Context context, Progreso progreso) {
-        if (progreso != null) oyente = progreso;
-        if (instalando) return;
-        instalando = true;
+        synchronized (LLAVE) {
+            if (instalando) {
+                if (progreso == null) return;
+                oyente = progreso;
+                if (ultimaFase != null) progreso.avisar(ultimaFase, ultimoAvance);
+                return;
+            }
+            instalando = true;
+            oyente = progreso;
+            ultimaFase = null;
+        }
         Context app = context.getApplicationContext();
         Thread hilo = new Thread(() -> {
             try {
                 instalarAhora(app, progreso);
+                falloEn = 0;
             } catch (Exception error) {
-                avisar(progreso, "error:" + (error.getMessage() == null ? "No se pudo actualizar." : error.getMessage()), 0);
+                String motivo = error.getMessage() == null ? "No se pudo actualizar." : error.getMessage();
+                falloEn = System.currentTimeMillis();
+                anotarMotivo(app, motivo);   // sin nadie mirando también: se ve en Ajustes → Actualizaciones
+                registrar(app, "error-" + motivo);
+                avisar(progreso, "error:" + motivo, 0);
             } finally {
-                instalando = false;
-                oyente = null;
+                synchronized (LLAVE) {
+                    instalando = false;
+                    oyente = null;
+                }
             }
         }, "actualizador");
         hilo.start();
     }
 
     private static void avisar(Progreso progreso, String fase, int avance) {
-        Progreso o = oyente;
-        if (o != null) o.avisar(fase, avance);
-        else if (progreso != null) progreso.avisar(fase, avance);
+        synchronized (LLAVE) {
+            ultimaFase = fase;
+            ultimoAvance = avance;
+            Progreso o = oyente != null ? oyente : progreso;
+            if (o != null) o.avisar(fase, avance);
+        }
     }
 
     private static void instalarAhora(Context context, Progreso progreso) throws Exception {
@@ -248,8 +281,35 @@ final class Actualizador {
         if (enviada(estado.optLong("codigo"))) {
             // Ya se descargó: se vuelve a abrir el instalador, sin descargar otra vez.
             avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
+            if (System.currentTimeMillis() - enviadoEn < 3000) return;   // se acaba de abrir: no se abre dos veces
             if (instalarClasico(context)) return;
         }
+        // Un corte, o la PC que justo estaba publicando (la huella todavía era de la anterior): se intenta de nuevo.
+        for (int intento = 1; ; intento++) {
+            try {
+                bajarVerificada(context, progreso);
+                break;
+            } catch (IOException error) {
+                if (intento >= 3) throw error;
+                registrar(context, "reintento-" + error.getMessage());
+                avisar(progreso, "descargando", 0);
+                Thread.sleep(1500L * intento);
+            }
+        }
+        avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
+        // Sesiones de instalación silenciosa que dejaron versiones viejas: se cierran para no trabar la cola de Android.
+        PackageInstaller instalador = context.getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo vieja : instalador.getMySessions()) {
+            try { instalador.abandonSession(vieja.getSessionId()); } catch (RuntimeException ignorada) { }
+        }
+        codigoEnviado = estado.optLong("codigo");
+        enviadoEn = System.currentTimeMillis();
+        anotarMotivo(context, "");
+        if (!instalarClasico(context)) throw new IOException("No se pudo abrir el instalador de Android.");
+    }
+
+    /** Descarga la APK publicada y comprueba su huella. */
+    private static void bajarVerificada(Context context, Progreso progreso) throws Exception {
         Conexion conexion = new Conexion(context);
         JSONObject info = conexion.pedirJson("/api/info").optJSONObject("apk");
         String esperado = info == null ? "" : info.optString("sha256").toLowerCase(Locale.ROOT);
@@ -276,16 +336,6 @@ final class Actualizador {
             archivo.delete();
             throw new IOException("La APK descargada no coincide con la publicada. No se instaló.");
         }
-        avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
-        // Sesiones de instalación silenciosa que dejaron versiones viejas: se cierran para no trabar la cola de Android.
-        PackageInstaller instalador = context.getPackageManager().getPackageInstaller();
-        for (PackageInstaller.SessionInfo vieja : instalador.getMySessions()) {
-            try { instalador.abandonSession(vieja.getSessionId()); } catch (RuntimeException ignorada) { }
-        }
-        codigoEnviado = estado.optLong("codigo");
-        enviadoEn = System.currentTimeMillis();
-        anotarMotivo(context, "");
-        if (!instalarClasico(context)) throw new IOException("No se pudo abrir el instalador de Android.");
     }
 
     private static String descargar(Conexion conexion, File archivo, long tamano, Progreso progreso)

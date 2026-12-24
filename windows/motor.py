@@ -53,6 +53,12 @@ class Engine(QObject):
         python, main = self.paths()
         return bool(python and main and Path(python).is_file() and Path(main).is_file())
 
+    esta_vez_no = False   # se abrió desde el celular con «Solo el programa · motor apagado»
+
+    def arranca_solo(self):
+        """Si al abrir el programa hay que encender el motor."""
+        return self.auto_start() and not self.esta_vez_no
+
     def auto_start(self):
         return self.preferences.value("motor/auto", True, type=bool)
 
