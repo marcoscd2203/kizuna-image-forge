@@ -13,9 +13,9 @@
 
 | Qué | Estado |
 |---|---|
-| PC | 1.6.230 instalada (24-12, 00:12), sin publicar; en GitHub, la v1.6.229 |
+| PC | 1.6.230 instalada (24-12, 00:12) y publicada en GitHub |
 | APK | 2.74 en `datos\movil` y dentro del setup |
-| Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.229 está en `main`; lo de la próxima versión, solo local |
+| Rama | `claude/version-1.6.223` (worktree `build\kif221`): la 1.6.230 está en `main`; lo de la próxima versión, solo local |
 | Fichas vivas | 143 (Hakos Baelz, 23-12) |
 | Entrenamientos | Yatogami Tenka y Suou Yuki terminadas el 23-12; Louise de La Vallière terminada el 23-12 (Anima); Hoshimachi Suisei, si el usuario quiere |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21` |
@@ -28,7 +28,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `sin_colores_repetidos` borraba un color de pelo si una prenda era del mismo color (el verde de Kiara por su moño), también en las descripciones del entrenamiento. El segundo color de un degradé va a las puntas (`puntas_con_color`).
 - [x] Sombreros y plumas a la ropa, el fuego fuera de la ficha y el moño del color de la gargantilla oficial no va al negativo. Prueba: `pruebas/test_revision.py`.
 - [x] Instalada (00:12, puente 200, 143 fichas, archivos del entrenador iguales a los del repo).
-- [ ] Publicarla en GitHub cuando el usuario lo confirme; ver la revisión en un entrenamiento entero.
+- [x] Publicada (24-12): huellas iguales, descargas 200, `releases/latest` = v1.6.230.
+- [ ] Ver la revisión en un entrenamiento entero.
+- [ ] Amelia Watson entrenando; después, Ninomae Ina'nis y Shirakami Fubuki (`build/encadenar.py`). Faltan revisión, envío y respaldo en D: de las tres.
 
 ## 1.6.229 (23-12-2026): retoma lo que cortó un apagón
 
