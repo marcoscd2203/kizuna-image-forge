@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from puente.procesos import (congelar, entrenamiento_activo, fase_entrenamiento, marca_entrenamiento, memoria_disponible,
-                             progreso_entrenamiento, terminar, vivo)
+                             progreso_entrenamiento, terminar, arranque_pc, sigue)
 from puente.proporciones import (COPAS, ALTURA_PETITE, ALTURA_ALTA, CUERPO_DESCRIPCION,
                                  cuerpo_por_medidas, combinar, actualizar, campos)
 from windows.deteccion import models_folder
@@ -646,7 +646,7 @@ class Entrenador:
             return True
         job = self.trabajo()
         info = leer_json(job / "trabajo.json") if job else None
-        return bool(info and not (job / "resultado.json").exists() and vivo(int(info.get("pid") or 0)))
+        return bool(info and not (job / "resultado.json").exists() and sigue(int(info.get("pid") or 0), info.get("inicio")))
 
     @staticmethod
     def _comprobar_personaje(carpeta, nombre, espera=12, etiqueta=""):
@@ -2233,21 +2233,27 @@ class Entrenador:
         return 0.0
 
     # Sin ayuda de nadie: lo que se corta se retoma y, de noche, las LoRA viejas se renuevan ------------
+    APAGONES = 5
     DEFINITIVOS = ("Detenido por el usuario", "hacen falta al menos", "no es Anima", "no es SDXL")
 
     def reintentar_cortado(self):
-        """Un entrenamiento que falló o se cortó (se apagó la PC, un error del motor) arranca otra vez solo, una vez. Las
-        imágenes ya están: no se vuelve a buscar nada. Devuelve True si lo dejó en marcha."""
+        """Un entrenamiento que falló o se cortó arranca otra vez solo. Por un error, una vez y en el día; si lo cortó un
+        apagado o reinicio de la PC no es culpa del entrenamiento: hasta APAGONES veces y durante una semana. Las imágenes
+        ya están: no se vuelve a buscar nada. Devuelve True si lo dejó en marcha."""
         with self.lock:
             job = self.trabajo()
             info = leer_json(job / "trabajo.json") if job else None
             result = leer_json(job / "resultado.json") if job else None
-            if not info or not result or result.get("ok") or info.get("reintentado") or not info.get("pedido"):
+            if not info or not result or result.get("ok") or not info.get("pedido"):
                 return False
-            if any(t in str(result.get("error")) for t in self.DEFINITIVOS) or time.time() - float(info.get("inicio") or 0) > 86400:
+            apagon, apagones = result.get("apagon") is True, int(info.get("apagones") or 0)
+            if apagones >= self.APAGONES if apagon else info.get("reintentado"):
+                return False
+            if any(t in str(result.get("error")) for t in self.DEFINITIVOS) or time.time() - float(info.get("inicio") or 0) > (7 if apagon else 1) * 86400:
                 return False
             if self.corriendo() or self.busy() or self.pausa:
                 return False
+            antes = dict(info)
             info["reintentado"] = True
             escribir_json(job / "trabajo.json", info)
             pedido = {**info["pedido"], "reemplazar": True}
@@ -2259,7 +2265,9 @@ class Entrenador:
                 return False
             job = self.trabajo()
             nuevo = leer_json(job / "trabajo.json") or {}
-            escribir_json(job / "trabajo.json", {**nuevo, "reintentado": True})   # una sola vez: el próximo no insiste
+            # un error, una sola vez: el próximo no insiste. Los apagones se cuentan aparte y no gastan ese intento
+            escribir_json(job / "trabajo.json", {**nuevo, "reintentado": bool(antes.get("reintentado")) if apagon else True,
+                                                 "apagones": apagones + 1 if apagon else apagones})
             return True
 
     def mejora_sola(self, valor=None):
@@ -2301,7 +2309,7 @@ class Entrenador:
         pid = int((active or {}).get("pid") or 0)
         if not pid and self.process is not None and self.process.poll() is None:
             pid = self.process.pid
-        if not pid and info and not (job / "resultado.json").exists() and vivo(int(info.get("pid") or 0)):
+        if not pid and info and not (job / "resultado.json").exists() and sigue(int(info.get("pid") or 0), info.get("inicio")):
             pid = int(info["pid"])
         return pid, job, info
 
@@ -2360,7 +2368,7 @@ class Entrenador:
             pid = int((active or {}).get("pid") or 0)
             if not pid and self.process is not None and self.process.poll() is None:
                 pid = self.process.pid
-            if not pid and info and vivo(int(info.get("pid") or 0)):
+            if not pid and info and sigue(int(info.get("pid") or 0), info.get("inicio")):
                 pid = int(info["pid"])
             if not pid:
                 return False
@@ -2540,8 +2548,12 @@ class Entrenador:
         mine = bool(active and info and int(active.get("pid") or 0) == int(info.get("pid") or -1))
         if info and not result and not running and not (job / "resultado.json").exists():
             pid = int(info.get("pid") or 0)
-            if not (pid and vivo(pid)):   # el proceso puede seguir escribiendo: solo si de verdad terminó
-                result = self._sin_terminar(job, self._motivo_corte(info, texto))
+            if not (pid and sigue(pid, info.get("inicio"))):   # el proceso puede seguir escribiendo: solo si de verdad terminó
+                apagon = float(info.get("inicio") or 0) < arranque_pc()
+                result = self._sin_terminar(job, "Se apagó o se reinició la PC a mitad del entrenamiento." if apagon
+                                            else self._motivo_corte(info, texto))
+                if apagon and not result.get("ok"):
+                    result["apagon"] = True
                 escribir_json(job / "resultado.json", result)
         salida = {"corriendo": running, "pausado": bool(self.pausa), "trabajo": info,
                   "resultado": None if running else result,

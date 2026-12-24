@@ -52,6 +52,45 @@ def vivo(pid):
         k.CloseHandle(h)
 
 
+def creado(pid):
+    """Cuándo arrancó ese proceso (segundos desde 1970), o 0 si no se puede saber."""
+    if not ES_WINDOWS or not pid or pid <= 0:
+        return 0.0
+    ctypes, wintypes, k = _kernel()
+    h = k.OpenProcess(QUERY_LIMITED, False, pid)
+    if not h:
+        return 0.0
+    try:
+        k.GetProcessTimes.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4)
+        tiempos = [wintypes.FILETIME() for _ in range(4)]
+        if not k.GetProcessTimes(h, *map(ctypes.byref, tiempos)):
+            return 0.0
+        return ((tiempos[0].dwHighDateTime << 32) + tiempos[0].dwLowDateTime) / 1e7 - 11644473600
+    finally:
+        k.CloseHandle(h)
+
+
+def sigue(pid, inicio=0):
+    """¿Sigue vivo el proceso que empezó a trabajar en «inicio»? Al reiniciar, Windows le da el mismo número a otro
+    programa: uno creado bastante después no es el entrenamiento (y no hay que esperarlo ni, menos, cerrarlo)."""
+    if not vivo(pid):
+        return False
+    try:
+        inicio = float(inicio or 0)
+    except (TypeError, ValueError):
+        inicio = 0
+    return not inicio or creado(pid) <= inicio + 300
+
+
+def arranque_pc():
+    """Cuándo arrancó Windows (segundos desde 1970), o 0 si no se puede saber."""
+    if not ES_WINDOWS:
+        return 0.0
+    ctypes, _, k = _kernel()
+    k.GetTickCount64.restype = ctypes.c_ulonglong
+    return time.time() - k.GetTickCount64() / 1000
+
+
 def ruta(pid):
     """Ruta completa del ejecutable del proceso, o "" si no se puede leer."""
     if not ES_WINDOWS or not pid:
@@ -249,7 +288,7 @@ def entrenamiento_activo():
         datos = json.loads(marca.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if not isinstance(datos, dict) or not vivo(int(datos.get("pid") or 0)):
+    if not isinstance(datos, dict) or not sigue(int(datos.get("pid") or 0), datos.get("inicio")):
         try:
             marca.unlink()
         except OSError:
