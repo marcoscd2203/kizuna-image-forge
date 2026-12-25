@@ -4,7 +4,7 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (25/12/2026, 07:08): 1.6.241 instalada, SIN publicar (commit 3a7d60c sin subir)
+## 0. ÚLTIMO (25/12/2026, 07:08): 1.6.241 instalada y publicada (main, rama y tag en 9fdb370; APK 2.77)
 
 - En `build\kif221`: `Entrenador.asignar` (el prompt se rehace al reentrenar), `imagenes_web.renombrar_viejos`, `GESTO`, `etiquetas.EXPLICIT` y `entrenamiento.pedir`. Prueba: `pruebas/test_reentreno_prompt.py`.
 - Alisa ya terminó, está corregida y respaldada: lo que dice de ella la sección siguiente está hecho. Lo que falta, en PENDIENTES.
