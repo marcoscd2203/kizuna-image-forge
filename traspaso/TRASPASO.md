@@ -4,7 +4,12 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (25/12/2026, 07:08): 1.6.241 instalada y publicada (main, rama y tag en 9fdb370; APK 2.77)
+## 0. ÚLTIMO (25/12/2026, 20:57): 1.6.242 instalada, SIN publicar (commit local)
+
+- El puente arranca al encender la PC, sin iniciar sesión: `ajustes.BOOT_TASK_XML`, `BridgeOnly.sin_sesion`, `take_over_boot_bridge`. Se prueba con `build/probar_encendido.ps1`.
+- La clave de Tailscale de la PC no vence y el Funnel tampoco. Falta probar un reinicio real con datos móviles.
+
+## 0. Anterior (25/12/2026, 07:08): 1.6.241 instalada y publicada (main, rama y tag en 9fdb370; APK 2.77)
 
 - En `build\kif221`: `Entrenador.asignar` (el prompt se rehace al reentrenar), `imagenes_web.renombrar_viejos`, `GESTO`, `etiquetas.EXPLICIT` y `entrenamiento.pedir`. Prueba: `pruebas/test_reentreno_prompt.py`.
 - Alisa ya terminó, está corregida y respaldada: lo que dice de ella la sección siguiente está hecho. Lo que falta, en PENDIENTES.

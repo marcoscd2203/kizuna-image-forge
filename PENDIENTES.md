@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.241** instalada el 25-12 a las 07:08 y verificada (puente 200, 149 fichas intactas); publicada y verificada: descargas 200, huellas iguales, última |
+| PC | **1.6.242** instalada el 25-12 a las 20:53 y verificada (puente 200, 149 fichas intactas), SIN publicar. En GitHub, la última es la 1.6.241 |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -21,6 +21,15 @@
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Alisa (25-12; lo reemplazado, en `anteriores\2026-12-25-alisa`). Documentos, memoria y guiones: `traspaso-2026-12-24` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.242 (25-12-2026): el puente arranca al encender la PC, sin iniciar sesión; instalada, SIN publicar
+
+- [x] Tarea «Kizuna Image Forge (encendido)» (S4U, sin guardar la contraseña): al encender, al cerrar sesión y tras un inicio rápido. Va con «Servicios en segundo plano»: setup, asistente y Ajustes.
+- [x] Sin sesión, el puente enciende el motor él mismo (no abre el programa, que no se vería). Al iniciar sesión, el puente de siempre lo releva: espera si está generando y, si el motor estaba encendido, abre el programa.
+- [x] Probado en esta PC con la tarea real: sesión 0, 200 por internet, motor con la RTX y relevo. `pruebas/test_puente_sin_sesion.py`; las 132 pruebas pasan.
+- [ ] Reiniciar la PC, dejarla en la pantalla de inicio de sesión y conectar con datos móviles.
+- [ ] Sin sesión no se puede entrenar: los entrenamientos necesitan el programa abierto.
+- [ ] Publicarla (falta el OK del usuario).
 
 ## 1.6.241 (25-12-2026): reentrenar rehace el prompt; instalada y publicada
 
@@ -331,7 +340,7 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 - [ ] El setup en una PC limpia, con las páginas nuevas del asistente y la de Créditos.
 - [ ] La app fuera de casa (Tailscale/Funnel con datos móviles).
   - Revisado el 25-12: la clave de Tailscale de la PC no vence, el Funnel responde por internet (200; sin código, 401) y Tailscale arranca con Windows sin iniciar sesión.
-  - [ ] El puente arranca recién al iniciar sesión en Windows: si la PC se reinicia sola y queda en la pantalla de inicio, la app no conecta desde afuera.
+  - [x] El puente arrancaba recién al iniciar sesión en Windows: resuelto en la 1.6.242.
 
 ### Sin confirmar
 - [ ] Que el guardián relance el programa en una caída real (no hubo ninguna: `datos\guardian.log` no existe).
