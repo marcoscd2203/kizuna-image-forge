@@ -48,7 +48,7 @@ class Abrir(unittest.TestCase):
         clase = next(c for c in vars(w).values() if isinstance(c, type) and "open_desktop" in vars(c))
         for motor, esperado in ((False, ["--bandeja", "--sin-motor"]), (True, ["--bandeja", "--motor"])):
             with mock.patch.object(w, "launch_self") as lanzar:
-                clase.open_desktop(types.SimpleNamespace(opening=-100.0), start_motor=motor)
+                clase.open_desktop(types.SimpleNamespace(opening=-100.0, sin_sesion=False), start_motor=motor)
             self.assertEqual(list(lanzar.call_args.args), esperado)
 
     def test_solo_el_programa_manda_sobre_iniciar_al_abrir(self):

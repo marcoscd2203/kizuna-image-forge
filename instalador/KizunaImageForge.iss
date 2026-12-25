@@ -81,7 +81,7 @@ es.InfoBeforeClickLabel=Cuando termines de leer, hacé clic en Siguiente.
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
 ; «Servicios en segundo plano» de Ajustes, marcada por defecto. Si ya está instalado, arranca como esté en Ajustes
 ; (CurPageChanged); las actualizaciones en silencio no la tocan.
-Name: "segundoplano"; Description: "Servicios en segundo plano: el puente móvil queda siempre activo, también al iniciar Windows"; Check: not EsPortable
+Name: "segundoplano"; Description: "Servicios en segundo plano: el puente móvil arranca al encender la PC, sin iniciar sesión en Windows"; Check: not EsPortable
 
 [Files]
 Source: "{#Art}\banner.png"; Flags: dontcopy
@@ -121,6 +121,7 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\rivatuner.ps1"" -Quitar"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarRivaTuner"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (puente)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioPuente"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (encendido)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarEncendidoPuente"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizador"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioViejo"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizadorViejo"

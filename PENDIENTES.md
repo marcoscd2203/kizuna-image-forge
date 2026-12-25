@@ -330,6 +330,8 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 - [ ] Que el puente arranque solo después de reiniciar la PC.
 - [ ] El setup en una PC limpia, con las páginas nuevas del asistente y la de Créditos.
 - [ ] La app fuera de casa (Tailscale/Funnel con datos móviles).
+  - Revisado el 25-12: la clave de Tailscale de la PC no vence, el Funnel responde por internet (200; sin código, 401) y Tailscale arranca con Windows sin iniciar sesión.
+  - [ ] El puente arranca recién al iniciar sesión en Windows: si la PC se reinicia sola y queda en la pantalla de inicio, la app no conecta desde afuera.
 
 ### Sin confirmar
 - [ ] Que el guardián relance el programa en una caída real (no hubo ninguna: `datos\guardian.log` no existe).

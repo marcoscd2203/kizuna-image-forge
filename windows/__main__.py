@@ -19,7 +19,7 @@ from puente.__main__ import bridge
 from puente.biblioteca import Library
 from puente.comfy import Comfy, EngineError
 from puente.motor import ManagedMotor
-from puente.procesos import PROTEGIDOS, cerrar_descendientes, relevo_activo
+from puente.procesos import PROTEGIDOS, cerrar_descendientes, con_nombre, relevo_activo, sin_sesion
 
 from windows import ayuda
 from windows import actualizador
@@ -1319,6 +1319,38 @@ def release_bridge_only(key, port=BRIDGE_PORT):
     wait_port_free(10, port)
 
 
+def bridge_state(key, port=BRIDGE_PORT):
+    """/api/estado del puente que atiende en esta PC, o {} si no hay ninguno (o no contesta)."""
+    import urllib.request
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/estado", headers={"X-Studio-Key": key})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5) as reply:
+            state = json.loads(reply.read() or b"{}")
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def working(state):
+    from windows.api import BUSY
+    work = state.get("trabajo")
+    return (isinstance(work, dict) and work.get("estado") in BUSY) or bool(state.get("entrenando"))
+
+
+def take_over_boot_bridge(key, port=BRIDGE_PORT, pause=5, limit=3600):
+    """Al iniciar sesión: el puente que arrancó con la PC no puede abrir ventanas, así que le deja el lugar a este.
+    Si está generando para el celular, espera a que termine. Devuelve si tenía el motor encendido."""
+    end = time.monotonic() + limit
+    while True:
+        state = bridge_state(key, port)
+        if not state.get("sin_sesion"):
+            return False
+        if not working(state) or time.monotonic() > end:
+            release_bridge_only(key, port)
+            return bool(state.get("motor"))
+        time.sleep(pause)
+
+
 def launch_self(*args):
     """Arranca otra copia de este programa, desacoplada de este proceso y sin consola."""
     if getattr(sys, "frozen", False):
@@ -1359,6 +1391,7 @@ class BridgeOnly:
     def __init__(self, preferences, motor, funnel):
         self.version = VERSION
         self.bridge_only = True
+        self.sin_sesion = sin_sesion()   # arrancó con la PC, en la pantalla de inicio de sesión
         self.opening = 0.0
         self.preferences = preferences
         self.settings = ModelSettings(preferences)
@@ -1412,10 +1445,18 @@ class BridgeOnly:
 
     def open_desktop(self, start_motor=False):
         """El programa de PC al abrirse le pide a este puente que le deje el puerto."""
+        if self.sin_sesion:
+            # Sin nadie en Windows, el programa se abriría donde no se ve: el motor lo enciende el propio puente.
+            if start_motor:
+                threading.Thread(target=self.start_engine, daemon=True).start()
+            return
         if time.monotonic() - self.opening < 30:
             return
         self.opening = time.monotonic()
         launch_self("--bandeja", "--motor" if start_motor else "--sin-motor")
+
+    def start_engine(self):
+        self.motor.start(*self.paths())   # si falla, queda en errores.log
 
     def addresses(self):
         # Arrancado con Windows, el Wi‑Fi puede no estar conectado todavía: se vuelven a leer cada minuto.
@@ -1449,17 +1490,22 @@ class BridgeOnly:
         self.stop.set()
 
 
-def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False):
+def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False, at_boot=False):
     """Modo --solo-puente: el celular sigue conectado aunque el programa de PC esté cerrado. at_logon: lo arrancó
-    Windows; si también arranca el programa, le deja el puerto y solo entra si el programa no lo tomó."""
+    Windows; si también arranca el programa, le deja el puerto y solo entra si el programa no lo tomó. at_boot: arrancó
+    con la PC, sin sesión iniciada; al iniciar sesión, el de at_logon lo releva."""
     record_errors()
     QCoreApplication(sys.argv[:1])   # para los complementos de imagen de Qt (miniaturas)
+    motor_on = False
+    if at_boot and con_nombre("explorer.exe"):
+        time.sleep(45)               # alguien ya inició sesión: le toca al puente de su sesión
     if at_logon:
         from windows.ajustes import start_with_windows
         if start_with_windows():
             time.sleep(60)
-            if not port_free(port):
-                return 0
+        if not port_free(port):
+            stored = QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat)
+            motor_on = take_over_boot_bridge(pairing_code(stored), port)
     if not wait_port_free(15, port):
         return 0                     # ya hay un puente (o el programa) atendiendo
     data_dir = user_data()
@@ -1478,6 +1524,8 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False):
     try:
         with bridge(port=port, pairing_key=key, engine=engine, motor=motor, apk=bundled_apk, library=library,
                     desktop=desktop, log=data_dir / "puente.log"):
+            if motor_on:
+                desktop.open_desktop(start_motor=True)   # el celular lo tenía encendido: sigue, ahora con el programa
             desktop.stop.wait()
             time.sleep(0.3)          # deja salir la respuesta al programa que pidió el cierre
     except OSError:
@@ -1658,6 +1706,7 @@ if __name__ == "__main__":
     parser.add_argument("--solo-puente", action="store_true")
     parser.add_argument("--entrenador", action="store_true")   # sigue entrenando con el programa cerrado
     parser.add_argument("--inicio", action="store_true")
+    parser.add_argument("--encendido", action="store_true")   # arrancó con la PC, sin iniciar sesión
     parser.add_argument("--funnel", default="")
     parser.add_argument("--motor", action="store_true")
     # «Solo el programa» desde el celular: manda sobre «Iniciar ComfyUI al abrir», sin desmarcarla
@@ -1703,19 +1752,9 @@ if __name__ == "__main__":
 
         def bridge_busy():
             """El puente solo (sin ventana) también genera para el celular: no se lo corta a mitad de una imagen."""
-            import urllib.request
-            from windows.api import BUSY
             code = QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat).value(
                 "movil/codigo", "", type=str)
-            request = urllib.request.Request(f"http://127.0.0.1:{BRIDGE_PORT}/api/estado",
-                                             headers={"X-Studio-Key": code})
-            try:
-                with urllib.request.urlopen(request, timeout=5) as reply:
-                    state = json.loads(reply.read() or b"{}")
-            except (OSError, ValueError):
-                return False
-            work = state.get("trabajo") if isinstance(state, dict) else None
-            return (isinstance(work, dict) and work.get("estado") in BUSY) or bool(state.get("entrenando"))
+            return working(bridge_state(code))
 
         raise SystemExit(actualizador.headless(lambda: program_running() or bool(relevo_activo()), lambda: not port_free(), bridge_busy))
     if args.entrenador:
@@ -1723,7 +1762,7 @@ if __name__ == "__main__":
         QCoreApplication(sys.argv[:1])   # miniaturas y retratos
         raise SystemExit(relevo.correr(user_data(), thumbnail))
     if args.solo_puente:
-        raise SystemExit(bridge_only(args.funnel, at_logon=args.inicio))
+        raise SystemExit(bridge_only(args.funnel, at_logon=args.inicio, at_boot=args.encendido))
     code = main(start_in_tray=args.bandeja, start_motor=args.motor, without_motor=args.sin_motor)
     # Salida dura: ningún hilo, descarga o servidor que haya quedado suelto retiene memoria del programa.
     # El puente móvil, si se pidió dejarlo, ya corre aparte como un proceso chico (--solo-puente).

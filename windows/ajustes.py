@@ -255,6 +255,7 @@ class Connection(QObject):
 TASK_NAME = "Kizuna Image Forge"
 OLD_TASK_NAME = "Anime Studio Nuevo"  # nombre hasta 1.6.40
 BRIDGE_TASK_NAME = "Kizuna Image Forge (puente)"   # solo el puente móvil, sin el programa
+BOOT_TASK_NAME = "Kizuna Image Forge (encendido)"   # el mismo puente, con la PC en la pantalla de inicio de sesión
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>{description}</Description></RegistrationInfo>
@@ -272,18 +273,41 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 </Task>
 """
 
+# Al encender la PC, sin que nadie inicie sesión (S4U: con la cuenta del usuario y sin guardar su contraseña). También al
+# cerrar sesión (Winlogon 7002) y al volver de un apagado con «inicio rápido», que no cuenta como arranque (Kernel-Boot 27).
+BOOT_TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>{description}</Description></RegistrationInfo>
+  <Triggers>
+    <BootTrigger><Enabled>true</Enabled><Delay>PT15S</Delay></BootTrigger>
+    <EventTrigger><Enabled>true</Enabled><Subscription>&lt;QueryList&gt;&lt;Query Id="0" Path="System"&gt;&lt;Select Path="System"&gt;*[System[(Provider[@Name='Microsoft-Windows-Winlogon'] and EventID=7002) or (Provider[@Name='Microsoft-Windows-Kernel-Boot'] and EventID=27)]]&lt;/Select&gt;&lt;/Query&gt;&lt;/QueryList&gt;</Subscription><Delay>PT15S</Delay></EventTrigger>
+  </Triggers>
+  <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>S4U</LogonType>
+    <RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>{arguments}</Arguments></Exec></Actions>
+</Task>
+"""
+
 
 def _schtasks(*args):
     return subprocess.run(["schtasks", *args], capture_output=True, text=True, errors="replace",
                           creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def _create_logon_task(name, arguments, description):
-    """Tarea al iniciar sesión, con los privilegios más altos (sin pedir permiso cada vez)."""
+def _create_logon_task(name, arguments, description, template=TASK_XML):
+    """Tarea al iniciar sesión (o la de «template»), con los privilegios más altos (sin pedir permiso cada vez)."""
     user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}".lstrip("\\")
     xml = Path(os.environ.get("TEMP", ".")) / "anime_studio_inicio.xml"
     escape = lambda text: text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    xml.write_text(TASK_XML.format(user=escape(user), exe=escape(str(Path(sys.executable))), arguments=arguments,
+    xml.write_text(template.format(user=escape(user), exe=escape(str(Path(sys.executable))), arguments=arguments,
                                    description=escape(description)), encoding="utf-16")
     try:
         return _schtasks("/Create", "/TN", name, "/XML", str(xml), "/F").returncode == 0
@@ -324,13 +348,21 @@ def background_active(preferences):
 def ensure_bridge_start(preferences):
     """Inicio del puente móvil con Windows, sin el programa. Va con «Servicios en segundo plano»: activada, crea la
     tarea si falta o es de otra carpeta; desactivada, la borra. Devuelve si quedó como corresponde."""
-    query = _schtasks("/Query", "/TN", BRIDGE_TASK_NAME, "/XML")
-    if not background_active(preferences):
-        return query.returncode != 0 or _schtasks("/Delete", "/TN", BRIDGE_TASK_NAME, "/F").returncode == 0
-    if query.returncode == 0 and str(Path(sys.executable)).lower() in query.stdout.lower():
-        return True
-    return _create_logon_task(BRIDGE_TASK_NAME, "--solo-puente --inicio",
-                              "Arranca solo el puente móvil al iniciar sesión: el celular puede abrir el programa.")
+    tasks = ((BRIDGE_TASK_NAME, "--solo-puente --inicio", TASK_XML, "InteractiveToken",
+              "Arranca solo el puente móvil al iniciar sesión: el celular puede abrir el programa."),
+             # con la PC encendida alcanza: el puente atiende también en la pantalla de inicio de sesión
+             (BOOT_TASK_NAME, "--solo-puente --encendido", BOOT_TASK_XML, "S4U",
+              "Arranca el puente móvil al encender la PC, sin que nadie inicie sesión en Windows."))
+    result = True
+    for name, arguments, template, logon, description in tasks:
+        query = _schtasks("/Query", "/TN", name, "/XML")
+        if not background_active(preferences):
+            ok = query.returncode != 0 or _schtasks("/Delete", "/TN", name, "/F").returncode == 0
+        else:
+            ok = (query.returncode == 0 and str(Path(sys.executable)).lower() in query.stdout.lower()
+                  and logon in query.stdout) or _create_logon_task(name, arguments, description, template)
+        result = ok and result
+    return result
 
 
 def ensure_start_with_windows(preferences):
@@ -690,8 +722,9 @@ class SettingsPage(Page):
         self.background.setChecked(self.engine.preferences.value("segundo_plano/activo", True, type=bool))
         self.background.setStyleSheet("font-weight:600")
         background_note = label(
-            "Activado: el puente móvil queda siempre activo, al cerrar el programa y al iniciar Windows, para abrirlo "
-            "desde el celular. Solo se apaga con el botón de encendido y «Apagar también el puente móvil» marcado.\n"
+            "Activado: con la PC encendida alcanza. El puente móvil queda siempre activo, al cerrar el programa y también en "
+            "la pantalla de inicio de sesión de Windows, sin que nadie entre: desde el celular podés encender el motor y "
+            "generar. Solo se apaga con el botón de encendido y «Apagar también el puente móvil» marcado.\n"
             "Desactivado: el puente se cierra junto con el programa y nada arranca con Windows.", "muted")
         background_note.setWordWrap(True)
 

@@ -768,6 +768,8 @@ class Handler(BaseHTTPRequestHandler):
         with engine.lock:
             status = {"puente": True, "motor": False, "cambios": server.changes,
                       "solo_puente": bool(getattr(server.desktop, "bridge_only", False)),
+                      # lo arrancó el encendido de la PC: al iniciar sesión, le deja el lugar al puente de siempre
+                      "sin_sesion": bool(getattr(server.desktop, "sin_sesion", False)),
                       # ¿queda el puente al apagar? (un puente suelto siempre sigue, salvo que se apague también)
                       "segundo_plano": bool(background()) if (background := getattr(
                           server.desktop, "background", None)) else True}

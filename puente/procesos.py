@@ -82,6 +82,16 @@ def sigue(pid, inicio=0):
     return not inicio or creado(pid) <= inicio + 300
 
 
+def sin_sesion():
+    """True si este proceso corre en la sesión 0 de Windows: lo arrancó el encendido de la PC, sin que nadie iniciara
+    sesión. Ahí las ventanas no se ven."""
+    if not ES_WINDOWS:
+        return False
+    ctypes, wintypes, k = _kernel()
+    sesion = wintypes.DWORD(1)
+    return bool(k.ProcessIdToSessionId(wintypes.DWORD(os.getpid()), ctypes.byref(sesion))) and sesion.value == 0
+
+
 def arranque_pc():
     """Cuándo arrancó Windows (segundos desde 1970), o 0 si no se puede saber."""
     if not ES_WINDOWS:

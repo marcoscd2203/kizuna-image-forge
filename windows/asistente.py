@@ -1152,8 +1152,8 @@ class Wizard(QDialog):
             self.done_bridge.set("off", "Servicios en segundo plano: desactivados. El puente móvil se cierra con el "
                                         "programa. Se activan en Ajustes.")
         elif ensure_bridge_start(self.context.preferences):
-            self.done_bridge.set("ok", "Servicios en segundo plano: el puente móvil queda siempre activo, también al "
-                                       "iniciar Windows.")
+            self.done_bridge.set("ok", "Servicios en segundo plano: el puente móvil arranca al encender la PC, "
+                                       "aunque nadie inicie sesión en Windows.")
         else:
             self.done_bridge.set("warn", "No se pudo crear el inicio del puente móvil con Windows. Se reintenta cada vez "
                                          "que se abre el programa.")
