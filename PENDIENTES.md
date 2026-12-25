@@ -9,7 +9,7 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
-## Estado (24 de diciembre de 2026, 05:35, cambio de cuenta)
+## Estado (25 de diciembre de 2026)
 
 | Qué | Estado |
 |---|---|
@@ -17,10 +17,23 @@
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
-| Entrenamientos | **Alisa Mikhailovna Kujou en cola** (05:16, desde la PC): al terminar, mostrarla y respaldarla. Pasos en [TRASPASO](traspaso/TRASPASO.md), sección 0 |
-| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Marine, Moona y Nene; falta Alisa. Documentos, memoria y guiones: `traspaso-2026-12-24` |
+| Entrenamientos | ninguno en curso; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
+| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Alisa (25-12; lo reemplazado, en `anteriores\2026-12-25-alisa`). Documentos, memoria y guiones: `traspaso-2026-12-24` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## Próxima versión (25-12-2026): reentrenar rehace el prompt; SIN compilar, sin commit
+
+- [x] Reentrenar dejaba el prompt con el traje viejo si las medidas le sumaban una etiqueta (`tall_female`): se tomaba por editado a mano. Alisa salía con el moño del uniforme en cualquier ropa. Solo le pasó a ella (149 fichas revisadas).
+- [x] Trajes nombrados por versiones viejas con una etiqueta suelta («Apron», «Baseball cap»): `imagenes_web.renombrar_viejos` les pone el nombre de ahora o los saca si se repiten.
+- [x] `tucking_hair` es un gesto, no un rasgo.
+- [x] «bra» se encontraba dentro de «braid» y «bracelet»: los personajes con trenza o pulsera perdían «general» en el prompt (`etiquetas.EXPLICIT`).
+- [x] Dos pedidos a la cola en el mismo instante se pisaban y se perdía uno (`entrenamiento.pedir`).
+- [x] Pruebas: `pruebas/test_reentreno_prompt.py`; las 124 pasan.
+- [x] Ficha viva de Alisa corregida (respaldo `personajes.json.antes-alisa-prompt`) y probada: casual limpio.
+- [ ] Alisa con el traje militar: el prompt ya no pide el moño rojo, pero la LoRA lo dibuja igual.
+- [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
+- [ ] Compilar e instalar (falta el OK del usuario).
 
 ## 1.6.230 (24-12-2026): el entrenador hace la revisión que se hacía a mano
 

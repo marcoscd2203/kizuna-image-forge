@@ -760,6 +760,30 @@ def merge_outfits(current, new):
     return "\n".join(lines)
 
 
+def renombrar_viejos(current):
+    """Los trajes que versiones viejas del entrenador nombraron con una etiqueta suelta («Apron», «Baseball cap») pasan a
+    su nombre de ahora; si ya hay uno con ese nombre o no llega a ser un traje, se van. Los demás nombres no se tocan."""
+    lines = [line.strip() for line in str(current or "").splitlines() if line.strip()]
+    titles = {title for _, title in OUTFIT_NAMES} | {title for _, title in OUTFIT_BASICS}
+    def viejo(line):
+        name, _, tags = line.partition(":")
+        return name.strip() not in titles and name.strip().lower().replace(" ", "_") in {
+            t.strip().lower().replace(" ", "_") for t in tags.split(",")}
+    names = {line.split(":", 1)[0].strip() for line in lines if not viejo(line)}
+    result = []
+    for line in lines:
+        if viejo(line):
+            tags = line.partition(":")[2].strip()
+            name = outfit_line({"tag_string_general": " ".join(t.strip().replace(" ", "_") for t in tags.split(","))},
+                               "").partition(":")[0]
+            if not name or name in names:
+                continue
+            names.add(name)
+            line = f"{name}: {tags}"
+        result.append(line)
+    return "\n".join(result)
+
+
 def read_outfits(folder):
     """Trajes alternativos hallados al buscar las imágenes de un dataset (su «trajes.txt»)."""
     path = Path(folder or "") / "trajes.txt"

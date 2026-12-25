@@ -199,7 +199,7 @@ META = re.compile(r"^(holding|looking|hand|hands|arm|arms|finger|fingers|own|paw
                   r"turning|turned|leaning|bending|bent over|split mouth|wavy mouth|head rest|tilted head)\b")
 # Gestos y efectos que se llaman como un rasgo o una prenda: «skirt_hold» salió como ropa con peso 1,2 y «floating_hair» y
 # «v-shaped_eyebrows» como rasgos fijos (Suou Yuki, 23-12-2026)
-GESTO = re.compile(r"^(floating|wet|messy|blowing) hair$|^(v-shaped|raised|furrowed) eyebrows?$|"
+GESTO = re.compile(r"^(floating|wet|messy|blowing|tucking) hair$|^hair tucking$|^(v-shaped|raised|furrowed) eyebrows?$|"
                    r"^\S.* (hold|lift|grab|tug|pull|tip|adjust)$|^(adjusting|lifting|removing|tying|pulling) ")
 
 

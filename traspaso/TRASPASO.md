@@ -4,7 +4,12 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (24/12/2026, 05:35): cambio de cuenta. 1.6.240 instalada y publicada (APK 2.77)
+## 0. ÚLTIMO (25/12/2026): Alisa corregida y arreglos del entrenador, SIN compilar ni commit
+
+- En `build\kif221`: `Entrenador.asignar` (el prompt se rehace al reentrenar), `imagenes_web.renombrar_viejos`, `GESTO`, `etiquetas.EXPLICIT` y `entrenamiento.pedir`. Prueba: `pruebas/test_reentreno_prompt.py`.
+- Alisa ya terminó, está corregida y respaldada: lo que dice de ella la sección siguiente está hecho. Lo que falta, en PENDIENTES.
+
+## 0. Anterior (24/12/2026, 05:35): cambio de cuenta. 1.6.240 instalada y publicada (APK 2.77)
 
 **Para seguir desde otra cuenta en esta misma PC**
 1. Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`. `main` en GitHub está en c159bf0 (código de la 1.6.240); la rama local suma solo documentos, sin subir.

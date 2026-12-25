@@ -222,7 +222,10 @@ def pedir(data_dir, consulta, destino="anima"):
     """Pide un personaje sin tocar la cola del programa abierto: lo suma él solo a los pocos segundos (o al abrirse)."""
     carpeta = Path(data_dir) / "entrenamientos" / PEDIDOS
     carpeta.mkdir(parents=True, exist_ok=True)
-    pedido = carpeta / f"{time.time_ns()}.json"
+    hora = time.time_ns()
+    while (carpeta / f"{hora}.json").exists():   # el reloj de Windows avanza a saltos: dos pedidos seguidos se pisaban
+        hora += 1
+    pedido = carpeta / f"{hora}.json"
     temporal = pedido.with_suffix(".tmp")
     escribir_json(temporal, {"consulta": consulta, "destino": destino})
     temporal.replace(pedido)   # nunca se lee a medio escribir
@@ -3044,7 +3047,7 @@ class Entrenador:
         trigger = info["disparador"]
         etiquetas = info.get("etiquetas") or []
         # trajes alternativos que aparecieron en las imágenes: se suman a la lista de Escena de la ficha
-        from puente.imagenes_web import merge_outfits, read_outfits
+        from puente.imagenes_web import merge_outfits, read_outfits, renombrar_viejos
         trajes = read_outfits(info.get("carpeta"))
         try:
             if target == "nueva":
@@ -3179,7 +3182,7 @@ class Entrenador:
                                           if t.strip() and t.strip().lower().replace(" ", "_").strip("()").split(":")[0] not in fuera)
                 entry["ropa_negativo"] = unir_etiquetas(entry.get("ropa_negativo"), ", ".join(info["ropa_negativo"]))
             if trajes:
-                entry["trajes"] = merge_outfits(entry.get("trajes"), trajes.splitlines())
+                entry["trajes"] = merge_outfits(renombrar_viejos(entry.get("trajes")), trajes.splitlines())
             entry["notas"] = Entrenador.notas_con_perfil(entry.get("notas"), info)
             entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
             entry = Entrenador.trajes_de_ficha(entry, info)
@@ -3192,7 +3195,9 @@ class Entrenador:
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
             from puente.medidas_web import priorizar
             actualizar(entry, priorizar(entry.get("medidas"), medidas), conservar=True)
-            entry["danbooru"] = prompt_danbooru(entry, previa)
+            # lo que «actualizar» le sumó al prompt no es una edición a mano: con «tall_female» de más se lo tomaba por
+            # una, y el prompt de Alisa conservó el traje viejo («red bow» en cualquier vestimenta)
+            entry["danbooru"] = prompt_danbooru(entry, {**previa, "danbooru": entry.get("danbooru") or ""})
             if falsos:
                 entry["danbooru"] = sin_falsos(entry["danbooru"], falsos)
             library.save_character(entry)
