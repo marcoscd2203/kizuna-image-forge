@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.240** instalada (04:51), publicada y verificada: descargas 200, huellas iguales, última |
+| PC | **1.6.241** instalada el 25-12 a las 07:08 y verificada (puente 200, 149 fichas intactas), SIN publicar. En GitHub, la última es la 1.6.240 |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -22,7 +22,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## Próxima versión (25-12-2026): reentrenar rehace el prompt; SIN compilar, sin commit
+## 1.6.241 (25-12-2026): reentrenar rehace el prompt; instalada, SIN publicar
 
 - [x] Reentrenar dejaba el prompt con el traje viejo si las medidas le sumaban una etiqueta (`tall_female`): se tomaba por editado a mano. Alisa salía con el moño del uniforme en cualquier ropa. Solo le pasó a ella (149 fichas revisadas).
 - [x] Trajes nombrados por versiones viejas con una etiqueta suelta («Apron», «Baseball cap»): `imagenes_web.renombrar_viejos` les pone el nombre de ahora o los saca si se repiten.
@@ -33,7 +33,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Ficha viva de Alisa corregida (respaldo `personajes.json.antes-alisa-prompt`) y probada: casual limpio.
 - [ ] Alisa con el traje militar: el prompt ya no pide el moño rojo, pero la LoRA lo dibuja igual.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
-- [ ] Compilar e instalar (falta el OK del usuario).
+- [x] Compilada e instalada (07:08), commit 3a7d60c sin subir.
+- [ ] Publicarla en GitHub (falta el OK del usuario).
+- [ ] Ver el prompt rehecho en un reentrenamiento real.
 
 ## 1.6.230 (24-12-2026): el entrenador hace la revisión que se hacía a mano
 
