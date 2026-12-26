@@ -17,6 +17,7 @@ rutas.iniciar()   # antes que todo: muda los datos viejos y deja todo dentro de 
 
 from puente.__main__ import bridge
 from puente.biblioteca import Library
+from puente.conector import PREFERENCIA as FUNNEL_PROPIO, Conector
 from puente.comfy import Comfy, EngineError
 from puente.motor import ManagedMotor
 from puente.procesos import PROTEGIDOS, cerrar_descendientes, con_nombre, relevo_activo, sin_sesion
@@ -1397,6 +1398,7 @@ class BridgeOnly:
         self.settings = ModelSettings(preferences)
         self.motor = motor
         self.funnel = funnel
+        self.conector = Conector(user_data() / "funnel")
         self.lock = threading.Lock()   # QSettings no es seguro entre hilos del puente
         self.stop = threading.Event()
         self._addresses, self._addresses_at = [], None
@@ -1471,7 +1473,7 @@ class BridgeOnly:
         return self._addresses
 
     def remote_url(self):
-        return self.funnel
+        return self.conector.url or self.funnel
 
     def buscar_funnel(self):
         """El puente que arranca con Windows no recibe la dirección de Funnel: la app no la aprendía y fuera de casa
@@ -1524,6 +1526,8 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False, at_boot=False):
     try:
         with bridge(port=port, pairing_key=key, engine=engine, motor=motor, apk=bundled_apk, library=library,
                     desktop=desktop, log=data_dir / "puente.log"):
+            if preferences.value(FUNNEL_PROPIO, False, type=bool):
+                desktop.conector.iniciar()
             if motor_on:
                 desktop.open_desktop(start_motor=True)   # el celular lo tenía encendido: sigue, ahora con el programa
             desktop.stop.wait()
@@ -1531,6 +1535,7 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False, at_boot=False):
     except OSError:
         return 1
     finally:
+        desktop.conector.detener()
         try:
             motor.close()
         except EngineError:
@@ -1654,6 +1659,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
                     library=context.library, desktop=context.desktop,
                     log=user_data() / "puente.log") as server:
             context.server = server
+            context.connection.iniciar_conector()   # la conexión por internet propia, con el puente ya atendiendo
             if os.name == "nt":   # el OCR japonés para las hojas oficiales: se instala solo (corre como admin)
                 from puente.hoja_personaje import asegurar_ocr_japones
                 threading.Thread(target=asegurar_ocr_japones, args=(user_data() / "ocr-japones.log",),
@@ -1667,6 +1673,10 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
                 window.show()
                 if not wizard_done:
                     QTimer.singleShot(350, window.open_wizard)
+                elif context.preferences.value("funnel/configurar", False, type=bool):
+                    # Se marcó en el instalador: el asistente se abre en la conexión por internet.
+                    QTimer.singleShot(350, lambda: window.open_wizard(asistente.RED))
+                context.preferences.remove("funnel/configurar")
             if start_motor:
                 QTimer.singleShot(600, lambda: context.engine.configured() and context.engine.start())
             if show_credentials:
@@ -1692,6 +1702,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
             pass
         return 1
     finally:
+        context.connection.conector.detener()   # antes de abrir el puente solo, que usa la misma sesión
         if getattr(window, "keep_training", False):
             relevo.soltar()
             launch_self("--entrenador")
@@ -1714,6 +1725,7 @@ if __name__ == "__main__":
     parser.add_argument("--actualizar", action="store_true")
     parser.add_argument("--registrar-actualizador", action="store_true")
     parser.add_argument("--segundo-plano", choices=("si", "no"))   # lo elegido en el instalador
+    parser.add_argument("--funnel-propio", choices=("si",))        # ídem: se termina de configurar en el asistente
     args = parser.parse_args()
     if args.registrar_actualizador:
         if rutas.portable():   # portable: nada de tareas programadas; se actualiza con el programa abierto
@@ -1725,6 +1737,11 @@ if __name__ == "__main__":
             start_with_windows()
             user_data().mkdir(parents=True, exist_ok=True)
             preferences = QSettings(str(user_data() / "preferencias.ini"), QSettings.Format.IniFormat)
+            if args.funnel_propio:
+                if not preferences.value(FUNNEL_PROPIO, False, type=bool):
+                    preferences.setValue("funnel/configurar", True)
+                preferences.setValue(FUNNEL_PROPIO, True)
+                preferences.sync()
             if args.segundo_plano:
                 preferences.setValue("segundo_plano/activo", args.segundo_plano == "si")
                 preferences.sync()

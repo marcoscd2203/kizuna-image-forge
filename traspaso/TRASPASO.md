@@ -4,7 +4,12 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (25/12/2026, 20:57): 1.6.242 instalada, SIN publicar (commit local)
+## 0. ÚLTIMO (25/12/2026, 21:15): 1.6.243 compilada, SIN instalar
+
+- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Falta probarlo con la cuenta real del usuario, que tiene que entrar él.
+- La PC tiene otro servicio en el programa de Tailscale (puerto 8443, otro proyecto): no desinstalarlo ni apagarlo.
+
+## 0. Anterior (25/12/2026, 20:57): 1.6.242 instalada y publicada
 
 - El puente arranca al encender la PC, sin iniciar sesión: `ajustes.BOOT_TASK_XML`, `BridgeOnly.sin_sesion`, `take_over_boot_bridge`. Se prueba con `build/probar_encendido.ps1`.
 - La clave de Tailscale de la PC no vence y el Funnel tampoco. Falta probar un reinicio real con datos móviles.

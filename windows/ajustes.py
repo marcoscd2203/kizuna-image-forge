@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QSettings, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QMessageBox, QTabWidget, QVBoxLayout, QWidget
 
+from puente import conector
 from puente.perfiles import PROFILES
 
 from windows import ayuda, creditos, limpieza, red, rutas
@@ -42,11 +43,18 @@ class Connection(QObject):
         self.phones = {}
         self.funnel_url = ""
         self.funnel_on = False
+        self.funnel_last = {}
+        self.abrir_enlace = set()      # pasos cuyo enlace se abre solo (al tocar «Activar»), una vez cada uno
+        # La conexión propia del puente (puente/conector.py). La abre main() cuando el puente ya atiende.
+        self.propio = preferences.value(conector.PREFERENCIA, False, type=bool)
+        self.externo_url = ""
+        self.conector = conector.Conector(rutas.datos() / "funnel", al_cambiar=self._conector_cambio)
         self.funnel_changed.connect(self._remember_funnel)
         studio.state_changed.connect(self.watch_clients)
 
     def _remember_funnel(self, result):
         """En el hilo de la ventana (la señal llega encolada desde los hilos de trabajo)."""
+        self.funnel_last = result
         if not result.get("busy"):
             self.funnel_on = bool(result.get("enabled"))
         if result.get("open"):
@@ -131,11 +139,88 @@ class Connection(QObject):
         return subprocess.run([self.tailscale_cli(), *args], capture_output=True, text=True,
                               timeout=timeout, creationflags=self.NO_WINDOW, stdin=subprocess.DEVNULL)
 
+    def _conector_cambio(self, estado):
+        """Desde el hilo del conector: cada paso (entrar, permiso, certificado, activo) llega a la ventana."""
+        if not self.propio:
+            return
+        result = conector.informe(estado)
+        self.funnel_url = result["url"] or self.externo_url
+        if result["enlace"] and estado.get("estado") in self.abrir_enlace:
+            self.abrir_enlace.discard(estado["estado"])
+            result["open"] = result["enlace"]
+        self.funnel_changed.emit(result)
+
+    def iniciar_conector(self):
+        if self.propio:
+            self.conector.iniciar()
+
     def funnel_info(self):
-        """Estado de Funnel para el puente: Tailscale conectado, permiso de Funnel y ruta pública a 8870."""
-        result = self._funnel_info()
-        self.funnel_url = result.get("url", "") if result.get("enabled") else ""
+        """Estado de la conexión por internet: la propia del puente o, si no se usa, la del programa de Tailscale."""
+        externo = self._funnel_info() if self.tailscale_cli() or not self.conector.disponible() else {}
+        self.externo_url = externo.get("url", "") if externo.get("enabled") else ""
+        if self.propio:
+            result = conector.informe(self.conector.estado)
+        elif externo.get("enabled"):
+            result = dict(externo, mudar=self.conector.disponible())
+            if result["mudar"]:
+                result["message"] += (" Usa el programa de Tailscale instalado; el puente ya trae su propia conexión: "
+                                      "con «Usar la conexión propia» deja de necesitarlo.")
+        elif self.conector.disponible():
+            result = {"available": True, "enabled": False, "url": "",
+                      "message": "Apagado. El puente trae su propia conexión HTTPS: al activarla se abre el navegador para "
+                                 "entrar una sola vez a tu cuenta de Tailscale (gratis). No hay que instalar nada."}
+        else:
+            result = externo
+        self.funnel_url = (result.get("url", "") if result.get("enabled") else "") or self.externo_url
         return result
+
+    @staticmethod
+    def funnel_botones(result):
+        """(texto, habilitado) del botón principal y del secundario («» = oculto), según el paso en que está."""
+        if result.get("propio") and not result.get("enabled"):
+            enlace = result.get("enlace")
+            return (("Abrir la página de Tailscale" if enlace else "Conectando…", bool(enlace)), "Cancelar")
+        if result.get("enabled"):
+            if result.get("mudar"):
+                return ("Usar la conexión propia", True), "Desactivar"
+            return ("Desactivar Funnel HTTPS", True), "Quitar vencimiento" if result.get("vence") else ""
+        return ("Activar Funnel HTTPS", bool(result.get("available")) and not result.get("conflict")), ""
+
+    def funnel_principal(self):
+        last = self.funnel_last
+        if last.get("propio") and not last.get("enabled"):
+            if last.get("enlace"):
+                QDesktopServices.openUrl(QUrl(last["enlace"]))
+        elif last.get("enabled") and not last.get("mudar"):
+            self.set_funnel(False)
+        elif self.conector.disponible():
+            self.usar_propio(True)
+        else:
+            self.set_funnel(True)
+
+    def funnel_secundario(self):
+        last = self.funnel_last
+        if last.get("vence"):
+            QDesktopServices.openUrl(QUrl(conector.EQUIPOS))
+        elif last.get("propio"):
+            self.usar_propio(False)
+        else:
+            self.set_funnel(False)
+
+    def usar_propio(self, activar):
+        self.propio = activar
+        self.preferences.setValue(conector.PREFERENCIA, activar)
+        self.preferences.sync()
+        self.abrir_enlace = {"entrar", "permiso"} if activar else set()
+        if activar:
+            self.funnel_changed.emit(conector.informe({"estado": "conectando"}))
+            self.conector.iniciar()
+            return
+
+        def apagar():
+            self.conector.detener()
+            self.funnel_changed.emit(self.funnel_info())
+        threading.Thread(target=apagar, daemon=True).start()
 
     @classmethod
     def funnel_publica(cls):
@@ -203,11 +288,10 @@ class Connection(QObject):
     def refresh_funnel(self):
         threading.Thread(target=lambda: self.funnel_changed.emit(self.funnel_info()), daemon=True).start()
 
-    def toggle_funnel(self):
-        self.set_funnel(not getattr(self, "funnel_on", False))
-
     def set_funnel(self, enabled):
         """Corre en otro hilo: tailscale puede tardar o pedir permiso en el navegador."""
+        if self.propio:
+            return self.usar_propio(enabled)
         if getattr(self, "funnel_busy", False):
             return
         self.funnel_busy = True
@@ -217,7 +301,7 @@ class Connection(QObject):
 
     def _set_funnel(self, enabled):
         try:
-            current = self.funnel_info()
+            current = self._funnel_info()
             if enabled and (not current.get("available") or current.get("conflict") or current.get("enabled")):
                 if current.get("permission") is False:
                     current["open"] = "https://login.tailscale.com/admin/dns"
@@ -484,12 +568,15 @@ class SettingsPage(Page):
         self.apk_hint = label("", "hint", True)
         self.apk_hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         card.add(self.apk_hint)
-        funnel = Card("Funnel HTTPS", "Acceso remoto a la PC desde cualquier red mediante Tailscale Funnel.", icon="open")
+        funnel = Card("Funnel HTTPS", "Usar el celular fuera de casa. El puente trae su propia conexión: no hace falta instalar Tailscale.", icon="open")
         self.funnel_status = label("Consultando estado de Funnel…", "muted", True)
         self.funnel_url = label("", "code")
         self.funnel_url.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.funnel_toggle = button("Activar Funnel HTTPS", "open", "accent")
-        self.funnel_toggle.clicked.connect(self.connection.toggle_funnel)
+        self.funnel_toggle.clicked.connect(self.connection.funnel_principal)
+        self.funnel_extra = button("", None, "ghost")
+        self.funnel_extra.clicked.connect(self.connection.funnel_secundario)
+        self.funnel_extra.hide()
         self.funnel_copy = button("Copiar URL", "copy", "ghost")
         self.funnel_copy.clicked.connect(lambda: self.funnel_url.text() and
                                          QGuiApplication.clipboard().setText(self.funnel_url.text()))
@@ -497,9 +584,9 @@ class SettingsPage(Page):
         self.funnel_refresh.clicked.connect(self.connection.refresh_funnel)
         funnel.add(self.funnel_status)
         funnel.add(row(self.funnel_url, self.funnel_copy, None))
-        funnel.add(row(self.funnel_toggle, self.funnel_refresh, None))
+        funnel.add(row(self.funnel_toggle, self.funnel_extra, self.funnel_refresh, None))
         funnel.add(label("Funnel publica esta URL en Internet; la app sigue solicitando el código de vinculación. "
-                         "El celular la guarda solo la próxima vez que se conecte por Wi‑Fi.",
+                         "El celular la guarda solo la próxima vez que se conecte.",
                          "hint", True))
         card.add(funnel)
         self.connection.refresh_funnel()
@@ -511,8 +598,11 @@ class SettingsPage(Page):
             return
         self.funnel_status.setText(result.get("message", "Estado de Funnel desconocido."))
         self.funnel_url.setText(result.get("url", ""))
-        self.funnel_toggle.setText("Desactivar Funnel HTTPS" if result.get("enabled") else "Activar Funnel HTTPS")
-        self.funnel_toggle.setEnabled(bool(result.get("available")) and not result.get("conflict"))
+        (text, enabled), extra = self.connection.funnel_botones(result)
+        self.funnel_toggle.setText(text)
+        self.funnel_toggle.setEnabled(enabled)
+        self.funnel_extra.setText(extra)
+        self.funnel_extra.setVisible(bool(extra))
         self.funnel_copy.setEnabled(bool(result.get("url")))
 
     def show_addresses(self):

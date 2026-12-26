@@ -82,6 +82,8 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
 ; «Servicios en segundo plano» de Ajustes, marcada por defecto. Si ya está instalado, arranca como esté en Ajustes
 ; (CurPageChanged); las actualizaciones en silencio no la tocan.
 Name: "segundoplano"; Description: "Servicios en segundo plano: el puente móvil arranca al encender la PC, sin iniciar sesión en Windows"; Check: not EsPortable
+; La conexión propia del puente (puente/conector.py): el asistente se abre en ese paso para entrar a la cuenta.
+Name: "funnel"; Description: "Usar el celular fuera de casa: conexión HTTPS propia, sin instalar Tailscale (se termina de configurar al abrir el programa)"; Flags: unchecked; Check: not EsPortable
 
 [Files]
 Source: "{#Art}\banner.png"; Flags: dontcopy
@@ -122,6 +124,7 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicio"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (puente)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioPuente"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (encendido)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarEncendidoPuente"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=KizunaImageForge.Funnel"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarReglaFunnel"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Kizuna Image Forge (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizador"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarInicioViejo"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Anime Studio Nuevo (actualizador)"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "QuitarActualizadorViejo"
@@ -215,6 +218,8 @@ begin
     WizardSelectTasks('!segundoplano')
   else if Valor = 'true' then
     WizardSelectTasks('segundoplano');
+  if Lowercase(GetIniString('funnel', 'propio', '', ExpandConstant('{app}\datos\preferencias.ini'))) = 'true' then
+    WizardSelectTasks('funnel');
 end;
 
 function ArgPuente(Param: String): String;
@@ -225,6 +230,8 @@ begin
     Result := ' --segundo-plano si'
   else
     Result := ' --segundo-plano no';
+  if not WizardSilent and WizardIsTaskSelected('funnel') then
+    Result := Result + ' --funnel-propio si';
 end;
 
 function ArgsAbrir(Param: String): String;

@@ -975,8 +975,8 @@ class Wizard(QDialog):
                               "Windows te va a pedir permiso de administrador.", "hint", True)
         card.add(self.net_note)
         layout.addWidget(card)
-        funnel = Card("Fuera de casa (opcional)", "Con Tailscale Funnel el celular llega a la PC desde cualquier red, "
-                                                  "con una dirección HTTPS.", icon="open", margins=20, spacing=10)
+        funnel = Card("Fuera de casa (opcional)", "El celular llega a la PC desde cualquier red, con una dirección HTTPS "
+                                                  "propia. No hace falta instalar Tailscale.", icon="open", margins=20, spacing=10)
         self.funnel_status = Check("Consultando estado de Funnel…")
         funnel.add(self.funnel_status)
         self.funnel_url = label("", "code")
@@ -986,10 +986,13 @@ class Wizard(QDialog):
                              QGuiApplication.clipboard().setText(self.funnel_url.text()))
         funnel.add(row(self.funnel_url, copy, None))
         self.funnel_toggle = button("Activar Funnel HTTPS", "open", "accent")
-        self.funnel_toggle.clicked.connect(self.connection.toggle_funnel)
-        funnel.add(row(self.funnel_toggle, None))
-        funnel.add(label("Requiere Tailscale instalado y con sesión iniciada en esta PC. La app del celular guarda la "
-                         "dirección sola la primera vez que se conecta por Wi‑Fi.", "hint", True))
+        self.funnel_toggle.clicked.connect(self.connection.funnel_principal)
+        self.funnel_extra = button("", None, "ghost")
+        self.funnel_extra.clicked.connect(self.connection.funnel_secundario)
+        self.funnel_extra.hide()
+        funnel.add(row(self.funnel_toggle, self.funnel_extra, None))
+        funnel.add(label("Se entra una sola vez a una cuenta gratis de Tailscale, desde el navegador. La app del celular "
+                         "guarda la dirección sola la próxima vez que se conecta, y sigue pidiendo tu código.", "hint", True))
         layout.addWidget(funnel)
         layout.addStretch()
         return widget
@@ -1011,8 +1014,11 @@ class Wizard(QDialog):
         self.funnel_status.set("busy" if result.get("busy") else "ok" if result.get("enabled") else "off",
                                result.get("message", "Estado de Funnel desconocido."))
         self.funnel_url.setText(result.get("url", ""))
-        self.funnel_toggle.setText("Desactivar Funnel HTTPS" if result.get("enabled") else "Activar Funnel HTTPS")
-        self.funnel_toggle.setEnabled(bool(result.get("available")) and not result.get("conflict"))
+        (text, enabled), extra = self.connection.funnel_botones(result)
+        self.funnel_toggle.setText(text)
+        self.funnel_toggle.setEnabled(enabled)
+        self.funnel_extra.setText(extra)
+        self.funnel_extra.setVisible(bool(extra))
 
     def show_diagnosis(self, result):
         if "error" in result:

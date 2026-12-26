@@ -144,6 +144,37 @@ def etapa(nombre):
 def run(*args):
     subprocess.run([str(arg) for arg in args], check=True, cwd=ROOT)
 
+def compilar_conector():
+    """La conexión por internet propia del puente (carpeta «conector», en Go). Se recompila solo si cambió. Con el exe
+    van las licencias de las bibliotecas que lleva adentro."""
+    fuente, destino = ROOT / "conector", DIST / "conector"
+    digest = hashlib.sha256()
+    for nombre in ("main.go", "go.mod", "go.sum"):
+        digest.update((fuente / nombre).read_bytes().replace(b"\r\n", b"\n"))
+    huella, exe = destino.parent / "conector.huella", destino / "KizunaFunnel.exe"
+    if exe.is_file() and huella.is_file() and huella.read_text() == digest.hexdigest():
+        return destino
+    go = shutil.which("go") or r"C:\Program Files\Go\bin\go.exe"
+    if not Path(go).is_file():
+        raise SystemExit("Falta Go para compilar el conector (https://go.dev/dl).")
+    shutil.rmtree(destino, ignore_errors=True)
+    destino.mkdir(parents=True)
+    entorno = dict(os.environ, CGO_ENABLED="0", GOOS="windows", GOARCH="amd64")
+    subprocess.run([go, "build", "-trimpath", "-ldflags", "-s -w -H windowsgui", "-o", str(exe), "."],
+                   check=True, cwd=fuente, env=entorno)
+    modulos = subprocess.run([go, "list", "-deps", "-f", "{{with .Module}}{{.Path}}|{{.Dir}}{{end}}", "."], check=True,
+                             cwd=fuente, env=entorno, capture_output=True, text=True, encoding="utf-8").stdout.split("\n")
+    textos = [("Go", Path(go).parent.parent / "LICENSE")]
+    for modulo in sorted({m for m in modulos if "|" in m and not m.startswith("kizuna/")}):
+        nombre, carpeta = modulo.split("|", 1)
+        textos += [(nombre, archivo) for archivo in sorted(Path(carpeta).iterdir())
+                   if archivo.is_file() and archivo.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "PATENTS"))]
+    (destino / "LICENCIAS.txt").write_text("\n\n".join(
+        f"===== {nombre} · {archivo.name} =====\n{archivo.read_text(encoding='utf-8', errors='replace')}"
+        for nombre, archivo in textos if archivo.is_file()), encoding="utf-8")
+    huella.write_text(digest.hexdigest())
+    return destino
+
 def windows(sdk=None, jdk=None, con_zip=True):
     with etapa("APK"):
         ensure_apk(sdk, jdk)
@@ -176,6 +207,8 @@ def windows(sdk=None, jdk=None, con_zip=True):
     ]
 )
 """, encoding="utf-8")
+    with etapa("Conector de internet (Go)"):
+        conector = compilar_conector()
     # La carpeta de trabajo (build/windows) se conserva entre compilaciones: PyInstaller solo reanaliza lo que cambió.
     with etapa("Programa de PC (PyInstaller)"):
         run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir", "--uac-admin",
@@ -184,6 +217,7 @@ def windows(sdk=None, jdk=None, con_zip=True):
             "--workpath", build / "windows", "--specpath", build, "--version-file", version_file,
             "--icon", art / "icon.ico", "--add-data", f"{art};windows/arte",
             "--add-data", f"{mobile};windows/movil",
+            "--add-data", f"{conector};conector",
             "--add-data", f"{ROOT / 'entrenador'};entrenador",
             "--add-data", f"{ROOT / 'android' / 'assets' / 'creditos.json'};windows",
             "--add-data", f"{build_guide().parent};windows/ayuda",
