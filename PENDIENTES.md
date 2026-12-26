@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.250** + APK 2.81 instalada el 26-12 a las 04:14 (149 fichas intactas, Funnel propio 200, lector de registros por red local e internet) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
+| PC | **1.6.251** + APK 2.81 instalada el 26-12 a las 04:43 (149 fichas intactas, Funnel propio 200, sin errores nuevos), SIN publicar. En GitHub la última es la 1.6.250, verificada |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -90,7 +90,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [x] Trajes alternativos de Alisa revisados (26-12): uniforme, kimono, invierno y mucama bien; casual con chaqueta (salía el blazer) y delantal corregidos por código: `complete_outfit` y `otra_chaqueta` en `puente/escena.py`, prueba `pruebas/test_trajes_alternativos.py`. «Verano» y «Vestido» no se generaron.
-- [ ] Compilar e instalar lo de los trajes alternativos (1.6.251, sin APK nueva): falta el OK del usuario.
+- [x] Trajes alternativos instalados en la 1.6.251 (sin APK nueva).
+- [ ] Publicar la 1.6.251 en GitHub: falta el OK del usuario.
 - [x] Compilada e instalada (07:08), commit 3a7d60c.
 - [x] Publicada en GitHub con el OK del usuario (main, rama y tag v1.6.241 en 9fdb370).
 - [ ] Ver el prompt rehecho en un reentrenamiento real.
