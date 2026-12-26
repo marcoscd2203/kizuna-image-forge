@@ -53,6 +53,18 @@ class CuelloMilitar(unittest.TestCase):
             self.assertIsNone(fuerza_cambios(d, "Anima-vs-MM2025Miku02.safetensors", "diseno"))
             self.assertIsNone(fuerza_cambios(d, "otra.safetensors"))
 
+    def test_el_evento_sale_con_otra_ropa(self):
+        """«magical mirai (vocaloid)» es un traje: le ponía una capa amarilla a la falda de tul (26-12-2026)."""
+        ficha = "hatsune miku, vocaloid, magical mirai (vocaloid), adult, mkmm25"
+        def con(escena_elegida, positivo=ficha):
+            return escena.condition_scene(positivo, "", escena_elegida, 1, "", ficha, guidance=1, baked_outfit=True)[0]
+        otra = con({"ropa": "Casual · tul y campera con minifalda"})
+        self.assertNotIn("magical mirai", otra)
+        self.assertIn("hatsune miku", otra)
+        self.assertIn("mkmm25", otra)
+        self.assertIn("magical mirai", con({"pose": "De pie"}))
+        self.assertIn("magical mirai", con({"ropa": next(iter(escena.ORIGINAL_OUTFITS))}))
+
     def test_lo_escrito_a_mano_manda(self):
         t = self.con(AZUL, extra=", red bowtie")
         self.assertIn("red bowtie", t)

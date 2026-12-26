@@ -79,7 +79,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Solapa marrón del uniforme escolar en el militar de gala (Alisa y Yuki): con blazer en la ficha, la LoRA va a la mitad (`GALA_BLAZER` en `puente/comfy.py`). Pedir el color de la solapa no servía. Seis personajes más conservan la cara.
 - [x] Quince «Casual · … con minifalda» nuevas para pasear por la ciudad (29 en total), también en los dos sorteos (pedido del usuario). Probadas: textos de las 149 fichas con las 29 y una imagen por ficha.
 - [x] Miku Magical Mirai 2025, Graceful SEKAI y Senbonzakura dibujaban su traje sobre la ropa pedida: fuerza medida 0,16 con otra ropa (`ROPA_MEDIDA` en `puente/loras.py`).
-- [ ] Miku Magical Mirai 2025 con «tul y campera»: queda una capa amarilla en la falda; viene de `magical mirai (vocaloid)` en su ficha, no de la LoRA.
+- [x] Miku Magical Mirai 2025 con «tul y campera»: la capa amarilla venía de `magical mirai (vocaloid)`; con otra ropa elegida esa etiqueta sale (`EVENT_OUTFIT` en `puente/escena.py`). Su traje propio sale idéntico.
+- [ ] Instalar ese arreglo: está en el código, sin compilar (sería la 1.6.249).
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.

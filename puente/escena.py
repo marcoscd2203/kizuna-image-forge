@@ -412,6 +412,8 @@ OUTFIT_OVERRIDE_WEIGHT = 1.4
 NECK_PIECE = re.compile(r"(^|_)(bow_?tie|necktie|tie|neckerchief|neck_ribbon|neck_bow|ascot|cravat|jabot|scarf)($|_)")
 OWN_NECK = re.compile(NECK_PIECE.pattern + r"|^((red|blue|black|white|green|yellow|pink|purple|orange|brown|grey)_)?(bow|ribbon)$")
 GALA_NECK = "black necktie"
+# Eventos que son un traje: con otra ropa elegida, el modelo le sumaba el del evento (capa amarilla en la falda de tul).
+EVENT_OUTFIT = re.compile(r"^magical_mirai(_|$)")
 
 
 def es_gala(name):
@@ -1749,6 +1751,8 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             continue  # va con la escena, reforzado
         if tag not in written:  # solo se recorta lo que vino de la ficha
             if tag in original or (tag in replaced and not CHARACTER_COUNT.fullmatch(tag)):
+                continue
+            if replace_outfit and EVENT_OUTFIT.search(tag):
                 continue
             if replace_outfit and (OUTFIT_TAG.search(tag) or (OUTFIT_PROP.search(tag) and "hair" not in tag))                     and "(" not in tag:
                 continue
