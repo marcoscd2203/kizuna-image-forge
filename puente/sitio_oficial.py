@@ -107,15 +107,46 @@ def peinado(etiquetas, base):
     return salida + [t for t in formas if not any(o != t and t.rstrip("s") in o for o in formas)]
 
 
+# Trajes que se reconocen por una prenda y antes quedaban como «Casual con chaqueta 2» o «Kimono 3» (Ayame, 26-12-2026)
+RECONOCIBLES = ((re.compile(r"^miko$"), "Miko"), (re.compile(r"^track_(?:jacket|pants|suit)$"), "Deportivo"),
+                (re.compile(r"^(?:epaulettes|military_uniform|aiguillette)$"), "Uniforme militar"))
+# WD la «ve» en telas claras y volados (el pijama de Shion); un traje oficial no la necesita para describirse
+INTIMO = re.compile(r"(?:^|_)(?:see-through|panties|underwear|lingerie|babydoll|bra|nude|naked|topless|nipples|cameltoe)(?:_|$)")
+COLORES = {"red": "rojo", "black": "negro", "white": "blanco", "yellow": "amarillo", "purple": "violeta", "pink": "rosa",
+           "blue": "azul", "green": "verde", "grey": "gris", "brown": "marrón", "orange": "naranja", "aqua": "celeste"}
+FEMENINOS = ("chaqueta", "falda", "camisa", "Mucama", "Armadura", "Bruja", "Enfermera", "Conejita", "Yukata")
+PRENDA_DE = {"Kimono": "kimono", "Vestido": "dress", "Casual con chaqueta": "jacket", "Conjunto con falda": "skirt",
+             "Conjunto con camisa": "shirt", "Conjunto con suéter": "sweater", "Mucama": "dress", "Invierno": "coat"}
+
+
+def color_de(raiz, prendas):
+    """El color que distingue a un traje de otro con el mismo nombre: el tono general y, si no lo hay, el de la prenda
+    que le da el nombre. Concuerda con el nombre («Kimono rojo», «Casual con chaqueta negra»)."""
+    tono = next((t[:-6] for t in prendas if t.endswith("_theme") and t[:-6] in COLORES), "")
+    clave = PRENDA_DE.get(raiz, "")
+    color = tono or next((t.split("_")[0] for t in prendas if clave and t.endswith("_" + clave)
+                          and t.split("_")[0] in COLORES), "")
+    palabra = COLORES.get(color, "")
+    return palabra[:-1] + "a" if palabra.endswith("o") and raiz.endswith(FEMENINOS) else palabra
+
+
 def con_nombres(trajes, base=()):
-    """[(archivo, prendas, etiquetas)] → (líneas «Nombre: prendas», {archivo: nombre}); los repetidos se numeran.
+    """[(archivo, prendas, etiquetas)] → (líneas «Nombre: prendas», {archivo: nombre}); los que se llaman igual se
+    distinguen por su color y recién después se numeran. Sin ropa interior mal leída.
     base: las etiquetas del traje principal; con ellas cada línea suma el peinado propio de su traje."""
     from puente.imagenes_web import OUTFIT_BASICS, outfit_name
-    lineas, nombres, usados = [], {}, set()
-    for archivo, prendas, etiquetas in trajes:
-        raiz = nombre = (outfit_name([*prendas, *etiquetas]) or next(
+    trajes = [(a, [t for t in p if not INTIMO.search(t)], e) for a, p, e in trajes]
+    raices = []
+    for _, prendas, etiquetas in trajes:
+        vistas = [*prendas, *etiquetas]
+        raices.append(next((titulo for patron, titulo in RECONOCIBLES if any(patron.search(t) for t in vistas)), "")
+                      or outfit_name(vistas) or next(
             (titulo for clave, titulo in OUTFIT_BASICS if any(clave in t for t in prendas)), "Traje oficial"))
-        n = 2
+    lineas, nombres, usados = [], {}, set()
+    for (archivo, prendas, etiquetas), raiz in zip(trajes, raices):
+        if raices.count(raiz) > 1:
+            raiz = f"{raiz} {color_de(raiz, prendas)}".strip()
+        nombre, n = raiz, 2
         while nombre in usados:
             nombre, n = f"{raiz} {n}", n + 1
         usados.add(nombre)

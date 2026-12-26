@@ -142,6 +142,23 @@ class ReentrenoConserva(unittest.TestCase):
         self.assertNotIn("red_eyes", r["negativo"] + r["positivo"])
         self.assertIn("blue_eyes", con_ojos({"positivo": "1girl, blue_eyes", "negativo": ""}, [("orange_eyes", 1.2)])["negativo"])
 
+class NombresOficiales(unittest.TestCase):
+    def test_distingue_por_lo_que_se_ve(self):
+        from puente.sitio_oficial import con_nombres
+        lineas, _ = con_nombres([(str(i), p.split(), []) for i, p in enumerate((
+            "white_shirt red_jacket track_pants track_jacket", "white_kimono pink_theme boots",
+            "white_jacket epaulettes beret", "red_kimono obi", "white_kimono miko red_skirt", "black_jacket black_skirt",
+            "white_jacket white_skirt", "see-through panties pajamas slippers"))])
+        self.assertEqual([l.split(":")[0] for l in lineas], ["Deportivo", "Kimono rosa", "Uniforme militar", "Kimono rojo",
+                         "Miko", "Casual con chaqueta negra", "Casual con chaqueta blanca", "Pijama"])
+        self.assertEqual(lineas[-1], "Pijama: pajamas, slippers")
+
+    def test_mismo_color_se_numera(self):
+        from puente.sitio_oficial import con_nombres
+        lineas, nombres = con_nombres([("a", ["red_kimono"], []), ("b", ["red_kimono", "obi"], [])])
+        self.assertEqual(list(nombres.values()), ["Kimono rojo", "Kimono rojo 2"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
