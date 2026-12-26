@@ -663,7 +663,7 @@ final class PantallaPersonajes {
                     if (!caja.isAttachedToWindow()) { sondeoRetrato = null; return; }
                     e.api.get("/api/retratos/estado", (d, b2, err2) -> {
                         if (sondeoRetrato != this) return;
-                        if (err2 != null) { texto.setText(err2.getMessage()); e.main.postDelayed(this, 1500); return; }
+                        if (err2 != null) { texto.setText(err2.getMessage()); e.luego(this, 1500); return; }
                         int total = Math.max(1, d.optInt("total")), hechas = d.optInt("hechas");
                         anchoBarra(barra, hechas * 100 / total);
                         JSONArray errores = d.optJSONArray("errores");
@@ -689,7 +689,7 @@ final class PantallaPersonajes {
                                 guardar.setAlpha(1f);
                             });
                         }
-                        if (d.optBoolean("activo")) e.main.postDelayed(this, 1200);
+                        if (d.optBoolean("activo")) e.luego(this, 1200);
                         else {
                             sondeoRetrato = null;
                             if (listas > 0 && elegido[0] < 0) texto.setText("Tocá la opción que más te guste y guardala.");
@@ -698,7 +698,7 @@ final class PantallaPersonajes {
                     });
                 }
             };
-            e.main.postDelayed(sondeoRetrato, 1000);
+            e.luego(sondeoRetrato, 1000);
         });
     }
 
@@ -1221,7 +1221,12 @@ final class PantallaPersonajes {
             android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(relleno, "translationX", -dp(90), b.getWidth());
             a.setDuration(1200);
             a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            a.start();
+            if (relleno.isAttachedToWindow()) a.start();
+            // Sin esto seguía animando para siempre con la hoja ya cerrada: procesador y batería, y la vista retenida.
+            relleno.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { a.start(); }
+                @Override public void onViewDetachedFromWindow(View v) { a.cancel(); }
+            });
         });
         return b;
     }
@@ -1258,7 +1263,7 @@ final class PantallaPersonajes {
                     if (sondeoExpress != this) return;
                     e.api.get("/api/express/estado", (d, b2, err2) -> {
                         if (sondeoExpress != this) return;
-                        if (err2 != null) { texto.setText(err2.getMessage()); e.main.postDelayed(this, 800); return; }
+                        if (err2 != null) { texto.setText(err2.getMessage()); e.luego(this, 800); return; }
                         String fase = d.optString("fase");
                         if ("descargando".equals(fase)) {
                             long total = d.optLong("total"), avance = d.optLong("avance");
@@ -1286,7 +1291,7 @@ final class PantallaPersonajes {
                             texto.setText("");
                             return;
                         } else { sondeoExpress = null; return; }
-                        e.main.postDelayed(this, 800);
+                        e.luego(this, 800);
                     });
                 }
             };

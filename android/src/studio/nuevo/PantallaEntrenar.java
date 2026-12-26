@@ -467,7 +467,7 @@ final class PantallaEntrenar {
     }
 
     private void programar() {
-        e.main.removeCallbacks(sondeo);
+        e.sinLuego(sondeo);
         JSONObject video = estado.optJSONObject("video");
         boolean videoVivo = video != null && ("en curso".equals(video.optString("estado"))
                 || "en cola".equals(video.optString("estado")));
@@ -475,13 +475,13 @@ final class PantallaEntrenar {
         JSONArray cola = auto == null ? null : auto.optJSONArray("cola");
         boolean autoVivo = auto != null && (auto.optJSONObject("actual") != null || (cola != null && cola.length() > 0));
         // La cola y los datasets se ven siempre al día: rápido con algo en marcha, y nunca más de 3 s quieto.
-        if (visible()) e.main.postDelayed(sondeo, videoVivo ? 1500 : estado.optBoolean("corriendo") || autoVivo ? 2000 : 3000);
+        if (visible()) e.luego(sondeo, videoVivo ? 1500 : estado.optBoolean("corriendo") || autoVivo ? 2000 : 3000);
     }
 
     /** Al volver a la hoja (o a la app) se consulta enseguida y el sondeo sigue: antes quedaba cortado. */
     private void reanudarSondeo() {
         if (!visible()) return;
-        e.main.removeCallbacks(sondeo);
+        e.sinLuego(sondeo);
         sondear();
     }
 
@@ -748,7 +748,7 @@ final class PantallaEntrenar {
 
     /** El reloj: solo cambia un texto por segundo mientras la tarjeta se ve. */
     private void tictac() {
-        e.main.removeCallbacks(relojIdentificar);
+        e.sinLuego(relojIdentificar);
         if (!Identificacion.enCurso() || avanceVista == null || avanceVista.getParent() != identificado
                 || !identificado.isAttachedToWindow()) return;
         long ahora = android.os.SystemClock.elapsedRealtime();
@@ -757,7 +757,7 @@ final class PantallaEntrenar {
                 + (Identificacion.total() > 1 ? " esta foto · " + Identificacion.minutos(todo) + " en total" : "")
                 + (s < 45 ? " · suele tardar 15 a 40 s" : Identificacion.fase() <= 2
                 ? " · la primera vez la PC baja los etiquetadores (1,2 GB)" : " · sigue trabajando"));
-        e.main.postDelayed(relojIdentificar, 1000);
+        e.luego(relojIdentificar, 1000);
     }
 
     private JSONObject leerFotos() {

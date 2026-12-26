@@ -700,7 +700,7 @@ final class EstudioNativo extends FrameLayout {
 
     void consultarEstado() {
         main.removeCallbacks(sondeo);
-        if (cerrado || sondeando) return;
+        if (cerrado || sondeando || oculto) return;
         sondeando = true;
         int esta = ++consulta;
         api.get("/api/estado", (r, b, e) -> {
@@ -741,8 +741,30 @@ final class EstudioNativo extends FrameLayout {
                 }
             }
             long espera = ocupado || transicion != null ? 1500 : 5000;
-            main.postDelayed(sondeo, Math.min(espera * Math.max(1, fallos), 30000));
+            if (!oculto) main.postDelayed(sondeo, Math.min(espera * Math.max(1, fallos), 30000));
         });
+    }
+
+    /** La app no se ve: nada consulta a la PC por su cuenta (de los avisos se ocupa Seguimiento, mucho más espaciado). */
+    private boolean oculto;
+    private final java.util.LinkedHashSet<Runnable> alVolver = new java.util.LinkedHashSet<>();
+
+    /** Para lo que se repite solo: con la app oculta queda en espera y corre una vez al volver. */
+    void luego(Runnable tarea, long ms) {
+        sinLuego(tarea);
+        main.postDelayed(new Turno(tarea), tarea, ms);
+    }
+
+    void sinLuego(Runnable tarea) {
+        if (tarea == null) return;   // con null, Android borraría todo lo pendiente de la app
+        main.removeCallbacksAndMessages(tarea);
+        alVolver.remove(tarea);
+    }
+
+    private final class Turno implements Runnable {
+        final Runnable tarea;
+        Turno(Runnable tarea) { this.tarea = tarea; }
+        @Override public void run() { if (oculto) alVolver.add(tarea); else tarea.run(); }
     }
 
     private void pintarEstado(JSONObject e, String error) {
@@ -931,7 +953,7 @@ final class EstudioNativo extends FrameLayout {
             detener.setScaleX(.85f); detener.setScaleY(.85f); detener.setAlpha(0f);
             detener.animate().scaleX(1).scaleY(1).alpha(1).setDuration(250).setInterpolator(new PathInterpolator(.2f, .85f, .25f, 1f)).start();
         } else if (!activo) detener.setVisibility(GONE);
-        if (activo && !antes) { main.removeCallbacks(sondeo); main.postDelayed(sondeo, 1500); }
+        if (activo && !antes) { main.removeCallbacks(sondeo); if (!oculto) main.postDelayed(sondeo, 1500); }
     }
 
     /** Toque sobre Generar desactivado: dice qué lo bloquea en vez de no hacer nada. */
@@ -1610,10 +1632,15 @@ final class EstudioNativo extends FrameLayout {
         img.cerrar();
     }
 
-    void suspender() { main.removeCallbacks(sondeo); }
+    void suspender() { oculto = true; main.removeCallbacks(sondeo); }
 
     void reanudar() {
         if (cerrado) return;
+        oculto = false;
+        img.volver();
+        java.util.ArrayList<Runnable> pendientes = new java.util.ArrayList<>(alVolver);
+        alVolver.clear();
+        for (Runnable r : pendientes) r.run();
         consultarEstado();
         if (actualizarAlVolver && cartel != null) {
             inicio.consultarActualizacionNativa(a -> {

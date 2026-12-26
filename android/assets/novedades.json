@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.90",
+   "codigo": 290,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Menos memoria",
+     "detalle": "Las imágenes ocupan la mitad, con la misma calidad, y a los 30 segundos de salir de la app se sueltan todas. Al volver aparecen de nuevo solas."
+    },
+    {
+     "titulo": "Menos batería y procesador",
+     "detalle": "Con la app en segundo plano ya no queda ninguna consulta repetida a la PC ni animaciones corriendo sin verse. Los avisos siguen llegando igual."
+    }
+   ]
+  },
+  {
    "version": "2.89",
    "codigo": 289,
    "fecha": "26-12-2026",

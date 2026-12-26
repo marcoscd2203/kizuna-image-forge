@@ -82,8 +82,59 @@ final class Imagenes {
         }
     }
 
-    /** La app pasó a segundo plano o se cerró: al volver, las imágenes se piden de nuevo al puente. */
+    /** Al volver, las imágenes se piden de nuevo al puente. */
     void vaciar() { cache.evictAll(); usos.clear(); }
+
+    /** Lo que muestra cada vista, para soltarlo con la app oculta y reponerlo al volver. */
+    private static final class Puesta {
+        final String ruta;
+        final int limite;
+        final Runnable cargada;
+        Puesta(String ruta, int limite, Runnable cargada) { this.ruta = ruta; this.limite = limite; this.cargada = cargada; }
+    }
+    /** Las vistas con imagen, sin retenerlas: lo que muestran va colgado de la propia vista. */
+    private final java.util.Set<ImageView> puestas = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final int PUESTA = ETIQUETA + 1;
+    private final ArrayList<java.lang.ref.WeakReference<ImageView>> sueltas = new ArrayList<>();
+    /** Una salida corta (elegir un archivo, mirar un aviso) no obliga a bajar todo de nuevo. */
+    private static final long GRACIA = 30_000L;
+    private final Runnable soltarTodo = this::soltarTodo;
+    private boolean oculta;
+
+    void ocultar() {
+        oculta = true;
+        principal.removeCallbacks(limpieza);
+        principal.removeCallbacks(soltarTodo);
+        principal.postDelayed(soltarTodo, GRACIA);
+    }
+
+    private void soltarTodo() {
+        principal.removeCallbacks(soltarTodo);
+        for (ImageView v : new ArrayList<>(puestas)) {
+            Puesta p = v == null ? null : (Puesta) v.getTag(PUESTA);
+            if (p == null || v.getDrawable() == null || !p.ruta.equals(v.getTag(ETIQUETA))) continue;
+            v.animate().cancel();
+            v.setImageDrawable(null);
+            sueltas.add(new java.lang.ref.WeakReference<>(v));
+        }
+        vaciar();
+    }
+
+    /** La app se ve otra vez: vuelve lo que estaba puesto. */
+    void volver() {
+        principal.removeCallbacks(soltarTodo);
+        if (!oculta) return;
+        oculta = false;
+        principal.removeCallbacks(limpieza);
+        principal.postDelayed(limpieza, CADA);
+        ArrayList<java.lang.ref.WeakReference<ImageView>> antes = new ArrayList<>(sueltas);
+        sueltas.clear();
+        for (java.lang.ref.WeakReference<ImageView> w : antes) {
+            ImageView v = w.get();
+            Puesta p = v == null ? null : (Puesta) v.getTag(PUESTA);
+            if (p != null && v.getDrawable() == null && p.ruta.equals(v.getTag(ETIQUETA))) en(v, p.ruta, p.limite, p.cargada);
+        }
+    }
 
     void olvidar(String prefijo) {
         for (String k : new ArrayList<>(cache.snapshot().keySet())) if (k.startsWith(prefijo)) cache.remove(k);
@@ -118,14 +169,14 @@ final class Imagenes {
             Bitmap res = null;
             try {
                 byte[] datos = conexion.pedirFirme(p.ruta, null, null, 60_000_000, 30000);
-                try { res = decodificar(datos, limite); }
+                try { res = enPlaca(datos, limite); }
                 catch (OutOfMemoryError sinMemoria) {
                     // Sin memoria: se vacía la caché (en el hilo principal) y se reintenta una vez.
                     java.util.concurrent.CountDownLatch vacia = new java.util.concurrent.CountDownLatch(1);
                     principal.post(() -> { cache.evictAll(); vacia.countDown(); });
                     vacia.await();
                     System.gc();
-                    try { res = decodificar(datos, limite); } catch (OutOfMemoryError otra) { res = null; }
+                    try { res = enPlaca(datos, limite); } catch (OutOfMemoryError otra) { res = null; }
                 }
             }
             catch (Conexion.RespuestaError http) { if (http.estado == 404) ausentes.add(p.ruta); }
@@ -143,6 +194,7 @@ final class Imagenes {
     /** La vista deja de mostrar lo que pidió (celda que se alejó): si nadie más lo quiere, el pedido se descarta. */
     static void soltar(ImageView vista) {
         vista.setTag(ETIQUETA, null);
+        vista.setTag(PUESTA, null);
         vista.animate().cancel();
         vista.setImageDrawable(null);
     }
@@ -150,6 +202,8 @@ final class Imagenes {
     /** Pone la imagen en la vista si sigue mostrando la misma ruta; con fundido si no estaba en caché. */
     void en(ImageView vista, String ruta, int limite, Runnable cargada) {
         vista.setTag(ETIQUETA, ruta);
+        vista.setTag(PUESTA, new Puesta(ruta, limite, cargada));
+        puestas.add(vista);
         Bitmap b = enCache(ruta, limite);
         if (b != null) {
             vista.animate().cancel();
@@ -174,7 +228,21 @@ final class Imagenes {
         });
     }
 
-    static Bitmap decodificar(byte[] datos, int limite) {
+    /** Para mostrar: la imagen queda solo en la memoria gráfica, sin la segunda copia que Android guarda para dibujarla.
+     *  Mismos píxeles, mitad de memoria. Si el teléfono no puede, la común. */
+    private static Bitmap enPlaca(byte[] datos, int limite) {
+        if (limite >= 128) {   // las muy chicas no compensan
+            try {
+                Bitmap b = decodificar(datos, limite, Bitmap.Config.HARDWARE);
+                if (b != null) return b;
+            } catch (RuntimeException ignorada) { }
+        }
+        return decodificar(datos, limite);
+    }
+
+    static Bitmap decodificar(byte[] datos, int limite) { return decodificar(datos, limite, Bitmap.Config.ARGB_8888); }
+
+    private static Bitmap decodificar(byte[] datos, int limite, Bitmap.Config formato) {
         if (datos == null || datos.length == 0) return null;
         BitmapFactory.Options m = new BitmapFactory.Options();
         m.inJustDecodeBounds = true;
@@ -183,6 +251,7 @@ final class Imagenes {
         while (m.outWidth / (escala * 2) >= limite || m.outHeight / (escala * 2) >= limite) escala *= 2;
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = escala;
+        o.inPreferredConfig = formato;
         // inSampleSize solo baja en potencias de 2: el resto se ajusta en la misma decodificación
         // (inDensity/inTargetDensity), así el bitmap ocupa lo justo y no hasta 4 veces más.
         int lado = Math.max(m.outWidth, m.outHeight) / escala;
@@ -198,9 +267,9 @@ final class Imagenes {
     }
 
     void recortar(int nivel) {
-        if (nivel >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) cache.evictAll();
+        if (nivel >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) { if (oculta) soltarTodo(); else cache.evictAll(); }
         else if (nivel >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) cache.trimToSize(cache.maxSize() / 2);
     }
 
-    void cerrar() { principal.removeCallbacks(limpieza); hilos.shutdownNow(); vaciar(); }
+    void cerrar() { principal.removeCallbacks(limpieza); principal.removeCallbacks(soltarTodo); puestas.clear(); sueltas.clear(); hilos.shutdownNow(); vaciar(); }
 }

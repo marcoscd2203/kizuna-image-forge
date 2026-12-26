@@ -221,9 +221,9 @@ public final class Inicio extends Activity {
         if (estudioNativo != null) estudioNativo.img.recortar(nivel);
     }
 
-    /** La app deja de verse: las imágenes en memoria se sueltan; al volver se piden de nuevo. */
+    /** La app deja de verse: a los 30 s se sueltan las imágenes, también las que están puestas; al volver se piden de nuevo. */
     @Override protected void onStop() {
-        if (estudioNativo != null) estudioNativo.img.vaciar();
+        if (estudioNativo != null) estudioNativo.img.ocultar();
         super.onStop();
     }
 
