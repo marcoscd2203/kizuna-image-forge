@@ -4,9 +4,9 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.246 + APK 2.79 compiladas, SIN instalar
+## 0. ÚLTIMO (26/12/2026): 1.6.246 + APK 2.79 instaladas y mandadas a publicar
 
-- La APK cambia de red sin rearmar la pantalla ni cerrarse (`Inicio.revisarRuta`, `Conexion.pedirFirme`, `pruebas/test_apk_red.py`). Falta el OK para instalar y la prueba del usuario.
+- La APK cambia de red sin rearmar la pantalla ni cerrarse (`Inicio.revisarRuta`, `Conexion.pedirFirme`, `pruebas/test_apk_red.py`). Falta la prueba del usuario en el celular.
 
 ## 0. Anterior (26/12/2026, 00:15): 1.6.245 + APK 2.78 instaladas y publicadas
 
