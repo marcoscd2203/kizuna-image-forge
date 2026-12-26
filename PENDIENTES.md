@@ -46,7 +46,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Tarea «Kizuna Image Forge (encendido)» (S4U, sin guardar la contraseña): al encender, al cerrar sesión y tras un inicio rápido. Va con «Servicios en segundo plano»: setup, asistente y Ajustes.
 - [x] Sin sesión, el puente enciende el motor él mismo (no abre el programa, que no se vería). Al iniciar sesión, el puente de siempre lo releva: espera si está generando y, si el motor estaba encendido, abre el programa.
 - [x] Probado en esta PC con la tarea real: sesión 0, 200 por internet, motor con la RTX y relevo. `pruebas/test_puente_sin_sesion.py`; las 132 pruebas pasan.
-- [ ] Reiniciar la PC, dejarla en la pantalla de inicio de sesión y conectar con datos móviles.
+- [x] Reinicio real (26-12, dos arranques: 00:32 y 00:37): Windows abrió la sesión solo a los ~15 s, sin quedarse en la pantalla de inicio; el puente y el Funnel volvieron solos en menos de un minuto (público 200).
+- [ ] Tras un reinicio, entrar desde el celular con datos móviles (en esos dos arranques no quedó registrada ninguna visita del celular).
+- [ ] El caso «pantalla de inicio de sesión» solo se probó simulado (puente en sesión 0): en esta PC el reinicio no la muestra.
 - [ ] Sin sesión no se puede entrenar: los entrenamientos necesitan el programa abierto.
 - [x] Publicada con el OK del usuario (main, rama y tag en 30918c4).
 
