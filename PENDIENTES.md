@@ -22,13 +22,21 @@
 | Qué | Estado |
 |---|---|
 | PC | **1.6.256 instalada (11:49) y publicada en GitHub** (12:07) el 26-12, con huellas y descargas verificadas. 150 fichas. |
-| APK | 2.82 en `datos\movil` y dentro del setup |
+| APK | 2.83 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
-| Entrenamientos | Mariya Mikhailovna Kujou en curso desde el 26-12 a las 06:05; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
-| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Alisa (25-12; lo reemplazado, en `anteriores\2026-12-25-alisa`). Documentos, memoria y guiones: `traspaso-2026-12-24` |
+| Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe y Kanata terminadas y revisadas; Gabriel Tenma White en curso desde las 14:15 |
+| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con las seis del 26-12 (lo reemplazado, en `anteriores\2026-12-26-c`). El usuario borró desde el celular los datasets de Ayame, Shion, Chloe y Kanata antes de respaldarlos: quedan LoRA, fichas y retratos |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## Próxima versión (1.6.257, programada y probada en `build/kif221`, SIN compilar ni instalar)
+- [x] Trajes oficiales: con `official_alternate_costume` en la línea del traje, el programa saca del prompt el nombre de Danbooru (traía el traje de siempre) y la etiqueta (traía el «© COVER»). `sin_nombre_en_traje_oficial` en `puente/escena.py`. Las cuatro fichas nuevas ya la llevan.
+- [x] `con_nombres`: los trajes se llaman por lo que se ve y su color, sin ropa interior mal leída, y suman esa etiqueta.
+- [x] Autocontrol: `letras_con_borde` encuentra el «© 2016 COVER Corp.» sobre cualquier piso (unas 3 de cada 4, sin falsas alarmas en 315 imágenes). Falta verlo borrar en una generación completa con la versión instalada.
+- [ ] El kimono de fiesta de Ayame sigue mezclado con el original.
+- [ ] Trajes viejos de otras fichas de hololive (Pekora, Marine, Moona, Nene…): probar si la etiqueta también los mejora.
+- [ ] Gabriel Tenma White [gabriel_tenma_white] entrenando, solo Anima: comparar con el anime, corregir, imágenes sueltas y respaldo.
 
 ## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y publicada
 - [x] `puente/reparar.py`: revisa al abrir, cada 5 minutos, apenas algo falla y con «Reparar todo» (Ajustes, PC y app). Datos dañados, retratos, miniaturas, motor (lee su registro, escala, aparta el complemento culpable), generación (libera memoria y repite), LoRA, modelos, entrenamiento trabado, puente móvil, detección en la red, conexión por internet, firewall, inicio con Windows y disco. Recuerda lo que se repite en `datos/respaldo-auto/memoria.txt`.
@@ -38,9 +46,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Entrenador: la flor del pelo lleva su color. `compilar.py android` ya no le ofrece la APK al celular: lo hace la instalación.
 - [x] Mariya Mikhailovna Kujou entrenada (fidelidad 0,04), ficha y retrato corregidos, respaldada en D:.
 - [x] 1.6.256 instalada: Funnel activo, APK 2.83 ofrecida, «Reparar todo» a fondo en la PC en 6 s sin fallas.
-- [ ] Probar «Reparar todo» en el celular con la 2.83 y ver una reparación real en la PC instalada (hasta ahora, solo fallas provocadas en las pruebas).
+- [x] Primera reparación real en la PC (26-12, 11:55): la conexión por internet no respondía, se reinició sola y al minuto se verificó.
+- [ ] Probar «Reparar todo» en el celular con la 2.83.
 - [x] 1.6.256 publicada con el OK del usuario; las notas incluyen lo de 1.6.252 a 1.6.255.
-- [ ] En cola el 26-12, solo Anima: Nakiri Ayame (reentreno), Murasaki Shion, Sakamata Chloe y Amane Kanata. Al terminar: comparar con el arte oficial, corregir, imágenes sueltas y respaldo en D:.
+- [x] Ayame (reentreno), Shion, Chloe y Kanata entrenadas; fichas y trajes corregidos contra el arte oficial, imágenes enviadas, LoRA y fichas en D:.
 - [x] Usada Pekora reentrenada (364 imágenes, LoRA `Usada-Pekora.safetensors`), ficha corregida (ojos rojos y dorados, pelo blanco, trajes con su nombre) y respaldada en D:.
 - [x] Entrenador: reentrenar conserva los trajes de la ficha y sus nombres; el color vecino de un ojo degradé no va al negativo; 15 trajes alternativos elegibles (eran 10).
 - [x] La comprobación de los datos de Gemini queda: lo aprobó el usuario el 26-12.

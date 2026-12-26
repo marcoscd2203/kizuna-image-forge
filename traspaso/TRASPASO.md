@@ -10,6 +10,8 @@ La 1.6.256 trae la reparación automática (`puente/reparar.py`, `Reparador.java
 
 Instalada a las 11:49 y publicada en GitHub a las 12:07. Rama `claude/version-1.6.223`, carpeta `build/kif221`; incluye lo de Codex. El detalle y lo que falta, en PENDIENTES («1.6.256» y «1.6.255»). Para entrenar desde una sesión: `windows.entrenamiento.pedir(datos, "Nombre [etiqueta]", "anima")` y abrir el programa con `POST /api/movil/pc {"accion":"abrir"}` (queda en la bandeja); la tarea «Kizuna Image Forge» a secas no existe.
 
+Programado para la 1.6.257 y sin instalar: los trajes oficiales ya no se mezclan con el de siempre y se borra el «© COVER» (detalle en PENDIENTES, «Próxima versión»). Ayame, Shion, Chloe y Kanata terminadas; Gabriel Tenma White entrenando.
+
 ## 0. Anterior · 1.6.254
 
 1.6.254 instalada y verificada el 26/12, sin publicar. Cafetería ahora describe el interior y evita fondos planos y estampados. Suou Yuki con la misma semilla 789099840 y el mismo conjunto pasó del fondo verde a la cafetería (00025 → 00026). Pasaron 54 pruebas y se conservaron las medidas de las 149 fichas. Código `2a96502` en `build/kif-minis`. Se modificó el fondo de fábrica en `puente/escena_catalogo.py` y su negativo en `puente/escena.py`. Prueba en `pruebas/test_cafeteria.py`.
