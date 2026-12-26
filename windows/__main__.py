@@ -168,10 +168,12 @@ class Desktop(QObject):
 
 
 class PowerButton(QPushButton):
-    """Botón redondo de encendido, como el de la APK: verde con ComfyUI activo, rojo con el motor apagado.
+    """Botón redondo de encendido, como el de la APK: verde con el motor encendido, azul con el programa
+    abierto y el motor apagado, y rojo si el motor falló o se está apagando todo.
     Efectos: halo que respira mientras está encendido, relieve con reflejo, crece al pasar el mouse, se hunde
-    al apretarlo y, al apagar, un aro gira mientras pasa de verde a rojo de a poco."""
+    al apretarlo y, al apagar, un aro gira mientras pasa a rojo de a poco."""
     GREEN = QColor("#22c55e")
+    BLUE = QColor("#3b82f6")
     RED = QColor("#dc2626")
     SIZE = 54      # lugar para el halo y el aro de apagado
     CIRCLE = 36    # diámetro del botón
@@ -184,7 +186,7 @@ class PowerButton(QPushButton):
         self.setFlat(True)
         self.setStyleSheet("QPushButton#power { background: transparent; border: none; padding: 0; }")
         self.icon_pixmap = glyph_icon(ICONS["power"], "#ffffff").pixmap(QSize(18, 18))
-        self.color = QColor(self.RED)
+        self.color = QColor(self.BLUE)
         self.running = False
         self.shutting_down = False
         self.phase = 0.0      # respiración del halo
@@ -195,7 +197,7 @@ class PowerButton(QPushButton):
         self.animation.setStartValue(0.0)
         self.animation.setEndValue(1.0)
         self.animation.valueChanged.connect(self._blend)
-        self.fade_from = self.fade_target = QColor(self.RED)
+        self.fade_from = self.fade_target = QColor(self.BLUE)
         self.on_finished = None
         self.animation.finished.connect(lambda: self.on_finished and self.on_finished())
         self.ticker = QTimer(self)
@@ -211,8 +213,10 @@ class PowerButton(QPushButton):
         """Mezcla por el tono (verde → amarillo → naranja → rojo) y no en RGB, que pasa por un oliva apagado."""
         a, b = self.fade_from, self.fade_target
         ha, hb = max(a.hsvHueF(), 0.0), max(b.hsvHueF(), 0.0)
+        if abs(ha - hb) > 0.5:      # por el lado corto del círculo: de azul a rojo pasa por violeta, no por verde
+            ha, hb = (ha, hb + 1) if ha > hb else (ha + 1, hb)
         mix = lambda x, y: x + (y - x) * t
-        self._paint_color(QColor.fromHsvF(mix(ha, hb), mix(a.hsvSaturationF(), b.hsvSaturationF()),
+        self._paint_color(QColor.fromHsvF(mix(ha, hb) % 1.0, mix(a.hsvSaturationF(), b.hsvSaturationF()),
                                           mix(a.valueF(), b.valueF())))
 
     def _tick(self):
@@ -248,13 +252,14 @@ class PowerButton(QPushButton):
         self.ticker.stop()   # sin repintar con la ventana en la bandeja
         super().hideEvent(event)
 
-    def set_running(self, running, animate=True):
+    def set_running(self, running, animate=True, failed=False):
         if self.shutting_down:
             return
         self.running = running
-        self.setToolTip("Kizuna Image Forge y ComfyUI encendidos · tocá para apagar"
-                        if running else "ComfyUI apagado · tocá para apagar el programa")
-        target = self.GREEN if running else self.RED
+        self.setToolTip("Programa abierto y motor encendido · tocá para apagar" if running
+                        else "El motor falló al iniciar · tocá para apagar el programa" if failed
+                        else "Programa abierto, motor apagado · tocá para apagar el programa")
+        target = self.GREEN if running else self.RED if failed else self.BLUE
         if not animate:
             self.animation.stop()
             self._paint_color(target)
@@ -271,7 +276,7 @@ class PowerButton(QPushButton):
         self.animation.start()
 
     def start_shutdown(self, finished):
-        """Verde → rojo de a poco con el aro girando; `finished` se llama cuando llegó al rojo."""
+        """De su color a rojo de a poco con el aro girando; `finished` se llama cuando llegó al rojo."""
         self.shutting_down = True
         self.setEnabled(False)
         self.setToolTip("Apagando…")
@@ -816,7 +821,7 @@ def build_sidebar(window, stack):
     toggle.setStyleSheet("font-size: 13pt; font-weight: 700;")
     # Apagar arriba, en la fila del «, como el ícono de encendido de la cabecera de la APK: siempre a la vista
     # y lejos de las páginas. Cierra el programa y ComfyUI; el puente queda salvo con el check del diálogo.
-    power = PowerButton()   # redondo como el de la APK: verde con el motor activo
+    power = PowerButton()   # redondo como el de la APK: verde con el motor encendido, azul con el motor apagado
     window.power_button = power
     power.clicked.connect(window.ask_shutdown)
     top = QBoxLayout(QBoxLayout.Direction.LeftToRight)
@@ -1200,7 +1205,7 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     def motor_changed(motor):
         state, title, detail = MOTOR_TEXT.get(motor, MOTOR_TEXT["desconocido"])
         window.motor_dot.set_state(state)
-        window.power_button.set_running(state in ("ok", "busy"))
+        window.power_button.set_running(state == "ok", failed=motor == "fallo")
         if getattr(window, "shutting_down", False):
             return   # el texto lo lleva el apagado, paso por paso
         window.motor_title.setText(f"Motor · {title}")

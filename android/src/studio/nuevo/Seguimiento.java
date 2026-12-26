@@ -116,7 +116,7 @@ public final class Seguimiento extends Service {
                 ocupado = "en_cola".equals(fase) || "generando".equals(fase) || "cancelando".equals(fase);
                 Actualizador.estadoPC(this, ocupado);
                 String texto = !estado.optBoolean("motor") ? (estado.optBoolean("solo_puente")
-                        ? "PC conectada · programa cerrado" : "PC conectada · motor apagado")
+                        ? "PC conectada · programa cerrado" : "PC conectada · programa abierto, motor apagado")
                         : "generando".equals(fase) ? "Generando en la PC…"
                         : "en_cola".equals(fase) ? "En cola en la PC…"
                         : "cancelando".equals(fase) ? "Cancelando…" : "Conectado con la PC";

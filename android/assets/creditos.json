@@ -40,6 +40,7 @@
     {"nombre": "ONNX Runtime", "autor": "Microsoft", "licencia": "MIT", "uso": "Corre los modelos de reconocimiento", "url": "https://onnxruntime.ai"},
     {"nombre": "OpenCV", "autor": "OpenCV", "licencia": "Apache-2.0", "uso": "Análisis de imagen y caras", "url": "https://opencv.org"},
     {"nombre": "yt-dlp", "autor": "yt-dlp", "licencia": "Unlicense", "uso": "Capturas de video para los datasets", "url": "https://github.com/yt-dlp/yt-dlp"},
+    {"nombre": "Tailscale (tsnet)", "autor": "Tailscale Inc. y colaboradores", "licencia": "BSD-3-Clause", "uso": "Conexión HTTPS propia del puente fuera de casa", "url": "https://github.com/tailscale/tailscale"},
     {"nombre": "PyInstaller", "autor": "PyInstaller Development Team", "licencia": "GPL-2.0 con excepción", "uso": "Empaquetado del programa de PC", "url": "https://pyinstaller.org"},
     {"nombre": "Inno Setup", "autor": "Jordan Russell y Martijn Laan", "licencia": "Licencia de Inno Setup", "uso": "Instalador de Windows", "url": "https://jrsoftware.org/isinfo.php"},
     {"nombre": "Android SDK", "autor": "Google", "licencia": "Apache-2.0", "uso": "App del celular", "url": "https://developer.android.com"}

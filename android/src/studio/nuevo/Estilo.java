@@ -46,6 +46,8 @@ final class Estilo {
     static final int ROSA = Color.rgb(0xec, 0x48, 0x99);
     static final int CIAN = Color.rgb(0x22, 0xd3, 0xee);
     static final int OK = Color.rgb(0x3f, 0xb9, 0x50);
+    /** El programa de PC está abierto y el motor apagado: no es una falla. */
+    static final int AZUL = Color.rgb(0x58, 0xa6, 0xff);
     static final int ORO = Color.rgb(0xe3, 0xb3, 0x41);
     static final int ERROR = Color.rgb(0xf8, 0x51, 0x49);
     static final int SUPERFICIE2 = Color.rgb(0x21, 0x21, 0x2c);

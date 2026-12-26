@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.78",
+   "codigo": 278,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "En azul: programa abierto y motor apagado",
+     "detalle": "Al lado del ícono ahora se distingue en azul cuando el programa de PC está abierto pero el motor está apagado. El botón de encendido usa el mismo color: verde encendido, azul apagado con el programa abierto y rojo con el programa cerrado."
+    }
+   ]
+  },
+  {
    "version": "2.77",
    "codigo": 277,
    "fecha": "24-12-2026",

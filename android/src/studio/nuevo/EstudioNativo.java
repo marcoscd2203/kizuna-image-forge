@@ -736,6 +736,7 @@ final class EstudioNativo extends FrameLayout {
     private void pintarEstado(JSONObject e, String error) {
         int color;
         String texto;
+        boolean abierto = false;   // programa de PC abierto con el motor apagado: en azul
         String trans = transicionActual(e);
         if (trans != null && e != null) { color = Estilo.ORO; texto = "apagando".equals(trans) ? "Apagando el motor…" : "Motor iniciando…"; }
         else if (e == null) { color = Estilo.ERROR; texto = error == null ? "Sin conexión con la PC" : error; }
@@ -745,10 +746,11 @@ final class EstudioNativo extends FrameLayout {
             String f = t == null ? "" : t.optString("estado");
             texto = "en_cola".equals(f) ? "En cola en la PC…" : "generando".equals(f) ? "Generando…" : "cancelando".equals(f) ? "Cancelando…" : "PC lista";
         } else {
-            color = Estilo.ORO;
             String modo = e.optString("modo_motor");
+            abierto = programaSinMotor(e);
+            color = abierto ? Estilo.AZUL : Estilo.ORO;
             texto = "iniciando".equals(modo) ? "Motor iniciando…" : "fallo".equals(modo) ? "El motor falló al iniciar"
-                    : e.optBoolean("solo_puente") ? "Programa de PC cerrado" : "Motor apagado";
+                    : e.optBoolean("solo_puente") ? "Programa de PC cerrado" : "Programa abierto · motor apagado";
         }
         String entreno = textoEntrenamiento(e);
         pintarEntreno(e);
@@ -762,15 +764,22 @@ final class EstudioNativo extends FrameLayout {
         // Avisos (entrenando, motor apagado, error) en su color; el estado normal en gris claro.
         int tinta = color == Estilo.OK ? Estilo.ESTADO : color;
         if (estadoTexto.getCurrentTextColor() != tinta) estadoTexto.setTextColor(tinta);
-        // La línea es una sola y se corta al final: con el aviso de entrenamiento no va el nombre de la PC.
-        String pc = aviso ? "" : info.optString("pc", "");
+        // La línea es una sola y se corta al final: con el entrenamiento o el estado azul no va el nombre de la PC.
+        String pc = aviso || abierto ? "" : info.optString("pc", "");
         Estilo.fijarTexto(estadoTexto, (pc.isEmpty() ? "" : pc + " · ") + texto);
         boolean motor = e != null && e.optBoolean("motor");
         if (!ocupado) Estilo.habilitarGenerar(generar, motor && entreno == null);
         if (motorConocido && !motorAntes && motor) cargarModelos(sesionLocal(), null);
         if (e != null) { motorAntes = motor; motorConocido = true; }
-        pintarEncendido(trans != null ? trans : e == null ? "" : motor ? "on" : "off");
+        pintarEncendido(trans != null ? trans : e == null ? "" : motor ? "on" : abierto ? "abierto" : "off");
         ajustes.estadoMotor(e == null ? "Sin conexión" : motor ? "Encendido" : texto, e != null, motor);
+    }
+
+    /** El programa está abierto en la PC y el motor, apagado (ni arrancando ni con una falla). */
+    static boolean programaSinMotor(JSONObject e) {
+        if (e == null || e.optBoolean("motor") || e.optBoolean("solo_puente")) return false;
+        String modo = e.optString("modo_motor");
+        return !"iniciando".equals(modo) && !"fallo".equals(modo);
     }
 
     boolean motorEncendido() { return estado != null && estado.optBoolean("motor"); }
@@ -967,7 +976,7 @@ final class EstudioNativo extends FrameLayout {
         if (modo.equals(modoEncendido)) return;
         modoEncendido = modo;
         boolean cambiando = "iniciando".equals(modo) || "apagando".equals(modo);
-        int color = "on".equals(modo) ? Estilo.OK : "off".equals(modo) || "apagando".equals(modo) ? Estilo.ERROR
+        int color = "on".equals(modo) ? Estilo.OK : "abierto".equals(modo) ? Estilo.AZUL : "off".equals(modo) || "apagando".equals(modo) ? Estilo.ERROR
                 : "iniciando".equals(modo) ? Estilo.ORO : Estilo.SUAVE;
         int bordeColor = modo.isEmpty() ? Estilo.BORDE : cambiando ? Estilo.BORDE2 : color;
         encendido.setBackground(Estilo.tocable(Estilo.borde(Estilo.TARJETA, bordeColor, dp(2), dp(22)), dp(22)));
@@ -1015,7 +1024,7 @@ final class EstudioNativo extends FrameLayout {
         encendido.setScaleX(.86f);
         encendido.setScaleY(.86f);
         encendido.animate().scaleX(1).scaleY(1).setDuration(380).setInterpolator(new OvershootInterpolator(3.2f)).start();
-        int color = "on".equals(modoEncendido) ? Estilo.OK : "off".equals(modoEncendido) || "apagando".equals(modoEncendido) ? Estilo.ERROR
+        int color = "on".equals(modoEncendido) ? Estilo.OK : "abierto".equals(modoEncendido) ? Estilo.AZUL : "off".equals(modoEncendido) || "apagando".equals(modoEncendido) ? Estilo.ERROR
                 : "iniciando".equals(modoEncendido) ? Estilo.ORO : Estilo.VIOLETA_CLARO;
         anillos(color, 2, dp(26));
     }
