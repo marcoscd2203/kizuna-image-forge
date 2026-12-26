@@ -6,7 +6,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 
 ## 0. ÚLTIMO (25/12/2026, 21:30): 1.6.243 instalada, SIN publicar
 
-- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Activado en esta PC (`funnel/propio` en preferencias.ini); falta que el usuario entre con su cuenta y probar la dirección (`build/esperar_funnel.ps1`).
+- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Activado en esta PC y probado por internet, con y sin sesión de Windows. La 1.6.244 está en git, SIN instalar. Falta probar la app con datos móviles y que el usuario quite el vencimiento de «kizuna» (24/06/2027).
 - La PC tiene otro servicio en el programa de Tailscale (puerto 8443, otro proyecto): no desinstalarlo ni apagarlo.
 
 ## 0. Anterior (25/12/2026, 20:57): 1.6.242 instalada y publicada

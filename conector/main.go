@@ -27,7 +27,8 @@ import (
 )
 
 // Aviso es una línea de la salida. Estado: conectando, entrar (falta iniciar sesión en Enlace), permiso (falta
-// habilitar Funnel en Enlace), certificado, activo (publicado en URL; en Enlace se quita el vencimiento) o error.
+// habilitar Funnel en Enlace), certificado, propagando (publicado, pero el
+// nombre todavía no se ve en internet), activo (publicado en URL; en Enlace se quita el vencimiento) o error.
 type Aviso struct {
 	Estado string `json:"estado"`
 	URL    string `json:"url,omitempty"`
@@ -134,6 +135,69 @@ func main() {
 	nodo.Close()
 }
 
+// resolvedores contestan por HTTPS con su IP: en una PC con Tailscale, el DNS de Windows da la dirección interna del
+// equipo y no la pública.
+var resolvedores = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/resolve"}
+
+// visible dice si el puente responde desde internet: resuelve el nombre afuera y entra por la dirección pública.
+func visible(ctx context.Context, host string) bool {
+	for _, r := range resolvedores {
+		for _, ip := range direcciones(ctx, r, host) {
+			if responde(ctx, "https://"+host+"/", net.JoinHostPort(ip, "443")) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func direcciones(ctx context.Context, resolvedor, host string) (ips []string) {
+	ctx, listo := context.WithTimeout(ctx, 8*time.Second)
+	defer listo()
+	r, err := http.NewRequestWithContext(ctx, "GET", resolvedor+"?type=A&name="+url.QueryEscape(host), nil)
+	if err != nil {
+		return nil
+	}
+	r.Header.Set("Accept", "application/dns-json")
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	var dato struct {
+		Answer []struct {
+			Type int    `json:"type"`
+			Data string `json:"data"`
+		}
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&dato)
+	for _, a := range dato.Answer {
+		if a.Type == 1 {
+			ips = append(ips, a.Data)
+		}
+	}
+	return ips
+}
+
+func responde(ctx context.Context, direccion, destino string) bool {
+	ctx, listo := context.WithTimeout(ctx, 20*time.Second)
+	defer listo()
+	cliente := &http.Client{Transport: &http.Transport{DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, red, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, red, destino)
+		}}}
+	r, err := http.NewRequestWithContext(ctx, "GET", direccion, nil)
+	if err != nil {
+		return false
+	}
+	resp, err := cliente.Do(r)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode < 500
+}
+
 func correr(ctx context.Context, nodo *tsnet.Server, s *salida, destino *url.URL) error {
 	s.avisar(Aviso{Estado: "conectando"})
 	if err := nodo.Start(); err != nil {
@@ -145,7 +209,8 @@ func correr(ctx context.Context, nodo *tsnet.Server, s *salida, destino *url.URL
 	}
 	var publicado string // la dirección, con Funnel ya abierto
 	var permiso Aviso    // último pedido de permiso, para no consultarlo en cada vuelta
-	var consultado, pedido time.Time
+	var consultado, pedido, abierto time.Time
+	visto := false // ya respondió desde internet
 	caido := make(chan error, 1)
 	for {
 		pausa := 2 * time.Second
@@ -193,10 +258,16 @@ func correr(ctx context.Context, nodo *tsnet.Server, s *salida, destino *url.URL
 				pausa = 15 * time.Second
 				break
 			}
-			publicado = "https://" + st.CertDomains[0]
+			publicado, abierto = "https://"+st.CertDomains[0], time.Now()
 			go func() { caido <- servidor(destino).Serve(ln) }()
 			continue
+		// El nombre nuevo tarda unos minutos en verse en internet. Si el celular lo recibe antes, cambia la dirección
+		// que le andaba por una que todavía no existe. A la media hora se da por bueno: puede que acá no se pueda probar.
+		case !visto && time.Since(abierto) < 30*time.Minute && !visible(ctx, strings.TrimPrefix(publicado, "https://")):
+			s.avisar(Aviso{Estado: "propagando"})
+			pausa = 10 * time.Second
 		default:
+			visto = true
 			a := Aviso{Estado: "activo", URL: publicado}
 			if st.Self.KeyExpiry != nil {
 				a.Vence = st.Self.KeyExpiry.UTC().Format(time.RFC3339)

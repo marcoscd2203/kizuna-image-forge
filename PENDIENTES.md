@@ -29,8 +29,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Pruebas: `pruebas/test_conector.py` y `conector/main_test.go` (las cabeceras falsas desde internet se descartan).
 - [x] Instalada. El conector arranca con el puente, sin aviso del firewall ni puertos TCP abiertos, y llega al paso de entrar. El Funnel del programa de Tailscale sigue respondiendo 200.
 - [x] Automático: cada página de Tailscale se abre sola una vez; marcado en el setup, el asistente se abre en ese paso y lo activa.
-- [ ] Que el usuario entre con su cuenta (el enlace lo da `/api/info` a la propia PC) y probar la dirección nueva: `build/esperar_funnel.ps1`.
-- [ ] En esa prueba: dirección en el celular, sesión 0 y relevo.
+- [x] El usuario entró con su cuenta: la dirección nueva responde por internet (200; sin código, 401; con cabeceras falsas, 401), también sin sesión de Windows y tras el relevo.
+- [ ] 1.6.244 (en git, SIN instalar): el celular recibe la dirección nueva recién cuando responde desde internet (estado «propagando»). 1.1.1.1 puede guardar un rato el «no existe»; por eso se consulta también a 8.8.8.8.
+- [ ] El usuario: quitar el vencimiento del equipo «kizuna» (24/06/2027).
+- [ ] Probar la app con datos móviles y la dirección nueva.
 - [ ] Sumar Tailscale a los créditos con la próxima APK (hoy su licencia va en `conector\LICENCIAS.txt`).
 
 ## 1.6.242 (25-12-2026): el puente arranca al encender la PC, sin iniciar sesión; instalada y publicada

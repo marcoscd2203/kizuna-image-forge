@@ -75,3 +75,33 @@ func TestSoloCambios(t *testing.T) {
 		t.Fatal(b.String())
 	}
 }
+
+// El celular recibe la dirección recién cuando responde desde internet.
+func TestVisible(t *testing.T) {
+	respuesta := `{"Status":3}`
+	dns := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("name") != "kizuna.ejemplo.ts.net" {
+			t.Error(r.URL)
+		}
+		io.WriteString(w, respuesta)
+	}))
+	defer dns.Close()
+	if ips := direcciones(context.Background(), dns.URL, "kizuna.ejemplo.ts.net"); len(ips) != 0 {
+		t.Fatal(ips)
+	}
+	respuesta = `{"Answer":[{"type":5,"data":"otro."},{"type":1,"data":"203.0.113.9"}]}`
+	if ips := direcciones(context.Background(), dns.URL, "kizuna.ejemplo.ts.net"); len(ips) != 1 || ips[0] != "203.0.113.9" {
+		t.Fatal(ips)
+	}
+	codigo := 200
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(codigo) }))
+	defer web.Close()
+	destino := web.Listener.Addr().String()
+	if !responde(context.Background(), "http://kizuna.ejemplo.ts.net/", destino) {
+		t.Fatal("respondió 200")
+	}
+	codigo = 502 // publicado, pero el puente no atiende
+	if responde(context.Background(), "http://kizuna.ejemplo.ts.net/", destino) {
+		t.Fatal("502 no cuenta")
+	}
+}

@@ -132,8 +132,9 @@ class Guia(unittest.TestCase):
         c.funnel_changed.emit(c.funnel_info())
         self.assertEqual(c.funnel_botones(c.funnel_last), (("Usar la conexión propia", True), "Desactivar"))
         c.funnel_principal()
-        c._conector_cambio({"estado": "entrar", "enlace": ""})
-        self.assertEqual(c.funnel_url, externo["url"])     # hasta que la propia esté publicada
+        for paso in ("entrar", "certificado", "propagando"):
+            c._conector_cambio({"estado": paso})
+            self.assertEqual(c.funnel_url, externo["url"])     # hasta que la propia se vea en internet
         c._conector_cambio({"estado": "activo", "url": "https://kizuna.ejemplo.ts.net"})
         self.assertEqual(c.funnel_url, "https://kizuna.ejemplo.ts.net")
 

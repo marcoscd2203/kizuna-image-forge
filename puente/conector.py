@@ -156,6 +156,9 @@ def informe(estado):
                                   + estado.get("texto", ""))
     if tipo == "certificado":
         return dict(base, busy=True, message="Preparando el certificado HTTPS (la primera vez tarda un minuto)…")
+    if tipo == "propagando":
+        return dict(base, busy=True, message="Publicada. Falta que la dirección nueva se vea en internet: la primera vez "
+                                             "tarda unos minutos y sigue sola.")
     if tipo == "error":
         return dict(base, message="La conexión propia no pudo publicarse: " + estado.get("texto", ""))
     return dict(base, busy=True, message="Conectando la conexión propia del puente…")
