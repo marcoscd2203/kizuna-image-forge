@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.247** instalada el 26-12 a las 01:05 (149 fichas intactas, Funnel propio 200) y mandada a publicar con el OK del usuario. La 1.6.246 está publicada y verificada |
+| PC | **1.6.247** instalada el 26-12 a las 01:05 (149 fichas intactas, Funnel propio 200) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -26,7 +26,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] Se cortaba («MARCOSPC · Programa de PC c…») porque era una sola línea con el nombre de la PC adelante. Ahora el nombre va solo si entra (`LineaEstado`) y el estado largo pasa al renglón de abajo. Prueba en `pruebas/test_apk_red.py`.
 - [x] Instalada en la PC: ofrece la 2.80.
-- [ ] Que el usuario lo vea en el celular.
+- [x] El usuario actualizó a la 2.80 y confirmó que el texto se lee completo.
 
 ## 1.6.246 + APK 2.79 (26-12-2026): cambio de Wi‑Fi a datos sin error; instalada
 
@@ -34,7 +34,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Ahora cambia la dirección sin rearmar (`redCambiando`/`redLista`), repite lo que se cortó (`Conexion.pedirFirme`; lo que cambia algo en la PC, solo si no llegó a salir) y con datos prueba primero internet.
 - [x] `pruebas/test_apk_red.py` corre `Conexion.java` en la PC con el cambio simulado.
 - [x] Instalada en la PC: ofrece la 2.79.
-- [ ] Que el usuario cambie de red con la app abierta (ida y vuelta).
+- [x] El usuario cambió de red con la app abierta: funciona sin error.
 
 ## 1.6.245 + APK 2.78 (26-12-2026): azul = programa abierto con el motor apagado
 
