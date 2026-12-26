@@ -406,6 +406,12 @@ UNCENSORED_POSITIVE = ("uncensored", "explicit")
 # CFG 1 el negativo no actúa y el traje del trigger le ganaba a «(nude:1.15)». La ropa pedida va con más peso y el
 # desnudo completo nombra el cuerpo descubierto; el negativo de prendas sirve en los modelos con CFG > 1.
 OUTFIT_OVERRIDE_WEIGHT = 1.4
+# Uniforme de gala (chaqueta militar con cordones) que no dice qué va en el cuello: con CFG 1 el modelo y la LoRA
+# ponían ahí el moño del traje de siempre (Alisa). El negativo, menos fuerza o «high collar» no lo sacan; nombrar la
+# corbata, sí. Los de cuello cerrado de verdad (marina, combate, futurista) salen bien y no la llevan.
+NECK_PIECE = re.compile(r"(^|_)(bow_?tie|necktie|tie|neckerchief|neck_ribbon|neck_bow|ascot|cravat|jabot|scarf)($|_)")
+OWN_NECK = re.compile(NECK_PIECE.pattern + r"|^((red|blue|black|white|green|yellow|pink|purple|orange|brown|grey)_)?(bow|ribbon)$")
+GALA_NECK = "black necktie"
 NUDE_BODY = ("nipples", "navel", "collarbone", "bare shoulders", "bare arms", "bare legs")
 NUDE_CLOTHES_NEGATIVE = ("(clothes:1.3)", "(dress:1.2)", "(skirt:1.2)", "(shirt:1.2)", "(detached sleeves:1.2)",
                          "(thighhighs:1.1)", "(gloves:1.1)", "(boots:1.1)", "(costume:1.2)")
@@ -1832,6 +1838,11 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         boosted = [f"({to_tag(part).replace('_', ' ')}:{OUTFIT_OVERRIDE_WEIGHT})"
                    if not part.startswith(("(", "[", "<")) and len(part.split()) <= 6 else part
                    for part in split(selected["ropa"])]
+        if (guidance is not None and guidance <= 1 and any("military_jacket" in tag for tag in outfit_tags)
+                and any("aiguillette" in tag for tag in outfit_tags)
+                and any(OWN_NECK.search(to_tag(part)) for part in split(original_outfit))
+                and not any(NECK_PIECE.search(tag) for tag in asked | outfit_tags)):
+            boosted.append(f"({GALA_NECK}:{OUTFIT_OVERRIDE_WEIGHT})")
         if "completely_nude" in outfit_tags:
             boosted += [f"({tag}:{BODY_WEIGHT})" for tag in NUDE_BODY if to_tag(tag) not in asked]
             have = {to_tag(tag) for tag in negative_tags} | asked

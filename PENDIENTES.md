@@ -75,7 +75,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Dos pedidos a la cola en el mismo instante se pisaban y se perdía uno (`entrenamiento.pedir`).
 - [x] Pruebas: `pruebas/test_reentreno_prompt.py`; las 124 pasan.
 - [x] Ficha viva de Alisa corregida (respaldo `personajes.json.antes-alisa-prompt`) y probada: casual limpio.
-- [ ] Alisa con el traje militar: el prompt ya no pide el moño rojo, pero la LoRA lo dibuja igual.
+- [x] Alisa con el traje militar: el moño rojo ya no sale. Los uniformes de gala no decían qué va en el cuello; ahora Escena suma `black necktie` si el traje de la ficha lleva moño o corbata (`GALA_NECK` en `puente/escena.py`, Turbo). No servían: menos fuerza, `high collar` ni el negativo con CFG 2. Prueba: `pruebas/test_cuello_militar.py`.
+- [ ] Instalar ese arreglo: está en el código, sin compilar (sería la 1.6.248).
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
 - [x] Compilada e instalada (07:08), commit 3a7d60c.
 - [x] Publicada en GitHub con el OK del usuario (main, rama y tag v1.6.241 en 9fdb370).
