@@ -13,6 +13,7 @@ Devuelve {} si no encuentra nada. Nunca inventa: cada dato sale de un texto con 
 from puente.proporciones import combinar
 import json
 import re
+import unicodedata
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -117,9 +118,31 @@ def leer_medidas(texto):
     return {k: (int(v) if isinstance(v, float) and v.is_integer() else v) for k, v in salida.items()}
 
 
-def _anilist(nombre):
+def _palabras(texto, minimo=2):
+    plano = "".join(c for c in unicodedata.normalize("NFKD", str(texto or "")) if not unicodedata.combining(c))
+    return {p for p in re.findall(r"[^\W_]+", plano.lower()) if len(p) >= minimo}
+
+
+def es_el_mismo(nombre, serie, hallado, titulos):
+    """Si el personaje que devolvió AniList es el que se buscó. Siempre contesta algo: para «Ani» da a Eren Yeager y para
+    «Yuki», a Yuki Souma, y la ficha de Ani salió con las medidas y el carácter de él (26-12-2026).
+    Vale con la misma serie y algo del nombre en común, o con el nombre completo (dos palabras o más) aunque la serie esté
+    escrita de otra forma."""
+    pedido = _palabras(re.sub(r"\(.*?\)", " ", str(nombre or "").replace("_", " ")))
+    nombres = hallado if isinstance(hallado, dict) else {"full": hallado}
+    dado = _palabras(" ".join(str(x or "") for x in (nombres.get("full"), nombres.get("native"), *(nombres.get("alternative") or []))))
+    comunes = pedido & dado
+    if not comunes:
+        return False
+    if len(pedido) >= 2 and pedido <= dado:
+        return True
+    de_serie = _palabras(str(serie or "").replace("_", " "), 3) - PALABRAS_VACIAS
+    return bool(de_serie & _palabras(" ".join(str(t or "") for t in titulos), 3))
+
+
+def _anilist(nombre, serie=""):
     """(medidas, títulos de la serie, nombre en AniList) desde la descripción del personaje en AniList."""
-    consulta = ("query($q:String){Character(search:$q){name{full native} description "
+    consulta = ("query($q:String){Character(search:$q){name{full native alternative} description "
                 "media(perPage:4,sort:POPULARITY_DESC){nodes{title{romaji english} synonyms}}}}")
     datos = json.loads(_pedir(ANILIST, {"query": consulta, "variables": {"q": nombre}}, agente=NAVEGADOR))
     personaje = ((datos or {}).get("data") or {}).get("Character") or {}
@@ -128,6 +151,8 @@ def _anilist(nombre):
         titulos += [t for t in ((nodo.get("title") or {}).get("english"), (nodo.get("title") or {}).get("romaji"),
                                 # el apodo de la serie suele ser el nombre de su wiki («Roshidere»)
                                 *[s for s in nodo.get("synonyms") or [] if re.fullmatch(r"[A-Za-z0-9 !?.'-]{4,24}", s or "")]) if t]
+    if not es_el_mismo(nombre, serie, personaje.get("name") or {}, titulos):
+        return {}, [], ""
     return leer_medidas(personaje.get("description") or ""), titulos, (personaje.get("name") or {}).get("full") or ""
 
 
@@ -294,7 +319,7 @@ def buscar(nombre, serie="", etiqueta=""):
         medidas = combinar(medidas, dict(halladas, fuente=fuente))
 
     try:
-        halladas, de_anilist, nombre_anilist = _anilist(nombre)
+        halladas, de_anilist, nombre_anilist = _anilist(nombre, serie)
         titulos = de_anilist + titulos
         sumar(halladas, "AniList")
         completo, nombre = nombre, nombre_anilist or nombre

@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 
 from puente import medidas as _medidas
 from puente.proporciones import combinar
-from puente.medidas import (ERRORES, _de_wikipedia, _otras_wikis, IDIOMAS, NAVEGADOR, PALABRAS_VACIAS, _limpio, _pagina_fandom, _pedir,
+from puente.medidas import (es_el_mismo, ERRORES, _de_wikipedia, _otras_wikis, IDIOMAS, NAVEGADOR, PALABRAS_VACIAS, _limpio, _pagina_fandom, _pedir,
                            _wikis_fandom, leer_medidas)
 
 BAIKE = "https://baike.baidu.com"
@@ -208,13 +208,15 @@ def textos(nombre, serie="", etiqueta="", contexto=None):
     salida, titulos = [], [serie.replace("_", " ")] if serie else []
     nombre = " ".join(str(nombre or "").replace("_", " ").split())
     try:
-        consulta = ("query($q:String){Character(search:$q){name{full} description "
+        consulta = ("query($q:String){Character(search:$q){name{full native alternative} description "
                     "media(perPage:4,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}")
         datos = json.loads(_pedir("https://graphql.anilist.co", {"query": consulta, "variables": {"q": nombre}},
                                   agente=NAVEGADOR))
         personaje = ((datos or {}).get("data") or {}).get("Character") or {}
         de_anilist = [t for nodo in ((personaje.get("media") or {}).get("nodes") or [])
                       for t in ((nodo.get("title") or {}).get("english"), (nodo.get("title") or {}).get("romaji")) if t]
+        if not es_el_mismo(nombre, serie, personaje.get("name") or {}, de_anilist):
+            personaje, de_anilist = {}, []
         titulos = de_anilist + titulos
         descripcion = _limpio(personaje.get("description") or "")
         if descripcion:
