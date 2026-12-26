@@ -57,6 +57,63 @@ class Trajes(unittest.TestCase):
         self.assertTrue(OUTFIT_ACTION.search("your_bra_strap_is_showing_(meme)"))
         self.assertFalse(OUTFIT_ACTION.search("white_jacket"))
 
+    def test_ninguna_zona_se_pierde(self):
+        prendas = ("belt black_choker black_jacket black_pantyhose blue_skirt boots brown_boots earrings jacket long_sleeves "
+                   "necklace open_jacket pleated_skirt shirt white_shirt").split()
+        tags = [t.strip() for t in linea(" ".join(prendas)).split(":")[1].split(",")]
+        for hace_falta in ("black_jacket", "white_shirt", "blue_skirt", "pleated_skirt", "black_pantyhose", "brown_boots", "belt"):
+            self.assertIn(hace_falta, tags)
+        for repetida in ("jacket", "shirt", "boots"):
+            self.assertNotIn(repetida, tags)
+        self.assertIn("blue_jeans", linea("white_jacket blue_jeans white_shirt"))
+        self.assertLess(linea("dress_shirt miniskirt").index("dress_shirt"), 40)
+
+    def test_reentrenar_reemplaza_lo_recortado(self):
+        viejo = "Casual con chaqueta: " + ", ".join(sorted("choker earrings jacket open_jacket pom_pom_earrings red_choker red_ribbon "
+                                                           "ribbon spaghetti_strap white_jacket".split()))
+        nuevo = "Casual con chaqueta: white_jacket, blue_skirt, red_choker"
+        self.assertEqual(merge_outfits(viejo, [nuevo]), nuevo)
+        self.assertEqual(merge_outfits(viejo, ["Casual con chaqueta: white_jacket, choker"]), viejo)
+        suyo = "Casual con chaqueta: red_jacket, jeans"
+        self.assertEqual(merge_outfits(suyo, [nuevo]), suyo)
+
+    def test_un_disfraz_de_fan_art_no_es_casual(self):
+        from unittest.mock import patch
+        from puente import imagenes_web as w
+        def foto(i, tags, puntos, meta=""):
+            return {"id": i, "rating": "g", "score": puntos, "tag_string_general": tags, "tag_string_character": "x",
+                    "tag_string_copyright": "obra", "tag_string_meta": meta}
+        fotos = [foto(1, "solo strapless_leotard white_jacket fishnet_pantyhose playboy_bunny", 900),
+                 foto(2, "solo white_jacket shirt", 500), foto(3, "solo white_jacket blue_skirt white_shirt full_body", 20),
+                 foto(4, "solo green_jacket brown_skirt white_shirt", 10, "official_art")]
+        with patch.object(w, "_get", side_effect=lambda *_a, **_k: fotos):
+            lineas = w.outfit_catalog("x", "obra", pages=1)
+        self.assertEqual(lineas, ["Casual con chaqueta: green_jacket, white_shirt, brown_skirt"])
+
+    def test_gemini_mira_los_alternativos(self):
+        import tempfile
+        from unittest.mock import patch
+        from PIL import Image
+        from puente import gemini_vision as g
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "trajes.txt").write_text("Casual con chaqueta: white_jacket, choker, red_bow\nKimono: kimono, obi\n", encoding="utf-8")
+            Image.new("RGB", (64, 64)).save(d / "danbooru-1.png")
+            (d / "danbooru-1.txt").write_text("1girl, white jacket, choker, red bow", encoding="utf-8")
+            fila = {"t": 1, "mismo_traje": True, "abrigo": ["white_jacket"], "abajo": ["blue_skirt", "inventada_skirt"],
+                    "calzado": ["white_footwear"], "cuello": ["red_choker"], "otros": ["hair_ribbon"], "equivocadas": ["red_bow"]}
+            with patch.object(g.gemini, "ver", return_value={"trajes": [fila]}) as ver, \
+                    patch.object(g, "validas", side_effect=lambda listas: {t for x in listas for t in x or [] if "inventada" not in t}):
+                self.assertEqual(g.revisar_alternativos(d, "Prueba"), ["Casual con chaqueta"])
+                self.assertEqual(g.revisar_alternativos(d, "Prueba"), [])   # no gasta otra consulta
+                self.assertEqual(ver.call_count, 1)
+            casual, kimono = (d / "trajes.txt").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(kimono, "Kimono: kimono, obi")
+            for t in ("white_jacket", "blue_skirt", "white_footwear", "red_choker"):
+                self.assertIn(t, casual)
+            for t in ("red_bow", "inventada", "hair"):
+                self.assertNotIn(t, casual)
+
 
 if __name__ == "__main__":
     unittest.main()

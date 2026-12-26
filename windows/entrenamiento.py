@@ -1858,6 +1858,7 @@ class Entrenador:
                 hallado = perfil(nombre, serie, etiqueta) or {}
             except Exception:
                 pass  # la búsqueda adicional y el catálogo funcionan aun si falla el proveedor de perfiles
+            hallado = self._ficha_con_gemini(hallado, nombre, serie)
         hallado["medidas"] = ampliar(nombre, serie, guardadas, hallado.get("medidas"), hallado.get("nativo"))
         from puente.perfil_web import completar_linea
         for campo in ("personalidad", "rutina"):   # lo que ya se sabía queda; de lo nuevo, solo lo que faltaba
@@ -1866,7 +1867,9 @@ class Entrenador:
                     else previo[campo]
         hallado["fuentes"] = hallado.get("fuentes") or previo.get("fuentes") or ""
         medidas = hallado.get("medidas") or {}
-        escribir_json(de_perfil, {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")})
+        escribir_json(de_perfil, {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")}
+                      | {k: hallado.get(k) or previo.get(k) for k in ("oficial", "detalles", "trajes_anime", "serie_completa")
+                         if hallado.get(k) or previo.get(k)})
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
@@ -1874,6 +1877,19 @@ class Entrenador:
             escribir_json(destino, medidas)
             self._etapa(f"Medidas de «{nombre}»: " + ", ".join(f"{k} {v}" for k, v in medidas.items() if k != "fuente")
                         + f" ({medidas.get('fuente', '')}).", nombre=nombre)
+
+    def _ficha_con_gemini(self, hallado, nombre, serie):
+        """Gemini busca la serie, su web oficial y los datos que falten (puente/ficha_gemini.py). El entrenador ya buscó
+        solo: apagado, sin cupo o si falla, sigue con lo suyo."""
+        from puente import ficha_gemini, gemini
+        if not (gemini.activo() and gemini.responde()):
+            return hallado
+        self._etapa(f"Gemini ayuda a buscar la web oficial, las medidas y los detalles de «{nombre}»…", nombre=nombre)
+        try:
+            return ficha_gemini.completar(hallado, nombre, serie)
+        except Exception as error:  # noqa: BLE001 — es una ayuda: nunca frena la preparación
+            self._etapa(f"Los datos de «{nombre}» siguen sin Gemini: {error}", nombre=nombre)
+            return hallado
 
     def _leer_hojas(self, carpeta, nombre, etiqueta=""):
         """Las hojas de personaje del dataset («hojas/»; una imagen «hoja*» suelta en el dataset se pasa ahí para
@@ -2026,6 +2042,16 @@ class Entrenador:
                 self._etapa(f"Otros trajes de «{nombre}»: " + " · ".join(t.split(":")[0] for t in trajes) + ".", nombre=nombre)
         except (OSError, ValueError):
             pass   # la ficha queda con los que halló Danbooru
+        from puente import gemini, gemini_vision
+        if not gemini.ve_imagenes():
+            return
+        try:
+            corregidos = gemini_vision.revisar_alternativos(carpeta, nombre)
+        except (gemini.GeminiError, OSError, ValueError, TypeError, AttributeError) as error:
+            self._etapa(f"Trajes alternativos sin la ayuda de Gemini: {error}", nombre=nombre)
+            return
+        if corregidos:
+            self._etapa(f"Gemini completó los trajes alternativos de «{nombre}»: {', '.join(corregidos)}.", nombre=nombre)
 
     def _etiquetas_gemini(self, carpeta, nombre):
         """Gemini mira las imágenes del diseño original y completa sus etiquetas (puente/gemini_vision). De ahí salen

@@ -15,6 +15,13 @@ from pathlib import Path
 CLAVES = {"ropa": "kif_fuerza_ropa", "diseno": "kif_fuerza_diseno"}
 VIEJA = "kif_fuerza_cambios"   # la primera medida mezclaba ropa y pelo
 FUERZAS = (1.0, 0.85, 0.7, 0.6, 0.5, 0.4)
+MAS_BAJAS = (0.3, 0.16)   # solo para la ropa: con el traje muy pegado (las Miku de evento) recién ahí se va
+RESTO = 0.35     # confianza para dar por dibujada una prenda del traje propio que no se pidió
+# Prendas que se reconocen solas y se ven en el encuadre de la prueba. No bastaba con ver el vestido pedido: el moño del
+# uniforme de Alisa, la capa de Magical Mirai y la gorra de Senbonzakura seguían puestos encima (26-12-2026).
+PROPIA = re.compile(r"(?:^|_)(?:bow|bowtie|necktie|neckerchief|ribbon|ascot|scarf|cape|capelet|cloak|jacket|blazer|coat|vest|"
+                    r"cardigan|sweater|hoodie|apron|corset|armor|kimono|obi|sailor_collar|hat|cap|beret|headdress|gloves|"
+                    r"epaulettes|harness|haori|hakama|serafuku|school_uniform)$")
 VISTO = 0.25     # confianza del etiquetador para dar el cambio por dibujado (bien: de 0,30 para arriba; mal: 0,00-0,11)
 PESO = 1.4       # el mismo que pone el generador (puente/a_mano.PESO)
 COLORES = ("pink", "blonde", "green", "red")   # el azul no: sale casi negro y el etiquetador duda
@@ -39,7 +46,7 @@ def pruebas(rasgos, ropa):
                                                        r"grey|gray|silver|aqua|yellow|multicolored|two-tone|gradient|streaked)_hair",
                                                        _clave(t))]
     out = [("ropa", [*rasgos, f"({vestido}_dress:{PESO})", *ENCUADRE, "(street:1.1)", "(outdoors:1.1)"],
-            [{f"{vestido}_dress"}])]
+            [{f"{vestido}_dress"}], [t for t in dict.fromkeys(map(_clave, ropa)) if PROPIA.search(t) and "hair" not in t])]
     if len(sin_color) < len(rasgos):   # sin color de pelo en la ficha no hay nada que cambiar
         out.append(("diseno", [*sin_color, f"({pelo}_hair:{PESO})", *ropa, *ENCUADRE], [{f"{pelo}_hair"}]))
     return out
@@ -54,21 +61,39 @@ def cumple(wd, pixeles, grupos):
     return peor >= VISTO, peor
 
 
+def restos(wd, pixeles, prohibidas):
+    """Las prendas del traje propio que siguen dibujadas aunque se pidió otra ropa."""
+    probs = wd.probabilidades(pixeles)
+    indice = {n: i for i, n in enumerate(wd.nombres)}
+    return [t for t in prohibidas if t in indice and float(probs[indice[t]]) >= RESTO]
+
+
 def medir(pintar, wd, lista, elegida, avisar=print):
     """{"ropa": fuerza, "diseno": fuerza}: la más alta, desde la de la ficha para abajo, con la que se ve cada cambio. 0 si
     no se ve con ninguna: ahí bajar solo quitaría parecido y el generador sigue con su tope general. Van por separado
-    porque casi todas las LoRA dejan cambiar la ropa y pocas el pelo. pintar(fuerza, i) da los píxeles de la prueba i."""
-    serie = [round(elegida, 2), *(f for f in FUERZAS if f < elegida - 0.04)]
-    medidas, faltan = {}, dict(enumerate(lista))
+    porque casi todas las LoRA dejan cambiar la ropa y pocas el pelo. pintar(fuerza, i) da los píxeles de la prueba i.
+    La ropa cuenta como cambiada cuando además no quedan prendas del traje propio; si con ninguna fuerza se van del todo,
+    vale la que deja menos."""
+    serie = [round(elegida, 2), *(f for f in FUERZAS + MAS_BAJAS if f < elegida - 0.04)]
+    medidas, faltan, con_restos = {}, dict(enumerate(lista)), {}
     for fuerza in serie:   # las dos pruebas de una fuerza van juntas: la LoRA se aplica una sola vez
         for i, prueba in list(faltan.items()):
-            ok, visto = cumple(wd, pintar(fuerza, i), prueba[2])
-            if ok:
+            propias = prueba[3] if len(prueba) > 3 else []
+            if fuerza in MAS_BAJAS and i not in con_restos:
+                continue   # el cambio no se vio con ninguna: bajar más solo quita parecido
+            pixeles = pintar(fuerza, i)
+            ok, visto = cumple(wd, pixeles, prueba[2])
+            quedan = restos(wd, pixeles, propias) if ok and propias else []
+            if quedan:
+                avisar(f"  A {fuerza:.2f} se ve el cambio de {prueba[0]}, pero sigue {', '.join(quedan)}.")
+                if i not in con_restos or len(quedan) < con_restos[i][0]:
+                    con_restos[i] = (len(quedan), fuerza)
+            elif ok:
                 medidas[prueba[0]] = fuerza
                 del faltan[i]
             else:
                 avisar(f"  A {fuerza:.2f} tapa el cambio de {prueba[0]} (visto al {visto:.0%}).")
-    return {**medidas, **{prueba[0]: 0.0 for prueba in faltan.values()}}
+    return {**medidas, **{prueba[0]: con_restos[i][1] if i in con_restos else 0.0 for i, prueba in faltan.items()}}
 
 
 def en_palabras(medidas):

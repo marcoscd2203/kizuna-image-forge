@@ -39,6 +39,10 @@ degradé, largo, peinado, mechones), ojos (color y pupilas), accesorios, cada pr
 y objetos propios. Las etiquetas que ya tiene cada una:
 {actuales}
 
+Recorré siempre en este orden, sin saltear zonas: pelo, ojos, cabeza, cuello, abrigo, arriba, brazos y manos, cintura, abajo,
+medias, calzado, objetos. Nombrá cada color por separado: el del borde o las rayas de una prenda no es el de la prenda.
+Mirá la obra también: si el personaje tiene hermanas o versiones parecidas, valen el pelo, los ojos y los adornos que se ven acá.
+
 Respondé SOLO un objeto JSON: {{"fijos": [], "imagenes": [{{"n": 1, "rasgos": [], "ropa": [], "equivocadas": []}}]}}
 - "fijos": lo que define al personaje y es igual en todas, aunque en alguna se vea poco. Compará las imágenes entre sí y
   buscá lo que se suele pasar por alto: un segundo par de coletas cortas además de las largas (twintails y también
@@ -54,7 +58,9 @@ encuadre. Si dudás de una, no la pongas."""
 PEDIDO_MUESTRA = """Las primeras {n} imágenes son el diseño oficial de «{nombre}». La ÚLTIMA la pintó un modelo entrenado
 con ese personaje, con estas etiquetas: {prompt}
 
-Compará solo el diseño (pelo, ojos, prendas, colores, accesorios), no la pose, el fondo ni el estilo. Respondé SOLO un
+Compará solo el diseño (pelo, ojos, prendas, colores, accesorios), no la pose, el fondo ni el estilo. Hacelo zona por zona:
+pelo (color, largo, peinado, flequillo), ojos (color exacto), adornos, cuello, abrigo, arriba, abajo, medias y calzado. Lo que
+no se ve en alguna de las dos no cuenta como diferencia. Respondé SOLO un
 objeto JSON: {{"parecido": 0, "faltan_rasgos": [], "faltan_ropa": [], "sobran": [], "nota": ""}}
 - "parecido": de 0 a 10, qué tan fiel es la última al diseño.
 - "faltan_rasgos" y "faltan_ropa": etiquetas de Danbooru del diseño oficial que en la última faltan o salieron mal, de
@@ -233,6 +239,20 @@ def para_comparar(carpeta, maximo):
     return mezcla[:maximo]
 
 
+PISTAS = {"detalles": "Detalles que figuran en internet y se suelen pasar por alto; fijate si se ven",
+          "trajes_anime": "Trajes que usaría en el anime según internet"}
+
+
+def _pistas(carpeta, campo):
+    """Lo que halló puente/ficha_gemini.py, como pista: puede estar mal, así que manda la imagen."""
+    try:
+        datos = json.loads((Path(carpeta) / "perfil.json").read_text(encoding="utf-8")).get(campo)
+    except (OSError, ValueError, AttributeError):
+        return ""
+    datos = [str(d) for d in datos if str(d).strip()] if isinstance(datos, list) else []
+    return f"\n\n{PISTAS[campo]} (puede estar mal: si la imagen no lo muestra, no lo pongas): {'; '.join(datos)[:900]}" if datos else ""
+
+
 def etiquetar(carpeta, nombre):
     """Completa y corrige el .txt de las imágenes del diseño original. Devuelve {'imagenes', 'sumadas', 'sacadas'}.
     GeminiError si no se pudo; [] de trabajo si ya estaban hechas."""
@@ -249,7 +269,8 @@ def etiquetar(carpeta, nombre):
     textos = {p: partir(p.with_suffix(".txt").read_text(encoding="utf-8-sig") if p.with_suffix(".txt").is_file() else "")
               for p in fotos}
     actuales = "\n".join(f"{i + 1}: {', '.join(textos[p]) or '(ninguna)'}" for i, p in enumerate(fotos))
-    datos = gemini.ver(PEDIDO_ETIQUETAS.format(nombre=nombre, actuales=actuales), [_parte(p) for p in fotos])
+    datos = gemini.ver(PEDIDO_ETIQUETAS.format(nombre=nombre, actuales=actuales) + _pistas(carpeta, "detalles"),
+                       [_parte(p) for p in fotos])
     filas = {f.get("n"): f for f in datos.get("imagenes") or [] if isinstance(f, dict)}
     sirven = validas([datos.get("fijos"), *(f.get(c) for f in filas.values() for c in ("rasgos", "ropa"))])
     # lo fijo del diseño va en todas: las coletas cortas de Snow Miku 2027 estaban en 2 de 8 y se perdían por mayoría
@@ -296,7 +317,8 @@ Revisá una por una mirando las imágenes. Respondé SOLO un objeto JSON:
   "color": el color real de esa prenda. "se_ve": false si no podés señalarla o si es de otro color. Un cuello, un cordón
   cruzado o un broche no son un moño; un moño tiene dos lazos.
 - "faltan": etiquetas de Danbooru de prendas, colores y detalles del traje que se ven y no están en la lista, de la más
-  notoria a la menos: forma y color del abrigo, puños, cuello, cinturón, medias, calzado, cordones. Máximo 8.
+  notoria a la menos: forma y color del abrigo, puños, cuello, cinturón, medias, calzado, cordones. Fijate en especial que
+  estén, con su color, las cuatro básicas: lo de arriba, lo de abajo, las medias y el calzado. Máximo 8.
 Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos."""
 
 
@@ -359,6 +381,80 @@ def revisar_traje(carpeta, nombre):
     resumen = {"sumadas": faltan, "sacadas": sorted(malas)}
     registro.write_text(json.dumps(dict(resumen, prendas=prendas), ensure_ascii=False, indent=1), encoding="utf-8")
     return resumen
+
+
+PEDIDO_ALTERNATIVOS = """Estas imágenes muestran a «{nombre}» con otros trajes, distintos del principal. Un programa las agrupó así
+y anotó las prendas de cada traje, con errores y faltantes:
+{trajes}
+
+Para cada traje, mirá sus imágenes y vestilo de la cabeza a los pies como si tuvieras que coserlo. Respondé SOLO un objeto JSON:
+{{"trajes": [{{"t": 1, "mismo_traje": true, "abrigo": [], "arriba": [], "abajo": [], "medias": [], "calzado": [], "cuello": [], "otros": [], "equivocadas": []}}]}}
+- Cada lista lleva etiquetas de Danbooru de lo que SE VE, con su color y su forma cuando exista la etiqueta: «white_jacket» y
+  no «jacket», «pleated_skirt» además de «black_skirt». Un vestido, un kimono o una prenda entera va en "arriba".
+- Si una zona no se ve o no lleva nada, su lista va vacía: no la completes con lo que imaginás ni con el traje principal.
+- "mismo_traje": false si las imágenes del grupo muestran trajes distintos; en ese caso describí solo el de la primera.
+- "equivocadas": las anotadas que no se ven o son de otro color.
+- La cinta o el adorno del pelo que lleva siempre es del personaje, no del traje: no va.
+Solo etiquetas que existan en Danbooru, en minúsculas y con guiones bajos. Si dudás de una, no la pongas."""
+ZONAS_TRAJE = ("abrigo", "arriba", "abajo", "medias", "calzado", "cuello", "otros")
+
+
+def revisar_alternativos(carpeta, nombre, maximo=6, por_traje=2):
+    """Gemini mira los trajes alternativos del dataset y corrige sus prendas en «trajes.txt» (hasta acá solo miraba el
+    principal). Un traje sin imágenes en el dataset queda como estaba. Devuelve los nombres de los corregidos."""
+    from puente.imagenes_web import OUTFIT_ACTION, OUTFIT_EXTRA, ROPA_TAG, prendas_en_orden, read_outfits, traje_completo
+    carpeta = Path(carpeta)
+    registro = carpeta / "trajes-gemini.json"
+    lineas = read_outfits(carpeta).splitlines()
+    if registro.is_file() or not lineas:
+        return []
+    textos = {}
+    for foto in sorted(carpeta.iterdir()):
+        if foto.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and not foto.name.lower().startswith(FIELES) \
+                and foto.with_suffix(".txt").is_file():
+            textos[foto] = {clave(t) for t in partir(foto.with_suffix(".txt").read_text(encoding="utf-8-sig"))}
+    grupos, usadas = [], set()
+    for i, linea in enumerate(lineas):
+        titulo, _, tags = linea.partition(":")
+        prendas = {clave(t) for t in partir(tags)}
+        parecidas = sorted(((len(prendas & t) / max(1, len(prendas)), f) for f, t in textos.items() if f not in usadas),
+                           key=lambda x: (-x[0], x[1].name))
+        fotos = [f for parte, f in parecidas if parte >= 0.5 and len(prendas & textos[f]) >= 2][:por_traje]
+        if fotos and len(grupos) < maximo:
+            usadas |= set(fotos)
+            grupos.append((i, titulo.strip(), sorted(prendas), fotos))
+    if not grupos:
+        return []
+    n, texto, fotos = 0, [], []
+    for g, (_, titulo, prendas, suyas) in enumerate(grupos, 1):
+        numeros = ", ".join(str(n + k + 1) for k in range(len(suyas)))
+        n += len(suyas)
+        fotos += suyas
+        texto.append(f"Traje {g} («{titulo}»), imágenes {numeros}: {', '.join(prendas)}")
+    datos = gemini.ver(PEDIDO_ALTERNATIVOS.format(nombre=nombre, trajes="\n".join(texto)) + _pistas(carpeta, "trajes_anime"), [_parte(f, 768) for f in fotos])
+    filas = {f.get("t"): f for f in datos.get("trajes") or [] if isinstance(f, dict)}
+    sirven = validas([f.get(z) for f in filas.values() for z in ZONAS_TRAJE])
+    corregidos = []
+    for g, (i, titulo, antes, _) in enumerate(grupos, 1):
+        fila = filas.get(g)
+        if not fila:
+            continue
+        vistas = [t for z in ZONAS_TRAJE for t in map(clave, fila.get(z) if isinstance(fila.get(z), list) else [])]
+        vistas = [t for t in dict.fromkeys(vistas) if t in sirven and "hair" not in t and not OUTFIT_ACTION.search(t)
+                  and (ROPA_TAG.search(t) or t in OUTFIT_EXTRA)]
+        # leyó otra imagen o no vio nada útil: queda lo del etiquetador
+        if len(vistas) < 2 or not set(vistas) & set(antes) or traje_completo(antes) and not traje_completo(vistas):
+            continue
+        malas = {clave(t) for t in (fila.get("equivocadas") if isinstance(fila.get("equivocadas"), list) else [])}
+        quedan = [] if fila.get("mismo_traje") is False or len(malas) * 2 > len(antes) else [t for t in antes if t not in malas]
+        nueva = f"{titulo}: {', '.join(prendas_en_orden([*vistas, *quedan]))}"
+        if nueva != lineas[i]:
+            lineas[i] = nueva
+            corregidos.append(titulo)
+    (carpeta / "trajes.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    registro.write_text(json.dumps({"corregidos": corregidos, "trajes": list(filas.values())}, ensure_ascii=False, indent=1),
+                        encoding="utf-8")
+    return corregidos
 
 
 DEL_CUERPO = re.compile(r"(hair|eyes|pupils|ears|tail|horns?|wings|halo|fangs?|bangs|ahoge|braids?|twintails|ponytail|side_up|"

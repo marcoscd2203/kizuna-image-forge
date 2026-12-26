@@ -389,7 +389,7 @@ def official_site(titles):
     for title in [t for t in dict.fromkeys(titles) if t][:3]:
         if title in _sites:
             return _sites[title]
-        site = ""
+        site, fallo = "", False
         # la del anime primero (la del manga suele ser una página de la revista, sin diseños de personajes)
         for kind in ("ANIME", "MANGA"):
             gql = f"query($s:String){{Media(search:$s,type:{kind}){{externalLinks{{url site type}}}}}}"
@@ -400,10 +400,12 @@ def official_site(titles):
                         site = link["url"]
                         break
             except (OSError, ValueError, TypeError, AttributeError):
+                fallo = True
                 continue
             if site:
                 break
-        _sites[title] = site
+        if site or not fallo:   # un corte de AniList no quiere decir que la serie no tenga web
+            _sites[title] = site
         if site:
             return site
     return ""
@@ -475,7 +477,54 @@ def _card_images(html, keys):
     return out
 
 
-PROFILE_SKIP = re.compile(r"(STAFF|CAST|スタッフ|キャスト|Copyright|©)", re.IGNORECASE)
+PROFILE_SKIP = re.compile(r"(STAFF|CAST|COMMENT|スタッフ|キャスト|コメント|役の|Copyright|©)", re.IGNORECASE)
+ENLACE = re.compile(r"""<a\b[^>]*\bhref=["']([^"'#]+)["'][^>]*>(.*?)</a>""", re.IGNORECASE | re.DOTALL)
+
+
+# La portada de algunas webs solo enlaza a la de cada temporada o al anime («re-zero-anime.jp/tv/»)
+TEMPORADA = re.compile(r"^/(?:tv|anime|tvanime|movie|\d+(?:st|nd|rd|th)|season-?\d*|s\d+)/?(?:index\.html)?$", re.IGNORECASE)
+
+
+def _temporadas(text, base):
+    from urllib.parse import urljoin
+    enlaces = [urljoin(base, link) for link, _ in ENLACE.findall(text)]
+    if any(re.search("chara", urlsplit(e).path, re.IGNORECASE) for e in enlaces):
+        return []
+    return [e for e in dict.fromkeys(enlaces) if urlsplit(e).hostname == urlsplit(base).hostname
+            and TEMPORADA.search(urlsplit(e).path)][:3]
+
+
+def _paginas_propias(text, base, keys):
+    """(las páginas de un solo personaje que lo nombran, las de los demás): la mayoría de las webs de anime da una
+    página a cada uno («/chara/mariya.html», «/tv/character/nibutani/», «chris.html» con el nombre en el botón)."""
+    from urllib.parse import urljoin
+    host, propias, ajenas = urlsplit(base).hostname, [], []
+    for link, dentro in ENLACE.findall(text):
+        full = urljoin(base, link)
+        ruta = urlsplit(full).path
+        if urlsplit(full).hostname != host or not OFFICIAL_PAGES.search(ruta) or ruta.lower().endswith(IMAGE_EXT):
+            continue
+        titulos = re.findall(r"""\b(?:alt|title)=["']([^"']+)["']""", dentro + text[max(0, text.find(link) - 80):text.find(link) + 120].split(">")[0])
+        nombre = html.unescape(" ".join(re.sub(r"<[^>]+>", " ", dentro).split()))
+        archivo = re.sub(r"\.\w+$", "", ruta.rstrip("/").rsplit("/", 1)[-1]).lower()
+        if re.fullmatch(r"index|chara(?:cters?)?|cast|staff.?cast", archivo):
+            continue
+        suya = any(0 < len(t) <= 48 and _mentions(t, keys) for t in (nombre, *titulos)) or archivo in keys
+        (propias if suya else ajenas).append(full)
+    return list(dict.fromkeys(propias)), [a for a in dict.fromkeys(ajenas) if a not in propias]
+
+
+def _textos_de(text):
+    limpio = re.sub(r"<(script|style|noscript)\b.*?</\1>|<!--.*?-->", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    return [" ".join(html.unescape(t).split()) for t in re.split(r"<[^>]+>", INLINE.sub("", limpio)) if t.strip()]
+
+
+def _ficha_propia(text, otra):
+    """Lo que dice la página del personaje y no repite la de otro: así salen el menú, el pie y la lista de todos."""
+    comunes = set(_textos_de(otra))
+    propios = [t for t in _textos_de(text) if t not in comunes and len(t) > 1 and not PROFILE_SKIP.search(t)
+               and not re.search(r"公式サイト|official (?:web ?)?site", t, re.IGNORECASE)]
+    return " ".join(propios)[:3000] if any(len(t) >= 25 for t in propios) else ""
 
 
 def official_profile(site, names, native, max_pages=12):
@@ -489,6 +538,7 @@ def official_profile(site, names, native, max_pages=12):
     raiz = f"{urlsplit(site).scheme}://{urlsplit(site).netloc}/"
     pages, visited, textos, fetched = list(dict.fromkeys([raiz, site])), set(), [], 0
     while pages and fetched < max_pages:
+        pages.sort(key=lambda p: not re.search(r"chara", urlsplit(p).path, re.IGNORECASE))
         url = pages.pop(0)
         if url in visited:
             continue
@@ -504,8 +554,21 @@ def official_profile(site, names, native, max_pages=12):
             if urlsplit(full).hostname == host and OFFICIAL_PAGES.search(urlsplit(full).path) \
                     and not urlsplit(full).path.lower().endswith(IMAGE_EXT) and full not in visited:
                 pages.append(full)
+        pages += [t for t in _temporadas(text, url) if t not in visited]
         if not OFFICIAL_PAGES.search(urlsplit(url).path):
             continue
+        propias, ajenas = _paginas_propias(text, url, keys)
+        for propia in [p for p in propias if p not in visited][:2]:
+            visited.add(propia)
+            try:
+                suya = _page(propia, timeout=10)[0]
+                otra = _page(ajenas[0], timeout=10)[0] if ajenas else text
+            except OSError:
+                continue
+            fetched += 2
+            ficha = _ficha_propia(suya, otra)
+            if ficha:
+                return ficha
         sin_scripts = re.sub(r"<(script|style)\b.*?</\1>", " ", text, flags=re.IGNORECASE | re.DOTALL)
         starts = [m.start() for m in CARD.finditer(sin_scripts)] + [len(sin_scripts)]
         for start, end in zip(starts, starts[1:]):
@@ -656,19 +719,33 @@ def official_images(site, names, native, limit=20):
     # la portada de la web además de la temporada que da AniList («/1st/»): ahí está el diseño más nuevo
     raiz = f"{urlsplit(site).scheme}://{urlsplit(site).netloc}/"
     found, visited, pages, fetched = [], set(), list(dict.fromkeys([raiz, site])), 0
+    propias, de_otros = set(), {}
     while pages and fetched < OFFICIAL_MAX_PAGES:
-        # las páginas de personajes antes que el resto
-        pages.sort(key=lambda p: not re.search(r"chara", urlsplit(p).path, re.IGNORECASE))
+        # las páginas de personajes antes que el resto; la suya, primera
+        pages.sort(key=lambda p: (p not in propias, not re.search(r"chara", urlsplit(p).path, re.IGNORECASE)))
         url = pages.pop(0)
         if url in visited:
             continue
         visited.add(url)
+        suya = url in propias
         try:
             text, url = _page(url, timeout=10)
         except OSError:
             continue
         fetched += 1
         visited.add(url)
+        pages += [t for t in _temporadas(text, url) if t not in visited]
+        suyas, ajenas = _paginas_propias(text, url, keys)
+        propias |= set(suyas)
+        if suya and ajenas:   # en su página: las imágenes que la de otro personaje no tiene (menú, logo, botones)
+            try:
+                otra = de_otros.setdefault(ajenas[0], "") or _page(ajenas[0], timeout=10)[0]
+                de_otros[ajenas[0]] = otra
+                comunes = set(CARD_IMAGE.findall(otra))
+                found.extend(urljoin(url, i) for i in dict.fromkeys(CARD_IMAGE.findall(text))
+                             if i not in comunes and not OFFICIAL_SKIP.search(i.rsplit("/", 1)[-1]))
+            except OSError:
+                pass
         host = urlsplit(url).hostname
         base_tag = re.search(r"""<base\b[^>]*\bhref=["']([^"']+)["']""", text, re.IGNORECASE)
         base = urljoin(url, base_tag.group(1)) if base_tag else url

@@ -106,12 +106,14 @@ def leer_medidas(texto):
 def _anilist(nombre):
     """(medidas, títulos de la serie, nombre en AniList) desde la descripción del personaje en AniList."""
     consulta = ("query($q:String){Character(search:$q){name{full native} description "
-                "media(perPage:4,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}")
+                "media(perPage:4,sort:POPULARITY_DESC){nodes{title{romaji english} synonyms}}}}")
     datos = json.loads(_pedir(ANILIST, {"query": consulta, "variables": {"q": nombre}}, agente=NAVEGADOR))
     personaje = ((datos or {}).get("data") or {}).get("Character") or {}
     titulos = []
     for nodo in ((personaje.get("media") or {}).get("nodes") or []):
-        titulos += [t for t in ((nodo.get("title") or {}).get("english"), (nodo.get("title") or {}).get("romaji")) if t]
+        titulos += [t for t in ((nodo.get("title") or {}).get("english"), (nodo.get("title") or {}).get("romaji"),
+                                # el apodo de la serie suele ser el nombre de su wiki («Roshidere»)
+                                *[s for s in nodo.get("synonyms") or [] if re.fullmatch(r"[A-Za-z0-9 !?.'-]{4,24}", s or "")]) if t]
     return leer_medidas(personaje.get("description") or ""), titulos, (personaje.get("name") or {}).get("full") or ""
 
 
@@ -119,7 +121,7 @@ def _subdominios(titulos):
     """Subdominios probables de la wiki de Fandom de la serie: cada palabra larga de los títulos, las dos primeras
     juntas y el título entero junto o con guiones («Love, Chunibyo & Other Delusions» → chunibyo, lovechunibyo…)."""
     vistos = []
-    for titulo in titulos:
+    for titulo in sorted(titulos, key=lambda t: len(t.split()) > 1):   # primero los de una palabra: «Roshidere»
         palabras = [p for p in re.findall(r"[a-z0-9]+", titulo.lower())]
         utiles = [p for p in palabras if len(p) >= 4 and p not in PALABRAS_VACIAS]
         for candidato in (*utiles[:3], "".join(palabras[:2]), "".join(palabras), "-".join(palabras),
@@ -141,23 +143,40 @@ def _wikis_fandom(titulos):
             continue
 
 
+def _mismo_nombre(palabras, titulo):
+    """Cada palabra del nombre está en el título, con otra romanización si hace falta: «Mariya» es «Maria» y «Yūki»,
+    «Yuuki», pero «Alisa» no es «Akemi»."""
+    from difflib import SequenceMatcher
+    otras = set(re.findall(r"\w+", titulo.lower()))
+    return bool(palabras) and all(p in otras or len(p) >= 5 and any(
+        o[0] == p[0] and SequenceMatcher(None, p, o).ratio() >= 0.85 for o in otras if len(o) >= 4) for p in palabras)
+
+
 def _pagina_fandom(base, nombre):
     """(texto de la ficha del personaje, dirección) en una wiki («https://sub.fandom.com/es/»), o ("", "")."""
     api = base + "api.php?"
     buscado = json.loads(_pedir(api + urlencode({"action": "query", "list": "search", "srsearch": nombre,
                                                  "format": "json", "srlimit": 5}), timeout=6))
     palabras = {p for p in re.findall(r"\w+", nombre.lower()) if len(p) >= 3}
+    filas = (buscado.get("query") or {}).get("search") or []
+    if len(palabras) > 1 and not any(_mismo_nombre(palabras, f.get("title") or "") for f in filas):
+        # otra romanización («Mariya» / «Maria»): se busca por el resto del nombre y se compara el título
+        otra = json.loads(_pedir(api + urlencode({"action": "query", "list": "search", "srsearch": " ".join(nombre.split()[1:]),
+                                                  "format": "json", "srlimit": 15}), timeout=6))
+        filas = filas + ((otra.get("query") or {}).get("search") or [])
 
     def sobrantes(resultado):
-        return len({p for p in re.findall(r"\w+", (resultado.get("title") or "").lower()) if len(p) >= 3} - palabras)
+        titulo = resultado.get("title") or ""
+        suyas = {p for p in re.findall(r"\w+", titulo.lower()) if len(p) >= 3}
+        return max(0, len(suyas) - len(palabras)) if _mismo_nombre(palabras, titulo) else len(suyas - palabras)
 
     # la página del personaje (no «/Gallery» ni «/Relaciones») con su nombre en el título, en cualquier orden; la
     # que menos palabras de más tiene primero y nunca un capítulo o un artículo con su nombre («Rem's Very Ordinary
     # Happy Day» se tomaba como la página de Rem)
-    for resultado in sorted((buscado.get("query") or {}).get("search") or [], key=sobrantes):
+    for resultado in sorted(filas, key=sobrantes):
         titulo = resultado.get("title") or ""
         if ("/" in titulo or sobrantes(resultado) > 2
-                or not palabras <= {p for p in re.findall(r"\w+", titulo.lower())}):
+                or not _mismo_nombre(palabras, titulo)):
             continue
         pagina = json.loads(_pedir(api + urlencode({"action": "parse", "page": titulo, "prop": "wikitext",
                                                     "format": "json", "redirects": 1}), timeout=8))
@@ -202,6 +221,7 @@ def buscar(nombre, serie="", etiqueta=""):
     nombre = " ".join(str(nombre or "").replace("_", " ").split())
     if not nombre:
         return {}
+    completo = nombre
 
     def sumar(halladas, fuente):
         nonlocal medidas
@@ -211,12 +231,14 @@ def buscar(nombre, serie="", etiqueta=""):
         halladas, de_anilist, nombre_anilist = _anilist(nombre)
         titulos = de_anilist + titulos
         sumar(halladas, "AniList")
-        nombre = nombre_anilist or nombre
+        completo, nombre = nombre, nombre_anilist or nombre
     except ERRORES:
         pass
     if medidas.get("estimadas") or not {"altura", "busto", "cintura", "cadera"} <= set(medidas) or "copa" not in medidas:
         try:
             halladas, pagina = _fandom(nombre, titulos)
+            if not halladas and completo != nombre:   # AniList acorta el nombre; la wiki puede tener el entero
+                halladas, pagina = _fandom(completo, titulos)
             sumar(halladas, pagina or "Fandom")
         except ERRORES:
             pass

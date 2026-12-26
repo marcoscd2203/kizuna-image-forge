@@ -71,6 +71,19 @@ RASGOS = [
     (r"romantic|rom[aá]ntic[ao]", ("romántica", "romántico")),
 ]
 RASGOS = [(re.compile(rf"\b(?:{patron})\b", re.IGNORECASE), palabras) for patron, palabras in RASGOS]
+# La web oficial de la serie está en japonés: sin esto, su personalidad oficial se bajaba y no se leía
+RASGOS += [(re.compile(patron), palabras) for patron, palabras in [
+    (r"真面目|まじめ|生真面目", ("seria", "serio")), (r"努力家|頑張り屋|勤勉", ("aplicada", "aplicado")),
+    (r"責任感", ("responsable", "responsable")), (r"プライドが高|誇り高|負けず嫌い", ("orgullosa", "orgulloso")),
+    (r"クール|冷静|落ち着い|沈着", ("tranquila", "tranquilo")), (r"人見知り|内気|恥ずかしがり|引っ込み思案", ("tímida", "tímido")),
+    (r"明る[いく]|元気|朗らか|陽気", ("alegre", "alegre")), (r"活発|エネルギッシュ|行動力", ("enérgica", "enérgico")),
+    (r"優し[いくさ]|やさし[いくさ]|心優し|思いやり|面倒見", ("amable", "amable")), (r"包容力|慈愛|聖母|癒やし|癒し", ("cariñosa", "cariñoso")),
+    (r"おっとり|おだやか|穏やか|温厚|ほんわか", ("dulce", "dulce")), (r"天然|マイペース|自由奔放", ("despreocupada", "despreocupado")),
+    (r"無口|口数が少な|物静か|寡黙", ("callada", "callado")), (r"ツンデレ|短気|怒りっぽ|気が強", ("temperamental", "temperamental")),
+    (r"頭脳明晰|才色兼備|聡明|天才|頭が良", ("ingeniosa", "ingenioso")), (r"いたずら|お茶目|からか|小悪魔", ("juguetona", "juguetón")),
+    (r"正義感", ("valiente", "valiente")), (r"忠実|忠誠", ("leal", "leal")), (r"社交的|人懐っこ|誰とでも", ("sociable", "sociable")),
+    (r"お嬢様|淑女|気品|上品|優雅", ("elegante", "elegante")), (r"孤高|人を寄せ|近寄りがた", ("reservada", "reservado")),
+    (r"ドジ|おっちょこちょい", ("torpe", "torpe")), (r"頑固|意地っ張り", ("obstinada", "obstinado"))]]
 # Lo que va negado o es lo que no le gusta no es un rasgo suyo: «dislikes people who are lazy», «not shy»
 NEGACION = re.compile(r"(?:\bnot|n't|\bnever|\bno\b|dislikes?|hates?|despises?|can't stand|odia|detesta|nunca|"
                       r"\bni\b|sin ser|who (?:is|are)|que (?:es|son)|instead of|rather than|unlike)\W+(?:\w+\W+){0,3}$",
@@ -109,6 +122,13 @@ ACTIVIDADES = [
     (r"photograph|camera|fotograf", "holding camera"),
 ]
 ACTIVIDADES = [(re.compile(patron, re.IGNORECASE), etiquetas) for patron, etiquetas in ACTIVIDADES]
+ACTIVIDADES += [(re.compile(patron), etiquetas) for patron, etiquetas in [
+    (r"料理", "cooking, holding ladle, apron"), (r"読書|本を読|小説", "reading, holding book"),
+    (r"生徒会|学級委員|勉強|成績優秀", "studying, holding pencil, notebook"), (r"剣士|剣術|剣道|刀", "holding sword"),
+    (r"歌うこと|アイドル|カラオケ", "singing, holding microphone"), (r"ギター", "playing guitar, holding guitar"),
+    (r"ゲーム(?:好き|が好き|を)", "playing games, handheld game console"), (r"スイーツ|甘いもの|ケーキ", "eating, holding food, cake"),
+    (r"紅茶", "drinking, holding cup, teacup"), (r"メイド|掃除", "cleaning, holding broom"), (r"ピアノ", "playing piano"),
+    (r"絵を描", "drawing, holding pencil, sketchbook"), (r"猫", "petting, cat")]]
 DOBLAJE = re.compile(r"voice actress|voice actor|voiced by|seiyuu|声優|actriz de voz|doblad[ao]|doblaje|"
                      r"character song|opening|ending theme", re.IGNORECASE)
 SECCION = re.compile(r"^(=+)\s*([^=]+?)\s*\1\s*$", re.MULTILINE)
@@ -285,9 +305,11 @@ def perfil(nombre, serie="", etiqueta="", masculino=False):
     # sin las oraciones de la seiyuu o el doblaje: lo que canta o actúa la actriz no es del personaje
     de_perfil = "\n".join(o for o in re.split(r"(?<=[.!?])\s+|\n", "\n".join(p for _, _, p in hallados if p))
                           if not DOBLAJE.search(o))
-    caracter = rasgos(de_perfil, masculino)[:6]
+    # primero lo que dice la web oficial; las páginas de fans completan
+    oficial = "\n".join(p for f, _, p in hallados if p and f == contexto.get("oficial"))
+    caracter = list(dict.fromkeys(rasgos(oficial, masculino) + rasgos(de_perfil, masculino)))[:6]
     actividades = rutina(de_perfil)
-    return {"medidas": medidas, "nativo": contexto.get("nativo",""), "fuentes": [f for f, _, _ in hallados],
+    return {"medidas": medidas, "nativo": contexto.get("nativo",""), "oficial": contexto.get("oficial", ""), "fuentes": [f for f, _, _ in hallados],
             "personalidad": ", ".join(caracter).capitalize() + "." if caracter else "",
             "rutina": " | ".join(actividades)}
 
