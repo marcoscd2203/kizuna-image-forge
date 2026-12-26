@@ -2317,6 +2317,34 @@ def adornos_del_diseno(o, muestras):
     return [t for t, _ in sumados.most_common()]
 
 
+def traje_de_siempre(o, refs, fan):
+    """Las prendas del traje de siempre cuando la única o las dos láminas oficiales muestran otro, o []. Vignette (26-12-2026):
+    una lámina con campera verde y 35 de 60 imágenes con el uniforme del anime; la ficha quedaba con la campera y el uniforme
+    iba al negativo. Hace falta que la mitad del resto lleve el mismo conjunto, con sus colores."""
+    if not 1 <= len(refs) <= 2 or len(fan) < 10 or any(del_usuario(m) for m in refs):
+        return []
+    textos = [descripcion(m, o.disparador, o.base_texto) for m in fan]
+    # el conjunto se reconoce por su prenda más repetida; el resto sale de las imágenes que la llevan
+    ancla = next((t for t in _mayoria(textos, o.disparador) if es_prenda(t) and "sleeve" not in t
+                  and clave(t) not in GENERICAS_ROPA), "")
+    con_ella = [x for x in textos if ancla and ancla in {t.strip().lower() for t in x.split(",")}]
+    comunes = [t for t in _mayoria(con_ella, o.disparador) if es_prenda(t)] if con_ella else []
+    # un busto no muestra la pollera: la prenda de color cuenta contra las imágenes donde se ve algo de esa zona
+    vistas = [{t.strip().lower() for t in x.split(",")} for x in con_ella]
+    for t, n in Counter(t for v in vistas for t in v if t and es_prenda(t) and color_prenda(clave(t))).most_common():
+        zona = grupo_ropa(clave(t))
+        se_ve = sum(any(grupo_ropa(clave(x)) == zona for x in v) for v in vistas) if zona else 0
+        if t not in comunes and n * 2 >= se_ve and se_ve * 3 >= len(vistas) and se_ve:
+            comunes.append(t)
+    comunes = sin_genericas(comunes)[:MAXIMO_ROPA]
+    if len(comunes) < 4 or sum(bool(color_prenda(clave(t))) for t in comunes) < 2:
+        return []
+    suyas = {clave(t) for m in refs for t in descripcion(m, o.disparador, o.base_texto).split(",") if es_prenda(clave(t))}
+    claves = {clave(t) for t in comunes}
+    # una lámina de busto muestra poco, pero lo que muestra es del traje: eso no es otro traje
+    return comunes if len(suyas) >= 4 and len(suyas & claves) * 2 < min(len(suyas), len(claves)) else []
+
+
 def ficha_fiel(o, muestras):
     """Corrige la ficha contra las referencias del diseño original (las del anime si hay): saca de las etiquetas la
     ropa del fan art que el diseño contradice y la deja en o.ropa_negativo; los colores de ojos del fan art que no son
@@ -2339,6 +2367,12 @@ def ficha_fiel(o, muestras):
     fan = [m for m in muestras if not fiel(m)]
     if not refs or not fan:
         return
+    siempre = [] if o.ropa_oficial else traje_de_siempre(o, refs, fan)
+    if siempre:
+        o.etiquetas = [t for t in o.etiquetas if not es_prenda(clave(t))] + siempre
+        nota = f"La lámina oficial muestra otro traje: el original es el que más lleva, {', '.join(siempre)}."
+        o.notas.append(nota)
+        print(nota, flush=True)
     de_refs = [{clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",") if t.strip()} for m in refs]
     crudas = []
     for m in fan:
@@ -2347,7 +2381,7 @@ def ficha_fiel(o, muestras):
         crudas.append({clave(t) for t in texto.replace("\n", ",").split(",") if t.strip()} - set(ADORNO_PELO))
     cuenta = Counter(t for etiquetas in crudas for t in etiquetas)
     oficiales = set().union(*de_refs)
-    for t, n in cuenta.most_common():
+    for t, n in cuenta.most_common() if not siempre else ():
         g = grupo_ropa(t)
         if not g or n < PARTE_FAN_CONTRADICE * len(fan) or t in oficiales:
             continue
