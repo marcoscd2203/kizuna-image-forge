@@ -38,9 +38,11 @@ class Sesion:
 
     def __init__(self, sesion, modelo):
         self._sesion = sesion
+        self._modelo, self._placa, self._probada = Path(modelo), None, False
         modelo = Path(modelo)
         self._marca = f"{modelo.name}:{modelo.stat().st_size}".encode()
         raiz = next((p for p in modelo.parents if p.name == "herramientas"), None)
+        self._herramientas = raiz
         self._carpeta = raiz / "memoria" if raiz and os.environ.get("KIF_SIN_MEMORIA") != "1" else None
         if self._carpeta:
             try:
@@ -57,6 +59,31 @@ class Sesion:
         h = hashlib.blake2b(self._marca + str((dato.shape, dato.dtype.str)).encode(), digest_size=16)
         h.update(np.ascontiguousarray(dato).data)
         return self._carpeta / h.hexdigest()
+
+    def _calcular(self, nombre, lote):
+        """En la placa si está libre (entrenador/onnx_placa.py: mismas decisiones, de 4 a 30 veces más rápido); si no, en el procesador."""
+        if self._herramientas is not None:
+            import onnx_placa
+            if self._placa is not None and onnx_placa.ocupada(self._herramientas):
+                self._soltar_placa()   # empezó un entrenamiento: la memoria de video es suya
+            if not self._probada:
+                self._probada = True
+                self._placa = onnx_placa.abrir(self._modelo, self._herramientas)
+            if self._placa is not None:
+                try:
+                    return self._placa.correr(lote)
+                except Exception as error:  # noqa: BLE001 — sin memoria de video sigue el procesador
+                    print(f"DETALLE: {self._modelo.name} pasa al procesador ({type(error).__name__}).", flush=True)
+                    self._soltar_placa()
+        return self._sesion.run(None, {nombre: lote})
+
+    def _soltar_placa(self):
+        self._placa = None
+        try:
+            import torch
+            torch.cuda.empty_cache()
+        except Exception:  # noqa: BLE001
+            pass
 
     def _leer(self, ruta):
         import numpy as np
@@ -82,14 +109,16 @@ class Sesion:
     def run(self, nombres, entradas, *resto):
         """Solo con una entrada y todas las salidas por defecto (así se usan acá); lo demás va directo al modelo."""
         import numpy as np
-        if self._carpeta is None or nombres is not None or len(entradas) != 1 or resto:
+        if nombres is not None or len(entradas) != 1 or resto:
             return self._sesion.run(nombres, entradas, *resto)
         (nombre, lote), = entradas.items()
+        if self._carpeta is None:
+            return self._calcular(nombre, lote)
         rutas = [self._ruta(lote[i:i + 1]) for i in range(len(lote))]
         salidas = [self._leer(r) for r in rutas]
         faltan = [i for i, s in enumerate(salidas) if s is None]
         if faltan:
-            nuevas = self._sesion.run(None, {nombre: lote[faltan] if len(faltan) < len(lote) else lote})
+            nuevas = self._calcular(nombre, lote[faltan] if len(faltan) < len(lote) else lote)
             if len(nuevas[0]) != len(faltan):
                 return nuevas if len(faltan) == len(lote) else self._sesion.run(None, entradas)
             for j, i in enumerate(faltan):

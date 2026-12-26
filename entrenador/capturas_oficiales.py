@@ -77,6 +77,32 @@ def grande(url):
     return [url]
 
 
+def adelantar(tareas, hacer, juntas=4, ventana=8):
+    """(tarea, resultado) en el mismo orden, bajando las siguientes mientras se mira la actual. Nunca más de «ventana» en
+    memoria: hay láminas de 4096 px."""
+    import collections
+    import concurrent.futures as cf
+    tareas, espera = iter(tareas), collections.deque()
+    with cf.ThreadPoolExecutor(juntas) as grupo:
+        while True:
+            while len(espera) < ventana and (t := next(tareas, None)) is not None:
+                espera.append((t, grupo.submit(hacer, t)))
+            if not espera:
+                return
+            t, futuro = espera.popleft()
+            yield t, futuro.result()
+
+
+def bajada(url):
+    """La imagen más grande de esa dirección, o None si no baja o no es una imagen."""
+    for opcion in grande(url):
+        try:
+            return imagen_de(bajar(opcion))
+        except Exception:  # noqa: BLE001 — la que no baja o no es imagen se saltea
+            continue
+    return None
+
+
 def describir(imagenes, herramientas):
     """Las imágenes del usuario sin descripción reciben la del etiquetador: con la genérica, la LoRA ataba a cualquier
     palabra los adornos que no estaban nombrados."""
@@ -262,21 +288,19 @@ def main():
     vr = ccip.vectores([imagen_de(r.read_bytes()) for r in refs])
     detector = cv2.CascadeClassifier(str(herramientas / "modelos" / "animeface.xml"))
     hallados = []   # (distancia, nombre, recorte, vector)
-    for i, url in enumerate(urls, 1):
+
+    def pedir(tarea):
+        url = tarea[1]
+        nombre = "captura-oficial-" + hashlib.md5(url.encode()).hexdigest()[:10]
+        if nombre in ya or (url.startswith("file:") and any(y.startswith(nombre) for y in ya)):
+            return None
+        return bajada(url)
+    for (i, url), rgb in adelantar(enumerate(urls, 1), pedir):
         if i % 25 == 0:
             etapa(f"Buscando al personaje en las escenas de la web oficial… {i} de {len(urls)} "
                   f"({len(hallados)} halladas)")
         nombre = "captura-oficial-" + hashlib.md5(url.encode()).hexdigest()[:10]
         hoja = url.startswith("file:")
-        if nombre in ya or (hoja and any(y.startswith(nombre) for y in ya)):
-            continue
-        rgb = None
-        for opcion in grande(url):
-            try:
-                rgb = imagen_de(bajar(opcion))
-                break
-            except Exception:  # noqa: BLE001 — la que no baja o no es imagen se saltea
-                continue
         if rgb is None or min(rgb.shape[:2]) < LADO_MINIMO:
             continue
         candidatos = [rgb] if min(rgb.shape[:2]) >= LADO_MINIMO else []
