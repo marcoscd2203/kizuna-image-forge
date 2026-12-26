@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.82",
+   "codigo": 282,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Agregar un traje desde una imagen",
+     "detalle": "En Entrenar, «👗 Agregar un traje»: tocás el personaje, elegís la imagen y la PC suma el traje a su ficha y a Vestimenta. No reentrena nada."
+    },
+    {
+     "titulo": "Más claro por qué se cerró la app",
+     "detalle": "El registro nombra también la limpieza de memoria del teléfono y las actualizaciones."
+    }
+   ]
+  },
+  {
    "version": "2.81",
    "codigo": 281,
    "fecha": "26-12-2026",
