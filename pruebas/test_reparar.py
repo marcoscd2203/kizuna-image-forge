@@ -197,6 +197,38 @@ class Motor(Base):
         self.assertEqual((self.motor.encendidos, self.motor.ultimo), (1, ("python", "main.py")))
 
 
+class Entrenamiento(Base):
+    def test_trabado_se_corta_y_uno_que_trabaja_no(self):
+        carpeta = self.datos / "entrenamientos/2x"
+        carpeta.mkdir(parents=True)
+        (carpeta / "registro.log").write_text("x", encoding="utf-8")
+        marca = {"pid": 7, "nombre": "M", "log": str(carpeta / "registro.log")}
+        r = reparar.Reparador(self.lib)
+        with patch("puente.procesos.entrenamiento_activo", return_value=marca), patch("puente.procesos.terminar", return_value=True) as fin, \
+                patch("puente.procesos.tiempo_cpu", side_effect=[10, 90, 90.5, 90.6]):
+            r.entrenamiento()
+            r._entreno = (*r._entreno[:3], r._entreno[3] - reparar.ENTRENO_TRABADO - 1)
+            self.assertEqual(r.entrenamiento(), ([], []))       # usó el procesador: trabaja
+            self.assertEqual(r.entrenamiento(), ([], []))       # quieto, pero recién
+            r._entreno = (*r._entreno[:3], r._entreno[3] - reparar.ENTRENO_TRABADO - 1)
+            self.assertIn("se retoma", r.entrenamiento()[0][0])
+        fin.assert_called_once_with(7)
+
+    def test_el_procesador_se_mide(self):
+        import os
+        from puente.procesos import tiempo_cpu
+        self.assertGreater(tiempo_cpu(os.getpid()), 0)
+
+    def test_un_modelo_cortado_se_avisa(self):
+        comfy = self.datos / "ComfyUI"
+        lora(comfy / "models/vae/bien.safetensors")
+        lora(comfy / "models/vae/mal.safetensors", cortada=True)
+        (comfy / "main.py").write_text("", encoding="utf-8")
+        r = reparar.Reparador(self.lib, SimpleNamespace(motor_paths=lambda: ("p", str(comfy / "main.py"))))
+        self.assertEqual(len(r.modelos()[1]), 1)
+        self.assertIn("mal.safetensors", r.modelos()[1][0])
+
+
 class Loras(Base):
     def test_cortada_vuelve_de_la_copia_del_entrenador(self):
         carpeta = self.datos / "loras"

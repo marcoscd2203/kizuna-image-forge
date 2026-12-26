@@ -82,7 +82,8 @@ class Lector(unittest.TestCase):
         clases = self.d / "clases"
         clases.mkdir()
         r = subprocess.run([bin_ / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-nowarn", "-classpath", jar, "-d", clases,
-                            FUENTES / "Conexion.java", FUENTES / "Registro.java", RAIZ / "pruebas/apk/JSONObject.java",
+                            FUENTES / "Conexion.java", FUENTES / "Registro.java", FUENTES / "Reparador.java",
+                            RAIZ / "pruebas/apk/JSONObject.java", RAIZ / "pruebas/apk/JSONArray.java", RAIZ / "pruebas/apk/JSONException.java",
                             RAIZ / "pruebas/apk/PruebaRed.java", RAIZ / "pruebas/apk/PruebaRegistro.java"], **opciones)
         self.assertEqual(0, r.returncode, r.stderr)
         with serve(port=0, pairing_key=CODIGO, library=Library(self.d), log=None, discovery_port=None) as s:

@@ -17,6 +17,7 @@ from threading import Lock, Thread
 CARPETA = "respaldo-auto"
 CADA = 300             # segundos entre revisiones
 SEGUIDO = 20           # tras una falla, no se revisa de nuevo antes de esto
+ENTRENO_TRABADO = 2700   # un entrenamiento sin usar el procesador ni escribir nada
 MOTOR_TRABADO = 300    # motor abierto que no contesta
 INTENTOS, VENTANA = 3, 900
 DISCO_MINIMO = 3 * 1024 ** 3
@@ -243,6 +244,7 @@ class Reparador:
         self.conector = None    # la conexión por internet propia: la pone quien abre el puente
         self._puente, self._sin_respuesta = None, 0
         self._conector_mal, self._url_vista = None, 0.0
+        self._entreno = None    # (pid, procesador, último archivo, desde cuándo está igual)
 
     # Revisiones: cada una devuelve (lo reparado, lo que necesita al usuario) --------------------------------
     def datos_sanos(self):
@@ -282,8 +284,60 @@ class Reparador:
         ultimo = motor.ultimo
         if estado == "iniciando":
             motor.stop()
-        motor.start(*ultimo)
+        self._liberar_puerto(ultimo)
+        try:
+            motor.start(*ultimo)
+        except Exception as error:  # noqa: BLE001
+            motor.ultimo = ultimo   # la próxima vuelta insiste, hasta INTENTOS
+            self.anotar("reparación · encender el motor", error)
+            return [], [f"El motor {motivo} y no se pudo encender: {error}"]
         return [f"El motor {motivo}: se volvió a encender"], []
+
+    def _liberar_puerto(self, ultimo):
+        """Un motor nuestro que quedó colgado ocupa el puerto y el nuevo no puede abrir. Solo se cierra si es de esta carpeta."""
+        from puente.procesos import pid_en_puerto, ruta, terminar
+        try:
+            raiz = Path(ultimo[1]).resolve().parent.parent
+            pid = pid_en_puerto(self.engine.port)
+            if pid and Path(ruta(pid)).resolve().is_relative_to(raiz):
+                terminar(pid)
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+
+    def entrenamiento(self):
+        """Un entrenamiento trabado: 45 minutos sin usar el procesador ni escribir nada. Se corta y el entrenador lo retoma
+        solo, con las imágenes que ya tenía."""
+        from puente.procesos import entrenamiento_activo, terminar, tiempo_cpu
+        datos = entrenamiento_activo()
+        if not datos or not datos.get("log"):
+            self._entreno = None
+            return [], []
+        pid, carpeta = int(datos["pid"]), Path(datos["log"]).parent
+        cpu = tiempo_cpu(pid)
+        try:
+            escrito = max(p.stat().st_mtime for p in carpeta.iterdir())
+        except (OSError, ValueError):
+            return [], []
+        antes, ahora = self._entreno, time.monotonic()
+        if cpu < 0 or antes is None or antes[0] != pid or cpu - antes[1] > 2 or escrito != antes[2]:
+            self._entreno = (pid, cpu, escrito, ahora)
+            return [], []
+        if ahora - antes[3] < ENTRENO_TRABADO:
+            return [], []
+        self._entreno = None
+        if not terminar(pid):
+            return [], [f"El entrenamiento de «{datos.get('nombre')}» está trabado: detenelo desde Entrenar."]
+        return [f"El entrenamiento de «{datos.get('nombre')}» estaba trabado: se cortó y se retoma solo"], []
+
+    def modelos(self):
+        """Los modelos del motor: una descarga cortada falla recién al generar. No se borra: se avisa cuál es."""
+        comfy, falta = self._comfy(), []
+        for carpeta in ("diffusion_models", "checkpoints", "text_encoders", "vae", "controlnet"):
+            base = comfy / "models" / carpeta if comfy else None
+            for p in (base.rglob("*.safetensors") if base and base.is_dir() else ()):
+                if not lora_sana(p):
+                    falta.append(f"El modelo «{p.name}» está incompleto: descargalo de nuevo desde «Motor y modelos».")
+        return [], falta
 
     # El puente móvil: por ahí entra el celular ---------------------------------------------------------------
     def vigilar_puente(self, server, partes, hilos, detenido):
@@ -538,7 +592,7 @@ class Reparador:
         with self.lock:
             hecho, falta = [], []
             self._ultima = time.monotonic()
-            for paso in (self.datos_sanos, self.puente_vivo, self.conexion_internet, self.motor_vivo, self.disco, *((self.ruta_del_motor, self.loras, self.retratos, self.miniaturas,
+            for paso in (self.datos_sanos, self.puente_vivo, self.conexion_internet, self.motor_vivo, self.entrenamiento, self.disco, *((self.ruta_del_motor, self.modelos, self.loras, self.retratos, self.miniaturas,
                                                                                   self.windows)
                                                                                  if a_fondo else ())):
                 try:

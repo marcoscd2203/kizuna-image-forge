@@ -117,6 +117,29 @@ def ruta(pid):
         k.CloseHandle(h)
 
 
+def tiempo_cpu(pid):
+    """Segundos de procesador que lleva usados, o -1 si no se puede leer. Si no crece, el proceso está parado."""
+    if not ES_WINDOWS or not pid:
+        return -1.0
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    k.GetProcessTimes.argtypes = (wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4)
+    h = k.OpenProcess(0x1000, False, int(pid))
+    if not h:
+        return -1.0
+    try:
+        t = [wintypes.FILETIME() for _ in range(4)]
+        if not k.GetProcessTimes(h, *map(ctypes.byref, t)):
+            return -1.0
+        return sum((x.dwHighDateTime << 32) + x.dwLowDateTime for x in t[2:]) / 1e7
+    finally:
+        k.CloseHandle(h)
+
+
 def terminar(pid, espera=5.0):
     """Cierra el proceso y espera a que termine. True si ya no está vivo."""
     if not ES_WINDOWS:
