@@ -103,6 +103,19 @@ class TrajeDeImagen(unittest.TestCase):
                 escena._apply_custom({})
                 escena.CUSTOM_STATE["path"] = None
 
+    def test_dialogo_para_cualquier_personaje(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        try:
+            from PySide6.QtWidgets import QApplication
+        except ImportError:
+            self.skipTest("sin PySide6")
+        from windows.reentrenar import ElegirFichaDialog
+        QApplication.instance() or QApplication([])
+        elegida = []
+        ElegirFichaDialog(None, self.lib, [], elegida.append).general.click()
+        self.assertEqual(elegida, [""])
+
     def test_nombre_repetido_y_sin_ropa(self):
         self.assertEqual(t.sumar("Kimono: a, b", "Kimono", ["c", "d"])[1], "Kimono 2")
         with patch.object(gemini, "ve_imagenes", return_value=False), self.assertRaises(ValueError):

@@ -100,7 +100,7 @@ class ElegirFichaDialog(ReentrenarDialog):
 
     def __init__(self, parent, library, fichas, elegir):
         super().__init__(parent, library, fichas, elegir)
-        general = button("Para cualquier personaje", "wardrobe", None, "Elegís la imagen y el traje queda en Vestimenta, dentro de Escena")
+        general = button("Para cualquier personaje", "image", None, "Elegís la imagen y el traje queda en Vestimenta, dentro de Escena")
         general.clicked.connect(self.para_cualquiera)
         self.general = general
         self.layout().insertWidget(1, general, 0, Qt.AlignmentFlag.AlignLeft)
