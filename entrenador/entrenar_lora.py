@@ -3667,7 +3667,28 @@ def version_wai(o, sin_retrato=False):
     return wai
 
 
+ROPA_COMPLETA = 0.8   # con esta parte de las prendas el traje se ve entero
 VENTAJA_ANTERIOR = 0.95   # la LoRA anterior se queda solo si es claramente más fiel que la nueva
+
+
+def que_pierde(nueva, anterior):
+    """Lo que la LoRA nueva hace claramente peor que la anterior, cosa por cosa: (distancia, ropa, diseño) de cada una. Con un
+    solo puntaje, una cara mejor tapaba un traje peor (pedido del 26-12-2026: no perder ni el personaje ni la vestimenta).
+    Una diferencia que sigue dentro de lo fiel no cuenta."""
+    (d1, r1, x1), (d0, r0, x0) = nueva, anterior
+    pierde = []
+    if d1 > max(d0 + 0.03, FIDELIDAD):
+        pierde.append("el parecido del personaje")
+    if r1 is not None and r0 is not None and r1 < min(r0 - 0.15, ROPA_COMPLETA):
+        pierde.append("prendas del traje")
+    if x1 and x0:
+        if x1["traje"] > max(x0["traje"] + 1.0, TRAJE_FIEL):
+            pierde.append("los colores del traje")
+        if x1["detalles"] < min(x0["detalles"] - 0.05, DETALLES_FIEL):
+            pierde.append("detalles del diseño")
+        if abs(x1["proporcion"] or 0) > max(abs(x0["proporcion"] or 0) + 0.05, PROPORCION_FIEL):
+            pierde.append("las proporciones")
+    return pierde
 
 
 def contra_anterior(o, trabajo, resultado):
@@ -3699,7 +3720,11 @@ def contra_anterior(o, trabajo, resultado):
         return
     resultado["contra_anterior"] = {"nueva": round(notas[0], 3), "anterior": round(notas[1], 3),
                                     "fuerza_nueva": resultado.get("fuerza")}
-    if notas[1] >= notas[0] * VENTAJA_ANTERIOR:
+    # si cada una pierde algo distinto, decide el puntaje de las dos
+    pierde = que_pierde(*puntos) if not que_pierde(*puntos[::-1]) else []
+    if pierde:
+        resultado["contra_anterior"]["pierde"] = pierde
+    if not pierde and notas[1] >= notas[0] * VENTAJA_ANTERIOR:
         o.notas.append(f"Más fiel que la LoRA anterior ({notas[0]:.3f} contra {notas[1]:.3f}; menos es mejor).")
         print(o.notas[-1], flush=True)
         return
@@ -3714,7 +3739,8 @@ def contra_anterior(o, trabajo, resultado):
         import revision
         resultado["rasgos"] = revision.sin_peso(resultado["rasgos"], resultado.pop("rasgos_reforzados"))
     resultado.update(fuerza=o.fuerza_anterior, conservada=True)
-    o.notas.append(f"La LoRA anterior es más fiel ({notas[1]:.3f} contra {notas[0]:.3f}; menos es mejor): queda esa.")
+    o.notas.append(f"La LoRA nueva perdía {', '.join(pierde)}: queda la anterior." if pierde else
+                   f"La LoRA anterior es más fiel ({notas[1]:.3f} contra {notas[0]:.3f}; menos es mejor): queda esa.")
     print(o.notas[-1], flush=True)
 
 

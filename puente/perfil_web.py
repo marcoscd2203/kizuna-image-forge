@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 
 from puente import medidas as _medidas
 from puente.proporciones import combinar
-from puente.medidas import (ERRORES, IDIOMAS, NAVEGADOR, PALABRAS_VACIAS, _limpio, _pagina_fandom, _pedir,
+from puente.medidas import (ERRORES, _de_wikipedia, _otras_wikis, IDIOMAS, NAVEGADOR, PALABRAS_VACIAS, _limpio, _pagina_fandom, _pedir,
                            _wikis_fandom, leer_medidas)
 
 BAIKE = "https://baike.baidu.com"
@@ -88,7 +88,7 @@ RASGOS += [(re.compile(patron), palabras) for patron, palabras in [
     (r"ドジ|おっちょこちょい", ("torpe", "torpe")), (r"頑固|意地っ張り", ("obstinada", "obstinado"))]]
 # Lo que va negado o es lo que no le gusta no es un rasgo suyo: «dislikes people who are lazy», «not shy»
 NEGACION = re.compile(r"(?:\bnot|n't|\bnever|\bno\b|dislikes?|hates?|despises?|can't stand|odia|detesta|nunca|"
-                      r"\bni\b|sin ser|who (?:is|are)|que (?:es|son)|instead of|rather than|unlike)\W+(?:\w+\W+){0,3}$",
+                      r"\bni\b|sin ser|stop(?:s|ped)?|no longer|without|lack(?:s|ed|ing)?|dej[oó] de|who (?:is|are)|que (?:es|son)|instead of|rather than|unlike)\W+(?:\w+\W+){0,3}$",
                       re.IGNORECASE)
 
 # Actividad del texto → etiquetas Danbooru de su rutina (las de la línea «Rutina · … | …» de la ficha)
@@ -246,6 +246,24 @@ def textos(nombre, serie="", etiqueta="", contexto=None):
                     break
     except ERRORES:
         pass
+    # Fandom no contestó, o ninguna de sus wikis dice cómo es: siempre hay otra
+    if not any(rasgos(suyo) for fuente, _, suyo in salida if fuente != "AniList"):
+        for base in _otras_wikis(titulos):
+            try:
+                texto, pagina = _pagina_fandom(base, nombre)
+            except ERRORES:
+                continue
+            if texto:
+                salida.append((pagina, _limpio(texto), secciones(texto) or _limpio(texto)[:6000]))
+                if rasgos(salida[-1][2]):
+                    break
+        else:
+            try:
+                texto, pagina = _de_wikipedia(nombre, titulos)
+                if texto:
+                    salida.append((pagina, _limpio(texto), _limpio(texto)))
+            except ERRORES:
+                pass
     try:
         texto, url = _baike(nombre, titulos)
         if texto.strip():
@@ -257,8 +275,19 @@ def textos(nombre, serie="", etiqueta="", contexto=None):
         hallado = resolve(f"{nombre} ({serie})" if serie else nombre)
         if contexto is not None:
             contexto["nativo"] = hallado.get("nativo") or ""
-        sitio = official_site(hallado.get("series") or titulos)
-        texto = official_profile(sitio, hallado.get("nombres") or [nombre], hallado.get("nativo", "")) if sitio else ""
+        # si la web oficial no contesta o no la nombra, la de otra temporada o la de otro título de la obra
+        sitio, texto, probados = "", "", set()
+        for titulo in list(dict.fromkeys([*(hallado.get("series") or []), *titulos]))[:4]:
+            sitio = official_site([titulo])
+            if not sitio or sitio in probados:
+                continue
+            probados.add(sitio)
+            try:
+                texto = official_profile(sitio, hallado.get("nombres") or [nombre], hallado.get("nativo", ""))
+            except ERRORES:
+                texto = ""
+            if texto:
+                break
         if texto:
             if contexto is not None:
                 contexto["oficial"] = sitio

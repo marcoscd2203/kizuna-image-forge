@@ -197,8 +197,59 @@ def _pagina_fandom(base, nombre):
                                                     "format": "json", "redirects": 1}), timeout=8))
         texto = ((pagina.get("parse") or {}).get("wikitext") or {}).get("*") or ""
         if texto:
-            return texto, base + "wiki/" + quote(titulo.replace(" ", "_"))
+            return texto, base.removesuffix("w/") + "wiki/" + quote(titulo.replace(" ", "_"))
     return "", ""
+
+
+def _otras_wikis(titulos):
+    """Direcciones de wikis que no son de Fandom, para cuando Fandom no contesta o su página no dice nada (pedido del
+    26-12-2026: casi siempre hay más de una por franquicia)."""
+    juntos = " ".join(titulos).lower()
+    if re.search(r"hololive|holostars", juntos):
+        yield "https://hololive.wiki/w/"
+    for sub in _subdominios(titulos)[:5]:
+        yield f"https://{sub}.miraheze.org/w/"
+        yield f"https://{sub}.wiki.gg/"
+
+
+def _de_wikipedia(nombre, titulos):
+    """(texto, dirección) de lo que dice Wikipedia del personaje: casi nunca tiene página propia, pero el artículo de la serie
+    (o «List of … characters») trae un párrafo de cada uno."""
+    api = "https://en.wikipedia.org/w/api.php?"
+    palabras = {p for p in re.findall(r"\w+", nombre.lower()) if len(p) >= 3}
+    vistas = []
+    for titulo in titulos[:3]:
+        for consulta in (f"List of {titulo} characters", titulo):
+            datos = json.loads(_pedir(api + urlencode({"action": "query", "list": "search", "srsearch": consulta, "format": "json",
+                                                       "srlimit": 2}), timeout=6))
+            utiles = {p for p in re.findall(r"\w+", titulo.lower()) if len(p) >= 4 and p not in PALABRAS_VACIAS}
+            for fila in (datos.get("query") or {}).get("search") or []:
+                pagina = fila.get("title") or ""
+                if pagina in vistas or not utiles & set(re.findall(r"\w+", pagina.lower())):
+                    continue
+                vistas.append(pagina)
+                texto = json.loads(_pedir(api + urlencode({"action": "parse", "page": pagina, "prop": "wikitext", "format": "json",
+                                                           "redirects": 1}), timeout=8))
+                parrafo = _parrafo_de(((texto.get("parse") or {}).get("wikitext") or {}).get("*") or "", palabras)
+                if parrafo:
+                    return parrafo, "https://en.wikipedia.org/wiki/" + quote(pagina.replace(" ", "_"))
+                if len(vistas) >= 4:
+                    return "", ""
+    return "", ""
+
+
+def _parrafo_de(wikitexto, palabras):
+    """Desde el renglón que presenta al personaje («; {{nihongo|Gabriel White Tenma|…}}», un título o un {{anime voices}}) hasta
+    el que presenta al siguiente."""
+    entrada = re.compile(r"^\s*(?:;|=|\{\{(?:nihongo|character|anchor|visible anchor)|'{2,3})", re.IGNORECASE)
+    lineas = wikitexto.splitlines()
+    for i, linea in enumerate(lineas):
+        if palabras and entrada.match(linea) and _mismo_nombre(palabras, linea):
+            fin = next((j for j in range(i + 1, len(lineas)) if entrada.match(lineas[j])), len(lineas))
+            texto = "\n".join(lineas[i:fin])
+            if len(texto) > len(linea) + 60:
+                return texto
+    return ""
 
 
 def _fandom(nombre, titulos):
