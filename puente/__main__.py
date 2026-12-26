@@ -849,7 +849,10 @@ class Handler(BaseHTTPRequestHandler):
                 addresses = desktop.addresses()
             except Exception:
                 addresses = []
-        return {"app": "anime-studio-nuevo", "pc": socket.gethostname(),
+        # El paso de la conexión propia (con su enlace para entrar) se cuenta solo a la propia PC.
+        internet = getattr(desktop, "internet", None) if self.local() else None
+        return {**({"internet": internet()} if internet else {}),
+                "app": "anime-studio-nuevo", "pc": socket.gethostname(),
                 "version_pc": getattr(desktop, "version", "") if desktop else "",
                 "apk": apk, "direcciones": addresses, "remota": self.remote_url(),
                 "motor_remoto": bool(desktop and getattr(desktop, "motor_request", None)),

@@ -27,7 +27,7 @@ import (
 )
 
 // Aviso es una línea de la salida. Estado: conectando, entrar (falta iniciar sesión en Enlace), permiso (falta
-// habilitar Funnel en Enlace), certificado, activo (publicado en URL) o error.
+// habilitar Funnel en Enlace), certificado, activo (publicado en URL; en Enlace se quita el vencimiento) o error.
 type Aviso struct {
 	Estado string `json:"estado"`
 	URL    string `json:"url,omitempty"`
@@ -200,6 +200,10 @@ func correr(ctx context.Context, nodo *tsnet.Server, s *salida, destino *url.URL
 			a := Aviso{Estado: "activo", URL: publicado}
 			if st.Self.KeyExpiry != nil {
 				a.Vence = st.Self.KeyExpiry.UTC().Format(time.RFC3339)
+				a.Enlace = "https://login.tailscale.com/admin/machines"
+				if len(st.Self.TailscaleIPs) > 0 { // directo a este equipo
+					a.Enlace += "/" + st.Self.TailscaleIPs[0].String()
+				}
 			}
 			s.avisar(a)
 			pausa = 15 * time.Second

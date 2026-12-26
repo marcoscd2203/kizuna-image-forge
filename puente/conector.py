@@ -145,8 +145,8 @@ def informe(estado):
         texto = "Conexión propia activa: el celular puede conectarse desde cualquier red, sin Tailscale instalado."
         vence = vencimiento(estado.get("vence"))
         if vence:
-            texto += (f" El permiso de esta PC vence el {vence}. Para que no venza nunca, tocá «Quitar vencimiento», "
-                      "buscá «kizuna» y, en el menú «…», elegí «Disable key expiry».")
+            texto += (f" El permiso de esta PC vence el {vence}. Para que no venza nunca: «Quitar vencimiento» abre "
+                      "este equipo en Tailscale; ahí elegí «Machine settings» → «Disable key expiry».")
         return dict(base, enabled=True, url=estado.get("url", ""), vence=vence, message=texto)
     if tipo == "entrar":
         return dict(base, message="Paso 1 de 2: entrá a tu cuenta de Tailscale (gratis, con Google, Microsoft, GitHub o "

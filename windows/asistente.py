@@ -1007,6 +1007,7 @@ class Wizard(QDialog):
         self.net_fix.hide()
         self.connection.diagnose()
         self.connection.refresh_funnel()
+        self.connection.guiar_ahora()
 
     def show_funnel(self, result):
         if not hasattr(self, "funnel_toggle"):

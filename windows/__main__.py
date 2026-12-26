@@ -150,6 +150,10 @@ class Desktop(QObject):
     def addresses(self):
         return self._addresses
 
+    def internet(self):
+        connection = getattr(self, "connection", None)
+        return connection.conector.estado if connection else {}
+
     def remote_url(self):
         connection = getattr(self, "connection", None)
         return connection.funnel_url if connection else ""
@@ -1475,6 +1479,9 @@ class BridgeOnly:
     def remote_url(self):
         return self.conector.url or self.funnel
 
+    def internet(self):
+        return self.conector.estado
+
     def buscar_funnel(self):
         """El puente que arranca con Windows no recibe la dirección de Funnel: la app no la aprendía y fuera de casa
         no conectaba (22-12-2026). Tailscale puede tardar en conectarse después de prender la PC; después se revisa
@@ -1673,10 +1680,9 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
                 window.show()
                 if not wizard_done:
                     QTimer.singleShot(350, window.open_wizard)
-                elif context.preferences.value("funnel/configurar", False, type=bool):
+                elif context.connection.guiar:
                     # Se marcó en el instalador: el asistente se abre en la conexión por internet.
                     QTimer.singleShot(350, lambda: window.open_wizard(asistente.RED))
-                context.preferences.remove("funnel/configurar")
             if start_motor:
                 QTimer.singleShot(600, lambda: context.engine.configured() and context.engine.start())
             if show_credentials:

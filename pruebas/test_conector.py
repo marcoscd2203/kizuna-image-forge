@@ -59,11 +59,28 @@ class Proceso(unittest.TestCase):
             c.detener()
 
 
+class Puente(unittest.TestCase):
+    def test_el_enlace_para_entrar_no_sale_de_la_pc(self):
+        import json
+        import urllib.request
+        from puente.__main__ import bridge
+        from puente.biblioteca import Library
+        escritorio = types.SimpleNamespace(internet=lambda: {"estado": "entrar", "enlace": "secreto"})
+        with tempfile.TemporaryDirectory() as d, bridge(port=0, pairing_key="clave", library=Library(Path(d)),
+                                                        desktop=escritorio, discovery_port=0) as servidor:
+            for cabeceras, esperado in (({}, True), ({"X-Forwarded-For": "203.0.113.9"}, False)):
+                pedido = urllib.request.Request(f"http://127.0.0.1:{servidor.server_port}/api/info",
+                                                headers={"X-Studio-Key": "clave", **cabeceras})
+                with urllib.request.urlopen(pedido, timeout=5) as r:
+                    self.assertEqual("internet" in json.load(r), esperado)
+
+
 class Guia(unittest.TestCase):
     def conexion(self, externo=None):
         guardado = {}
         prefs = types.SimpleNamespace(value=lambda k, d=None, type=None: guardado.get(k, d),
-                                      setValue=guardado.__setitem__, sync=lambda: None)
+                                      setValue=guardado.__setitem__, sync=lambda: None,
+                                      remove=lambda k: guardado.pop(k, None))
         studio = types.SimpleNamespace(state_changed=types.SimpleNamespace(connect=lambda f: None))
         c = ajustes.Connection(studio, prefs, lambda: None)
         c.conector = types.SimpleNamespace(disponible=lambda: True, iniciar=mock.Mock(), detener=mock.Mock(),
@@ -87,6 +104,19 @@ class Guia(unittest.TestCase):
             c._conector_cambio({"estado": "activo", "url": "https://kizuna.ejemplo.ts.net"})
         self.assertEqual(c.funnel_url, "https://kizuna.ejemplo.ts.net")
         self.assertEqual(c.funnel_botones(c.funnel_last), (("Desactivar Funnel HTTPS", True), ""))
+
+    def test_marcado_en_el_instalador_se_guia_solo(self):
+        c, guardado = self.conexion()
+        guardado["funnel/configurar"] = c.guiar = c.propio = True
+        c.conector.estado = {"estado": "entrar", "enlace": "https://login.tailscale.com/a/x"}   # ya esperaba
+        with mock.patch.object(ajustes.QDesktopServices, "openUrl") as abrir:
+            c.guiar_ahora()
+            c.guiar_ahora()
+            for _ in range(2):   # ya activa, abre una vez la página para quitar el vencimiento
+                c._conector_cambio({"estado": "activo", "url": "https://x", "vence": "2027-06-20T10:00:00Z",
+                                    "enlace": "https://login.tailscale.com/admin/machines/100.64.0.1"})
+        self.assertEqual(abrir.call_count, 2)
+        self.assertNotIn("funnel/configurar", guardado)
 
     def test_al_abrir_el_programa_no_se_abre_el_navegador_solo(self):
         c, _ = self.conexion()

@@ -47,6 +47,7 @@ class Connection(QObject):
         self.abrir_enlace = set()      # pasos cuyo enlace se abre solo (al tocar «Activar»), una vez cada uno
         # La conexión propia del puente (puente/conector.py). La abre main() cuando el puente ya atiende.
         self.propio = preferences.value(conector.PREFERENCIA, False, type=bool)
+        self.guiar = preferences.value("funnel/configurar", False, type=bool)   # se marcó en el instalador
         self.externo_url = ""
         self.conector = conector.Conector(rutas.datos() / "funnel", al_cambiar=self._conector_cambio)
         self.funnel_changed.connect(self._remember_funnel)
@@ -201,20 +202,30 @@ class Connection(QObject):
     def funnel_secundario(self):
         last = self.funnel_last
         if last.get("vence"):
-            QDesktopServices.openUrl(QUrl(conector.EQUIPOS))
+            QDesktopServices.openUrl(QUrl(last.get("enlace") or conector.EQUIPOS))
         elif last.get("propio"):
             self.usar_propio(False)
         else:
             self.set_funnel(False)
 
+    def guiar_ahora(self):
+        """Se marcó en el instalador: al llegar a ese paso, el asistente lo activa y abre las páginas solo."""
+        if self.guiar:
+            self.guiar = False
+            self.preferences.remove("funnel/configurar")
+            self.usar_propio(True)
+
     def usar_propio(self, activar):
         self.propio = activar
         self.preferences.setValue(conector.PREFERENCIA, activar)
         self.preferences.sync()
-        self.abrir_enlace = {"entrar", "permiso"} if activar else set()
+        # Todo seguido: entrar, aprobar Funnel y, ya activa, quitar el vencimiento. Cada página se abre sola una vez.
+        self.abrir_enlace = {"entrar", "permiso", "activo"} if activar else set()
         if activar:
             self.funnel_changed.emit(conector.informe({"estado": "conectando"}))
             self.conector.iniciar()
+            if self.conector.estado.get("enlace"):
+                self._conector_cambio(self.conector.estado)   # ya estaba esperando en un paso
             return
 
         def apagar():
