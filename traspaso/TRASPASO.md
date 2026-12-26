@@ -4,7 +4,9 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última versión local del 26/12/2026 · 1.6.258 + APK 2.84 (instalada 17:03, sin publicar)
+## 0. Última versión local del 26/12/2026 · 1.6.259 + APK 2.85 (instalada 17:55, sin publicar)
+
+1.6.259: el entrenador saca los dibujos cabezones, elige el traje de siempre, codifica las descripciones en la placa y frena menos al preparar al siguiente. APK 2.85: se actualiza sola (`Silenciosa.java`), con el instalador de un toque de respaldo. Sajuna Inui y Nowa Sugaya en cola. Detalle en PENDIENTES.
 
 1.6.258: cada paso del entrenamiento cuesta un 27 % menos (`entrenador/capa_directa.py`), sin segundo intento cuando solo falla apenas el color, y «Agregar un traje» lee los adornos y guarda también en Vestimenta. GitHub sigue en la 1.6.257. Ya programado para la próxima: codificar una sola vez las imágenes repetidas y no tomar como traje original el de una única lámina oficial (`traje_de_siempre`). Detalle en PENDIENTES.
 

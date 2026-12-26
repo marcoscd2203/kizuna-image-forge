@@ -21,8 +21,8 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.258 instalada (17:03) el 26-12**, sin publicar. En GitHub, la 1.6.257. 156 fichas. |
-| APK | 2.84 en `datos\movil` y dentro del setup |
+| PC | **1.6.259 instalada (17:55) el 26-12**, sin publicar. En GitHub, la 1.6.257. 157 fichas. |
+| APK | 2.85 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
 | Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; sigue Nao Tomori [tomori_nao], solo Anima, con la imagen del usuario como diseño; detrás, Vignette Tsukinose April [vignette_tsukinose_april] y Raphiel Shiraha Ainsworth [raphiel_shiraha_ainsworth], solo Anima |
@@ -30,7 +30,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.259 + APK 2.85 (26-12-2026): sin dibujos cabezones, preparación más liviana y la app se actualiza sola; sin instalar
+## 1.6.259 + APK 2.85 (26-12-2026): sin dibujos cabezones, preparación más liviana y la app se actualiza sola; instalada (17:55), sin publicar
 - [x] APK 2.85: actualización silenciosa (`Silenciosa.java`, `Actualizador.entregar`), pedida por el usuario. Android 12+; espera a que la app quede en segundo plano y la PC no genere; avisa y retoma el segundo plano (`Arranque`). Si el teléfono la rechaza o no contesta en 45 s, suelta la sesión, abre el instalador de un toque y lo recuerda hasta que cambie el sistema. El 4-12-2026 el POCO (HyperOS, Android 16) la rechazaba con «Permission denied» y por eso se había quitado (1.74).
 - [x] Investigado en la web (26-12-2026): Xiaomi/Redmi/POCO rechaza por su cuenta las sesiones silenciosas (`PKMSImpl.assertCallerAndPackage`, el mismo error de diciembre; PKForge #25); no hay arreglo desde la app, solo el instalador de un toque o ADB. En Android puro la autoactualización cumple las condiciones oficiales (Android 12+, `targetSdk` reciente, permiso). Nadie publica una lista de marcas probadas. Google exige desarrollador verificado desde el 30-9-2026 en Brasil, Indonesia, Singapur y Tailandia, y en el resto desde 2027: hay cuentas gratis de distribución limitada (hasta 50 dispositivos).
 - [x] `SegundoPlano.java`: sin límite de batería e inicio automático de cada marca. `Silenciosa`: un reintento a los 40 s si Android pide confirmar (exige 30 s entre instalaciones silenciosas).
@@ -43,10 +43,12 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Preparar al siguiente usa un tercio del procesador: con 4 hilos, 0,79 s por paso y 1,13 s por imagen; con 8, 1,11 y 1,66 (`build/carga_uno.py`).
 - [x] Raphiel: 700 pasos a 1,77 por segundo (6 min 41 s), fuerza 0,85. Ficha corregida con «Uniforme de ángel» y «Forma de ángel», imágenes enviadas. Copia previa: `personajes.json.antes-raphiel-20261226`.
 - [ ] **Regla (el usuario, 26-12-2026): ninguna mejora de velocidad entra si el personaje pierde fidelidad.** Comparar siempre el mismo personaje antes y después (distancia CCIP, detalles, traje y proporción) y a la vista.
-- [ ] Velocidad, a medir con `build/medir_etapas.py` y la placa libre: codificar las descripciones en la placa (hoy en el procesador) y decodificar las imágenes de la calibración por tanda (hoy cada una saca 3 GB del modelo y los vuelve a cargar). Solo si el resultado es el mismo.
+- [x] Descripciones codificadas en la placa: 0,06 s cada una contra 0,49, mismo resultado. Incluido en la 1.6.259.
+- [ ] Calibración: decodificar por tanda ahorra 1,2 s por imagen (23,0 → 19,5 s cada tres) con píxeles idénticos. Sin programar.
 - [ ] Fidelidad y velocidad juntas (objetivo principal): `--suavizar 0.5` baja el ritmo de aprendizaje en la segunda mitad (`suavizar_final`, apagado por defecto). Probarlo con el dataset de Nia Liston contra su entrenamiento del 26-12 (ritmo constante, 750 pasos): mismas semillas, distancia CCIP, fuerza elegida, detalles y a la vista. Se activa solo si mejora.
-- [ ] Comparar la LoRA de Nia Liston del 9-12 (`entrenamientos/respaldos/Nia-Liston-20261226-173752.safetensors`, fuerza 0,45; ficha en `build/nia-antes-ficha.json`) con la nueva. Si la nueva es peor, reponer la anterior.
-- [ ] Compilada (17:38) y con el OK del usuario para instalarla, sin publicar. Espera a que termine Nia Liston, que se lanzó desde el programa a las 17:37. Después de instalar, entrenar a Sajuna Inui y a Nowa Sugaya con las imágenes del usuario como diseño: `build/sajuna.ps1` y `build/nowa.ps1`, listos y sin mandar.
+- [x] Nia Liston, antes y después: la nueva es mucho más fiel (puntaje 0,268 contra 0,605; menos es mejor), distancia CCIP 0,030 y fuerza 1,0 en vez de 0,45. 750 pasos, 823 s en total.
+- [x] **Instalada el 26-12 a las 17:55**, con la APK 2.85, sin publicar.
+- [ ] Sajuna Inui y Nowa Sugaya en cola con las imágenes del usuario como diseño: revisar la ficha contra el anime, mandar imágenes sueltas y respaldar.
 
 ## 1.6.258 + APK 2.84 (26-12-2026): entrenamiento más rápido y trajes para cualquiera; instalada (17:03), sin publicar
 - [x] `entrenador/capa_directa.py`: la capa y su LoRA en una sola operación con derivada propia. Medido con la placa libre: 0,773 → 0,563 s por paso (24 bloques en memoria en vez de 13; pico 6,66 GB), misma pérdida. Con los 35 bloques no entra: 1,02 s. No volver a probarlo.
