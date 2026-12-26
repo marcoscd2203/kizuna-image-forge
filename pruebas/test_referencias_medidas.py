@@ -28,11 +28,13 @@ class Referencias(unittest.TestCase):
         self.assertEqual([m[k] for k in CAMPOS],[75,61,88])
         self.assertEqual(set(m['estimadas']),set(CAMPOS))
 
+    @patch('windows.entrenamiento.ESPERA_PERFIL',0)
     @patch('puente.perfil_web.perfil',return_value={})
     @patch('puente.medidas_web.resultados_web')
     def test_crear_y_reentrenar(self,buscar,perfil):
         t=object.__new__(Entrenador)
         t._etapa=t._leer_hojas=lambda *args,**kwargs: None
+        t._ficha_con_gemini=lambda hallado,*a: hallado   # sin salir a internet
         buscar.side_effect=[[],[('Ejemplo Uno','https://example.com','三围：80/60/90')],
                             [('Ejemplo Uno','https://you-zitsu.com/character/','BWH 82-58-86')]]
         with tempfile.TemporaryDirectory() as tmp:

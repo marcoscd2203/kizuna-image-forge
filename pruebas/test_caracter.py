@@ -38,6 +38,13 @@ class Caracter(unittest.TestCase):
     def test_adivina_la_wiki_abreviada(self):
         self.assertIn("gabdro", medidas._subdominios(["Gabriel DropOut"]))
 
+    def test_un_nombre_suelto_no_toma_el_caracter_de_otra(self):
+        with mock.patch.object(w, "textos", return_value=[("AniList", "", "She is shy.")]), \
+                mock.patch.object(w._medidas, "buscar", return_value={}):
+            self.assertEqual(w.perfil("Yuki")["personalidad"], "")
+            self.assertEqual(w.perfil("Yuki", "animates")["personalidad"], "Tímida.")
+            self.assertEqual(w.perfil("Yuki Nagato")["personalidad"], "Tímida.")
+
     def leer(self, paginas, serie, titulo=""):
         usadas = []
 
@@ -63,6 +70,32 @@ class Caracter(unittest.TestCase):
     def test_las_vtubers_tienen_su_wiki(self):
         salida, _ = self.leer({"virtualyoutuber": "== Personality ==\nShe is playful."}, "hololive")
         self.assertEqual(w.rasgos(salida[0][2]), ["juguetona"])
+
+    def entrenar(self, *respuestas):
+        """Lo que queda en perfil.json, cuántas veces buscó y lo que avisó."""
+        import json
+        import tempfile
+        from pathlib import Path
+        from windows.entrenamiento import Entrenador
+        t, avisos = object.__new__(Entrenador), []
+        t._etapa, t._leer_hojas = (lambda texto, **k: avisos.append(texto)), (lambda *a, **k: None)
+        t._ficha_con_gemini = lambda hallado, *a: hallado
+        with tempfile.TemporaryDirectory() as d, mock.patch("windows.entrenamiento.ESPERA_PERFIL", 0), \
+                mock.patch("puente.medidas_web.resultados_web", return_value=[]), \
+                mock.patch.object(w, "perfil", side_effect=list(respuestas)) as buscar:
+            t._buscar_medidas(d, "X Y", "", "")
+            return json.loads((Path(d) / "perfil.json").read_text(encoding="utf-8")), buscar.call_count, " ".join(avisos)
+
+    def test_si_nadie_contesta_vuelve_a_buscar(self):
+        lleno = {"personalidad": "Perezosa.", "rutina": "sleeping", "fuentes": ["AniList"], "medidas": {}}
+        perfil, veces, avisos = self.entrenar({"fuentes": []}, lleno)
+        self.assertEqual((perfil["personalidad"], perfil["rutina"], veces), ("Perezosa.", "sleeping", 2))
+        self.assertNotIn("no hay publicado", avisos)
+
+    def test_si_contestaron_y_no_dicen_nada_avisa(self):
+        perfil, veces, avisos = self.entrenar({"fuentes": ["AniList"], "rutina": "sleeping"})
+        self.assertEqual((perfil["personalidad"], veces), ("", 1))
+        self.assertIn("no hay publicado su personalidad:", avisos)
 
 
 if __name__ == "__main__":

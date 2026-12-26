@@ -41,7 +41,8 @@ class Pruebas(unittest.TestCase):
             (ruta / "perfil.json").write_text(json.dumps(perfil))
             entrenador = object.__new__(Entrenador)
             entrenador._etapa = entrenador._leer_hojas = lambda *a, **kw: None
-            with patch("puente.medidas_web.resultados_web",return_value=[]), patch("puente.perfil_web.perfil", return_value={"medidas":{"busto":82,"cintura":58,"cadera":84}}):
+            entrenador._ficha_con_gemini = lambda hallado, *a: hallado   # sin salir a internet
+            with patch("windows.entrenamiento.ESPERA_PERFIL", 0), patch("puente.medidas_web.resultados_web",return_value=[]), patch("puente.perfil_web.perfil", return_value={"medidas":{"busto":82,"cintura":58,"cadera":84}}):
                 entrenador._buscar_medidas(ruta, "Prueba", "", "")
             aplicar_medidas(ruta)
             antes = txt.read_text()

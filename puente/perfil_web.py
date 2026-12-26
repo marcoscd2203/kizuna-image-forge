@@ -348,6 +348,8 @@ def perfil(nombre, serie="", etiqueta="", masculino=False):
     oficial = "\n".join(p for f, _, p in hallados if p and f == contexto.get("oficial"))
     caracter = list(dict.fromkeys(rasgos(oficial, masculino) + rasgos(de_perfil, masculino)))[:6]
     actividades = rutina(de_perfil)
+    if not serie and not etiqueta and len(re.sub(r"\(.*?\)", "", str(nombre)).replace("_", " ").split()) < 2:
+        caracter, actividades = [], []   # «Yuki» a secas es de muchas: mejor sin carácter que con el de otra
     return {"medidas": medidas, "nativo": contexto.get("nativo",""), "oficial": contexto.get("oficial", ""), "fuentes": [f for f, _, _ in hallados],
             "personalidad": ", ".join(caracter).capitalize() + "." if caracter else "",
             "rutina": " | ".join(actividades)}

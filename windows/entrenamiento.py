@@ -466,6 +466,8 @@ def opciones_al_apagar(en_curso, esperan):
         return [("seguir", "Seguir con el entrenamiento"), ("todo", "Detener el entrenamiento")]
     return [("seguir", "Seguir con la cola"), ("todo", "Detener la cola")] if esperan else []
 
+ESPERA_PERFIL = 20   # segundos antes de volver a buscar el perfil si no contestó ningún sitio
+
 
 class Entrenador:
     def __init__(self, paths, busy, data_dir, carpeta_pc=lambda: ""):
@@ -1859,6 +1861,11 @@ class Entrenador:
             try:
                 from puente.perfil_web import perfil
                 hallado = perfil(nombre, serie, etiqueta) or {}
+                if not hallado.get("fuentes"):
+                    # ningún sitio contestó: AniList y las wikis frenan un rato a quien pregunta seguido, y la ficha quedaba
+                    # sin carácter ni rutina sin que nadie se enterara
+                    time.sleep(ESPERA_PERFIL)
+                    hallado = perfil(nombre, serie, etiqueta) or hallado
             except Exception:
                 pass  # la búsqueda adicional y el catálogo funcionan aun si falla el proveedor de perfiles
             hallado = self._ficha_con_gemini(hallado, nombre, serie)
@@ -1876,6 +1883,9 @@ class Entrenador:
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
+        faltan = [t for t, k in (("su personalidad", "personalidad"), ("su rutina", "rutina")) if not hallado.get(k)]
+        if faltan:
+            self._etapa(f"De «{nombre}» no hay publicado {' ni '.join(faltan)}: se puede escribir en las notas de su ficha.", nombre=nombre)
         if medidas and medidas != locales:
             escribir_json(destino, medidas)
             self._etapa(f"Medidas de «{nombre}»: " + ", ".join(f"{k} {v}" for k, v in medidas.items() if k != "fuente")
