@@ -142,6 +142,28 @@ class ReentrenoConserva(unittest.TestCase):
         self.assertNotIn("red_eyes", r["negativo"] + r["positivo"])
         self.assertIn("blue_eyes", con_ojos({"positivo": "1girl, blue_eyes", "negativo": ""}, [("orange_eyes", 1.2)])["negativo"])
 
+class TrajeOficialSinNombre(unittest.TestCase):
+    FICHA = {"identidad": "nakiri_ayame, hololive", "loras": [{"nombre": "a.safetensors", "fuerza": 0.8}]}
+
+    def test_saca_el_nombre_y_deja_el_disparador(self):
+        from puente.escena import sin_nombre_en_traje_oficial as f
+        pos = "1girl, nakiri ayame, nakiri ayame (1st costume), hololive, nakiriayame, (official alternate costume:1.4), (miko:1.4)"
+        self.assertEqual(f(pos, self.FICHA), "1girl, hololive, nakiriayame, (miko:1.4)")
+
+    def test_no_toca_lo_demas(self):
+        from puente.escena import sin_nombre_en_traje_oficial as f
+        normal = "1girl, nakiri ayame, nakiriayame, (black kimono:1.2)"
+        self.assertEqual(f(normal, self.FICHA), normal)
+        oficial = "1girl, nakiri ayame, (official alternate costume:1.4)"
+        self.assertEqual(f(oficial, {**self.FICHA, "loras": []}), oficial)      # sin LoRA el nombre es lo único que hay
+        self.assertEqual(f(oficial, {**self.FICHA, "identidad": ""}), oficial)
+
+    def test_el_entrenador_la_agrega(self):
+        from puente.sitio_oficial import con_nombres
+        lineas, _ = con_nombres([("a", ["miko", "red_skirt"], ["official_alternate_costume"])])
+        self.assertEqual(lineas, ["Miko: official_alternate_costume, miko, red_skirt"])
+
+
 class NombresOficiales(unittest.TestCase):
     def test_distingue_por_lo_que_se_ve(self):
         from puente.sitio_oficial import con_nombres

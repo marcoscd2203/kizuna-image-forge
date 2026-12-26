@@ -19,7 +19,7 @@ from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, autocontrol, gemini, gemini_pulido
 from puente.escena import (es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
-                           respetar_figuras, valid_scene)
+                           respetar_figuras, sin_nombre_en_traje_oficial, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
 from puente import para_illustrious
@@ -608,6 +608,8 @@ class Comfy:
                 each_expected = autocontrol.esperado(
                     picked, pos, traje_original=not swapped,
                     retratos=Path(self.store).parent / "retratos" if self.store else None) if control_on else None
+                if len(picked) == 1 and family == "anima":
+                    pos = sin_nombre_en_traje_oficial(pos, picked[0])
                 if parameters.get("calidad", False) is True:
                     pos = with_quality(pos, PROFILES[model["perfil"]])
                 pos = for_model(pos, family, rating=parameters.get("clasificacion", True) is not False)

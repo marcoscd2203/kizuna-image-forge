@@ -151,5 +151,7 @@ def con_nombres(trajes, base=()):
             nombre, n = f"{raiz} {n}", n + 1
         usados.add(nombre)
         nombres[archivo] = nombre
-        lineas.append(f"{nombre}: {', '.join([*prendas, *(peinado(etiquetas, base) if base else ())])}")
+        # con esta etiqueta aprendió la LoRA el traje, y con ella el programa saca el nombre que trae el de siempre
+        oficial = [t for t in etiquetas if t == "official_alternate_costume" and t not in prendas]
+        lineas.append(f"{nombre}: {', '.join([*oficial, *prendas, *(peinado(etiquetas, base) if base else ())])}")
     return lineas, nombres

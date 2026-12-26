@@ -373,6 +373,48 @@ def anotar(memoria, esperado, fallas_originales):
 # de Windows en español tampoco las lee. Una firma, en cualquier idioma, es una hilera de trazos oscuros chicos de la
 # misma altura (o, con letras que se tocan por el contorno, una tira baja, muy ancha y poco rellena) en la franja de
 # abajo o de arriba. Banco de 27 imágenes de COTE (11-12-2026): las 3 firmas encontradas, ninguna falsa alarma.
+def letras_con_borde(rgb):
+    """El «© 2016 COVER Corp.» de las láminas oficiales: letras oscuras con un borde claro (o claras con borde oscuro),
+    en un renglón pegado abajo. Se lee sobre cualquier piso, y «texto_en_bordes» lo dejaba pasar porque exige fondo
+    claro (Ayame, Shion y Chloe, 26-12-2026)."""
+    import cv2
+    import numpy as np
+    alto, ancho = rgb.shape[:2]
+    y0 = int(alto * 0.93)
+    gris = cv2.cvtColor(np.ascontiguousarray(rgb[y0:]), cv2.COLOR_RGB2GRAY)
+    cajas = []
+    for letra, borde in ((gris < 100, gris > 165), (gris > 190, gris < 90)):
+        n, etiquetas, st, _ = cv2.connectedComponentsWithStats(letra.astype(np.uint8), 8)
+        piezas = []
+        for i in range(1, n):
+            x, y, w, h, area = (int(v) for v in st[i])
+            if not (6 <= h <= 34 and 2 <= w <= 60 and area >= 8):
+                continue
+            a, b, c, d = max(0, x - 4), max(0, y - 4), x + w + 4, y + h + 4
+            pieza = (etiquetas[b:d, a:c] == i).astype(np.uint8)
+            anillo = (cv2.dilate(pieza, np.ones((7, 7), np.uint8)) > 0) & (cv2.dilate(pieza, np.ones((3, 3), np.uint8)) == 0)
+            if anillo.any() and borde[b:d, a:c][anillo].mean() >= 0.5:
+                piezas.append((x, y, w, h))
+        piezas.sort()
+        while piezas:
+            fila, resto = [piezas[0]], []
+            for q in piezas[1:]:
+                u = fila[-1]
+                if abs((q[1] + q[3]) - (u[1] + u[3])) <= 6 and q[0] - (u[0] + u[2]) <= 22:
+                    fila.append(q)
+                else:
+                    resto.append(q)
+            piezas = resto
+            x0, x1 = min(q[0] for q in fila), max(q[0] + q[2] for q in fila)
+            if len(fila) >= 5 and 60 <= x1 - x0 <= ancho * 0.5 and (x1 >= ancho * 0.9 or x0 <= ancho * 0.1):
+                cajas.append((x0, y0 + min(q[1] for q in fila), x1, y0 + max(q[1] + q[3] for q in fila)))
+    # las dos lecturas del mismo renglón (letra y borde) son una sola caja, con el «©» que haya quedado al costado
+    if not cajas:
+        return []
+    x0, y1, x1, y2 = min(c[0] for c in cajas), min(c[1] for c in cajas), max(c[2] for c in cajas), max(c[3] for c in cajas)
+    return [(max(0, x0 - 2 * (y2 - y1)) if x1 >= ancho * 0.9 else x0, y1, min(ancho, x1 + 12), y2)]
+
+
 def texto_en_bordes(rgb):
     """Cajas (x0, y0, x1, y1) de las hileras de letras en la franja de abajo (14 %) o de arriba (8 %)."""
     import cv2
@@ -432,7 +474,8 @@ def texto_en_bordes(rgb):
         borde = np.concatenate([arriba.ravel(), abajo.ravel()])
         return borde.size == 0 or (borde > 170).mean() >= 0.8
 
-    return [c for c in cajas if aislada(*c)]
+    cajas = [c for c in cajas if aislada(*c)]
+    return cajas + [c for c in letras_con_borde(rgb) if not any(c[0] < o[2] and o[0] < c[2] and c[1] < o[3] and o[1] < c[3] for o in cajas)]
 
 
 # Ejecución ---------------------------------------------------------------------------------------------------

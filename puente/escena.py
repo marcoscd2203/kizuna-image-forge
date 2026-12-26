@@ -974,6 +974,25 @@ def resolve_alternate(choices, entries, rng):
     return out
 
 
+TRAJE_OFICIAL = "official_alternate_costume"
+
+
+def sin_nombre_en_traje_oficial(positive, entry):
+    """Con un traje alternativo oficial que la LoRA aprendió, el nombre de Danbooru sobra y estorba: el modelo base lo
+    completa con el traje de siempre (los kimonos de Ayame salían con el negro, el uniforme de Kanata con su chaqueta;
+    26-12-2026). La cara y el pelo los pone la LoRA con su disparador, que queda."""
+    if not entry.get("loras"):
+        return positive
+    partes = split(positive)
+    if TRAJE_OFICIAL not in {to_tag(p) for p in partes}:
+        return positive
+    nombre = to_tag((split(str(entry.get("identidad") or "")) or [""])[0])
+    if not nombre:
+        return positive
+    # la etiqueta ya cumplió: dejarla traía el «© COVER» de las láminas a casi todas las imágenes (con ella 7 de 8; sin ella 4)
+    return ", ".join(p for p in partes if to_tag(p) not in (nombre, TRAJE_OFICIAL) and not to_tag(p).startswith(nombre + "_("))
+
+
 INDOOR = re.compile(
     r"\b(?:indoors?|interior|inside|room|bedroom|studio|classroom|class|library|caf[eé]|kitchen|bathroom|office|"
     r"hallway|corridor|lockers?|cafeteria|dressing|backstage|attic|museum|theat(?:er|re)|opera|cinema|club|"
