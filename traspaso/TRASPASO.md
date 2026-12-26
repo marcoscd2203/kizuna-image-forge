@@ -1,10 +1,18 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.251 + APK 2.81 instaladas, SIN publicar; 1.6.250 publicada
+## 0. Última versión local del 26/12/2026 · 1.6.253
+
+Instalada a las 04:48 sin publicar. Rama `integracion/minifaldas-252`, carpeta `build/kif-minis`, código `e223c30` sobre la 1.6.251 de Claude (`2856316`). La 1.6.252 fue una compilación intermedia sin instalar. APK 2.81 sin cambios.
+
+- En Escena → Vestimenta, 41 casuales con minifalda (12 nuevos), 12 informales sensuales y un sorteo combinado de 53. Los 16 bikinis nuevos aparecen por nombre, en el sorteo de colección y en el de bikini según ficha.
+- Catálogo en `puente/escena_catalogo.py`, sorteos en `puente/escena.py` y pruebas en `pruebas/test_vestimenta_al_azar.py`. Pasaron 52 pruebas y 138 comprobaciones de prompts, sin generar imágenes.
+- Tras instalar se comprobaron las opciones en /api/escena y las medidas de las 149 fichas en /api/personajes. Para continuar en otra rama incorporar primero estos cambios y revisar el registro de versiones.
+
+## 0. Anterior (26/12/2026): 1.6.251 + APK 2.81 instaladas, SIN publicar; 1.6.250 publicada
 
 - 1.6.251: trajes alternativos completos (falda o pantalón si la ficha no nombra nada abajo) y LoRA a la mitad cuando el traje lleva otra chaqueta y el propio es un blazer.
 - 1.6.250 + APK 2.81: lector de registros (`puente/registro.py`, `Registro.java`). Leer: `python -m puente.registro app -n 100` (o `puente`, `errores`, `graves`, `motor`, `entrenamiento`; `--buscar`, `--desde`, `--internet`). Desde otra máquina: `KIF_URL` y `KIF_CODIGO`; nunca escribirlos en el repo.
