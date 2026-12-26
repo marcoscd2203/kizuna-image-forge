@@ -91,6 +91,7 @@ class Comfy:
         self.loras_folder = None  # función que da la carpeta de LoRA (la pone el puente)
         self.salida = None  # función que da la carpeta output de ComfyUI (la pone el puente)
         self.store = None  # archivo donde sobreviven los lotes a un reinicio de la PC
+        self.fallas_seguidas = 0   # imágenes que fallaron también al repetirlas
         self.motor_paths = None  # función que da (python, main.py) de ComfyUI (la pone el puente)
         self.herramientas = None  # función que da la carpeta de herramientas (detector de caras, OpenCV)
         self.retoques = {}  # prompt_id -> (proceso, inicio): retoque de caras chicas en curso
@@ -259,6 +260,8 @@ class Comfy:
                         continue   # controlando la imagen y retocando las caras chicas: se muestra cuando termina
                     job["imagenes"][index] = slashed(images[0]) if images and not interrupted else None
                     job["fin"][index] = "cancelada" if interrupted else "completada" if images else "error"
+                    if images:
+                        self.fallas_seguidas = 0
                     if images and not interrupted:
                         job["indice"] = index
                         self.pulir(job, index, images[0])
@@ -283,6 +286,8 @@ class Comfy:
         graph = record.get("prompt")
         if index in job.setdefault("reintentadas", []) or motivo in ("disco", "modelo") or not error \
                 or not isinstance(graph, list) or len(graph) < 3:
+            if error and motivo not in ("disco", "modelo"):
+                self.fallas_seguidas += 1   # ni liberando la memoria: la reparación reinicia el motor
             job["motivo"] = {"memoria": "La placa se quedó sin memoria: probá con un tamaño menor.",
                              "disco": "No queda espacio en el disco de la PC.",
                              "modelo": "Falta un modelo o una LoRA, o está dañada: tocá «Reparar todo» en Ajustes."}.get(

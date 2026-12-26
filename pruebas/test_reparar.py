@@ -183,6 +183,39 @@ class Motor(Base):
         self.r.reparar()
         self.assertEqual(self.motor.encendidos, 0)
 
+    def test_lee_por_que_cayo_y_aparta_el_complemento_culpable(self):
+        comfy = self.datos / "ComfyUI"
+        (comfy / "custom_nodes/NodoRoto").mkdir(parents=True)
+        self.motor.ultimo = ("python", str(comfy / "main.py"))
+        self.motor.log_path = self.datos / "comfyui.log"
+        self.motor.log_path.write_text('Traceback (most recent call last):\n  File "X:\\ComfyUI\\custom_nodes\\NodoRoto\\a.py"\n'
+                                       "ModuleNotFoundError: No module named 'x'\n", encoding="utf-8")
+        primero = self.r.reparar()["reparado"][0]
+        self.assertIn("componente", primero)
+        self.assertTrue((comfy / "custom_nodes/NodoRoto").is_dir())             # primero, solo reiniciar
+        self.assertIn("NodoRoto", self.r.reparar()["reparado"][0])              # no alcanzó: se escala
+        self.assertTrue((comfy / "custom_nodes/NodoRoto.disabled").is_dir())
+
+    def test_causas_del_motor(self):
+        for texto, dicho in (("RuntimeError: Found no NVIDIA driver", "controlador"), ("OSError: [WinError 1455] x", "memoria"),
+                             ("OSError: [Errno 28] No space left on device", "disco")):
+            self.assertIn(dicho, reparar.diagnosticar_motor("Traceback (most recent call last)\n" + texto)[0])
+        self.assertEqual(reparar.diagnosticar_motor("todo bien"), ("", ""))
+
+    def test_imagenes_que_fallan_seguidas_reinician_el_motor(self):
+        self.r.engine = SimpleNamespace(request=lambda *a: {"queue_running": []}, fallas_seguidas=2)
+        self.motor.owns_process = lambda: True
+        self.assertIn("limpio", self.r.reparar()["reparado"][0])
+        self.assertEqual((self.motor.encendidos, self.motor.ultimo), (1, ("python", "main.py")))
+        self.assertEqual(self.r.reparar()["reparado"], [])
+
+    def test_lo_que_se_repite_se_dice_aun_despues_de_reiniciar(self):
+        for _ in range(3):
+            informe = reparar.Reparador(self.lib)
+            (self.datos / "lotes.json").write_text("{", encoding="utf-8")
+            informe = informe.reparar()
+        self.assertIn("Pasó 3 veces", " ".join(informe["pendiente"]))
+
     def test_no_se_toca_mientras_entrena(self):
         self.entrenando.return_value = True
         self.r.reparar(a_fondo=True)

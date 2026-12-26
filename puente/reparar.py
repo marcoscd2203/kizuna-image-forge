@@ -232,6 +232,26 @@ def motivo_de(error):
     return ""
 
 
+# Por qué no arrancó el motor, según lo último que escribió. (qué buscar, qué decir)
+CAUSAS_MOTOR = (
+    (r"CUDA (?:driver|is not available)|Found no NVIDIA|nvidia driver.*too old", "el controlador de la placa de video falló: actualizalo desde NVIDIA y reiniciá la PC"),
+    (r"out of memory|not enough memory|WinError 1455", "la PC se quedó sin memoria: cerrá otros programas"),
+    (r"No space left|Errno 28|WinError 112", "no queda espacio en el disco"),
+    (r"address already in use|10048", "otro programa usa su puerto"),
+    (r"ModuleNotFoundError|ImportError|DLL load failed", "le falta un componente: reinstalalo desde «Motor y modelos»"),
+)
+
+
+def diagnosticar_motor(texto):
+    """(causa en palabras, nodo adicional culpable) leyendo el final del registro del motor. El nodo cuenta solo si la traza
+    del cierre pasa por su carpeta."""
+    corte = texto.rfind("Traceback (most recent call last)")
+    traza = texto[corte:] if corte >= 0 else ""
+    nodos = re.findall(r"custom_nodes[\\/]+([^\\/\"'\s]+)", traza)
+    causa = next((dicho for patron, dicho in CAUSAS_MOTOR if re.search(patron, traza or texto[-4000:], re.I)), "")
+    return causa, nodos[-1] if nodos else ""
+
+
 class Reparador:
     def __init__(self, library, engine=None, motor=None, desktop=None):
         self.library, self.engine, self.motor, self.desktop = library, engine, motor, desktop
@@ -244,6 +264,7 @@ class Reparador:
         self.conector = None    # la conexión por internet propia: la pone quien abre el puente
         self._puente, self._sin_respuesta = None, 0
         self._conector_mal, self._url_vista = None, 0.0
+        self._verificar = []    # lo recién reparado, para confirmar que se sostuvo
         self._entreno = None    # (pid, procesador, último archivo, desde cuándo está igual)
 
     # Revisiones: cada una devuelve (lo reparado, lo que necesita al usuario) --------------------------------
@@ -260,9 +281,15 @@ class Reparador:
         if motor is None or self.entrenando() or getattr(motor, "closed", False) or not getattr(motor, "ultimo", None):
             return [], []
         try:
-            self.engine.request("/queue")
+            cola = self.engine.request("/queue")
             self._mudo_desde = None
-            return [], []
+            if getattr(self.engine, "fallas_seguidas", 0) < 2 or not motor.owns_process() \
+                    or isinstance(cola, dict) and (cola.get("queue_running") or cola.get("queue_pending")):
+                return [], []
+            ultimo, self.engine.fallas_seguidas = motor.ultimo, 0
+            motor.stop()
+            motor.start(*ultimo)
+            return ["Varias imágenes seguidas fallaron aun repitiéndolas: el motor se reinició limpio"], []
         except Exception:  # noqa: BLE001
             pass
         estado = motor.status(False)
@@ -277,8 +304,12 @@ class Reparador:
             return [], []
         ahora = time.monotonic()
         self._reinicios = [t for t in self._reinicios if ahora - t < VENTANA]
+        causa, nodo = self._por_que_cayo() if estado == "fallo" else ("", "")
         if len(self._reinicios) >= INTENTOS:
-            return [], ["El motor se cierra una y otra vez: mirá el registro del motor en «Motor y modelos»."]
+            return [], [f"El motor se cierra una y otra vez: {causa or 'mirá su registro en «Motor y modelos»'}."]
+        apartado = ""
+        if self._reinicios and nodo and self._apartar_nodo(ultimo_main=motor.ultimo[1], nodo=nodo):
+            apartado = f", sin el complemento «{nodo}», que lo hacía caer"   # reiniciar no alcanzó: se escala
         self._reinicios.append(ahora)
         self._mudo_desde = None
         ultimo = motor.ultimo
@@ -291,7 +322,27 @@ class Reparador:
             motor.ultimo = ultimo   # la próxima vuelta insiste, hasta INTENTOS
             self.anotar("reparación · encender el motor", error)
             return [], [f"El motor {motivo} y no se pudo encender: {error}"]
-        return [f"El motor {motivo}: se volvió a encender"], []
+        return [f"El motor {motivo}: se volvió a encender{apartado}" + (f" (causa: {causa})" if causa and not apartado else "")], []
+
+    def _por_que_cayo(self):
+        try:
+            with Path(self.motor.log_path).open("rb") as f:
+                f.seek(max(0, f.seek(0, 2) - 40_000))
+                return diagnosticar_motor(f.read().decode("utf-8", "replace"))
+        except (OSError, AttributeError, TypeError):
+            return "", ""
+
+    @staticmethod
+    def _apartar_nodo(ultimo_main, nodo):
+        """ComfyUI no carga lo que termina en «.disabled»: el complemento queda en su lugar, apagado."""
+        ruta = Path(ultimo_main).parent / "custom_nodes" / nodo
+        try:
+            if nodo.endswith(".disabled") or not ruta.exists():
+                return False
+            ruta.rename(ruta.with_name(nodo + ".disabled"))
+            return True
+        except OSError:
+            return False
 
     def _liberar_puerto(self, ultimo):
         """Un motor nuestro que quedó colgado ocupa el puerto y el nuevo no puede abrir. Solo se cierra si es de esta carpeta."""
@@ -601,12 +652,34 @@ class Reparador:
                     falta += mal
                 except Exception as error:  # noqa: BLE001 — una revisión que falla no frena a las demás
                     self.anotar(f"reparación · {paso.__name__}", error)
+            falta = list(dict.fromkeys(falta + self._aprender(hecho)))
             self.historial = ([{"hora": time.time(), "motivo": motivo, "texto": t} for t in hecho] + self.historial)[:30]
             self.informe = {"hora": time.time(), "motivo": motivo, "reparado": hecho, "pendiente": falta,
                             "revisiones": self.informe["revisiones"] + 1, "historial": self.historial, "a_fondo": a_fondo}
             if hecho:
                 self._registro("reparado: " + "; ".join(hecho))
             return dict(self.informe)
+
+    def _aprender(self, hecho):
+        """Recuerda qué reparó y cuándo, también entre reinicios. Lo que vuelve tres veces en un día no está resuelto: lo dice,
+        en vez de arreglarlo en silencio para siempre."""
+        archivo, ahora = self.datos / CARPETA / "memoria.txt", time.time()
+        try:
+            memoria = json.loads(archivo.read_text(encoding="utf-8"))
+            memoria = {k: [t for t in v if ahora - t < 86_400] for k, v in memoria.items()}
+        except (OSError, ValueError, AttributeError, TypeError):
+            memoria = {}
+        clases = {re.sub(r"\d+|\(causa.*", "", t).strip(): t for t in hecho}
+        for clase in clases:
+            memoria.setdefault(clase, []).append(ahora)
+        memoria = {k: v[-20:] for k, v in memoria.items() if v}
+        if hecho:
+            try:
+                _escribir(archivo, json.dumps(memoria, ensure_ascii=False).encode())
+            except OSError:
+                pass
+        self._verificar = list(clases)
+        return [f"Pasó {len(v)} veces en un día: {k}." for k, v in memoria.items() if len(v) >= 3]
 
     def fallo(self, donde, error):
         """Algo falló: queda anotado y se revisa enseguida (sin repetir la revisión por cada error de una cadena)."""
@@ -664,6 +737,10 @@ class Reparador:
                     if detenido():
                         return
                     time.sleep(1)
-                self.reparar("al abrir" if fondo else "revisión", a_fondo=fondo)
-                espera, fondo = CADA, False
+                verificar = self._verificar
+                informe = self.reparar("al abrir" if fondo else "verificación" if verificar else "revisión", a_fondo=fondo)
+                if verificar and not informe["reparado"] and not fondo:
+                    self._registro("verificado, se sostuvo: " + "; ".join(verificar))
+                # tras un arreglo se vuelve a mirar al minuto: si no se sostuvo, se escala enseguida
+                espera, fondo = 60 if informe["reparado"] else CADA, False
         Thread(target=vuelta, daemon=True, name="reparar").start()
