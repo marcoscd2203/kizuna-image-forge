@@ -6,7 +6,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 
 ## 0. ÚLTIMO (26/12/2026, 00:15): 1.6.245 + APK 2.78 instaladas y publicadas
 
-- Colores del encendido en PC y APK: verde motor encendido, azul programa abierto con el motor apagado. Falta que el usuario los vea en el celular.
+- Colores del encendido en PC y APK: verde motor encendido, azul programa abierto con el motor apagado. El usuario los vio en el celular con la 2.78: bien.
 
 ## 0. Anterior (25/12/2026, 23:55): 1.6.244 instalada y publicada
 

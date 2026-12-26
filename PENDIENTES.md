@@ -26,7 +26,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 - [x] PC: `PowerButton` verde (motor listo), azul (apagado o iniciando), rojo (falló o apagándose). `pruebas/test_boton_encendido.py`.
 - [x] APK: punto y texto en azul al lado del ícono (`programaSinMotor`) y botón de encendido azul; rojo con el programa cerrado.
-- [ ] Que el usuario lo vea en el celular con la 2.78 (acá no hay emulador).
+- [x] El usuario actualizó a la 2.78 y confirmó que los colores se ven bien.
 
 ## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; sale en la 1.6.244
 
