@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.242** instalada (25-12, 20:53) y publicada en GitHub, verificada (huellas iguales, descargas 200). La 1.6.243 está compilada, SIN instalar |
+| PC | **1.6.243** instalada el 25-12 a la noche (149 fichas intactas), SIN publicar. En GitHub, la última es la 1.6.242, verificada |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -22,13 +22,15 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; compilada, SIN instalar
+## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; instalada, SIN publicar
 
 - [x] `conector/` (Go, biblioteca oficial de Tailscale 1.106.6): `KizunaFunnel.exe`, un equipo más de la cuenta del usuario («kizuna»). Lo maneja `puente/conector.py`; la sesión queda en `datos\funnel` (es una clave: nunca subirla).
 - [x] Guiado en el asistente, Ajustes y una casilla del setup: entrar a la cuenta, aprobar HTTPS y Funnel, y quitar el vencimiento. El Funnel del programa de Tailscale sigue andando hasta que la propia esté publicada.
 - [x] Pruebas: `pruebas/test_conector.py` y `conector/main_test.go` (las cabeceras falsas desde internet se descartan).
-- [ ] Instalarla (falta el OK) y entrar con la cuenta real: nunca se probó contra Tailscale de verdad.
-- [ ] En esa prueba: regla de firewall sin aviso de Windows, dirección en el celular, sesión 0 y relevo.
+- [x] Instalada. El conector arranca con el puente, sin aviso del firewall ni puertos TCP abiertos, y llega al paso de entrar. El Funnel del programa de Tailscale sigue respondiendo 200.
+- [x] Automático: cada página de Tailscale se abre sola una vez; marcado en el setup, el asistente se abre en ese paso y lo activa.
+- [ ] Que el usuario entre con su cuenta (el enlace lo da `/api/info` a la propia PC) y probar la dirección nueva: `build/esperar_funnel.ps1`.
+- [ ] En esa prueba: dirección en el celular, sesión 0 y relevo.
 - [ ] Sumar Tailscale a los créditos con la próxima APK (hoy su licencia va en `conector\LICENCIAS.txt`).
 
 ## 1.6.242 (25-12-2026): el puente arranca al encender la PC, sin iniciar sesión; instalada y publicada

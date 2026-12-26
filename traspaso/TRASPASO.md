@@ -4,9 +4,9 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (25/12/2026, 21:15): 1.6.243 compilada, SIN instalar
+## 0. ÚLTIMO (25/12/2026, 21:30): 1.6.243 instalada, SIN publicar
 
-- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Falta probarlo con la cuenta real del usuario, que tiene que entrar él.
+- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Activado en esta PC (`funnel/propio` en preferencias.ini); falta que el usuario entre con su cuenta y probar la dirección (`build/esperar_funnel.ps1`).
 - La PC tiene otro servicio en el programa de Tailscale (puerto 8443, otro proyecto): no desinstalarlo ni apagarlo.
 
 ## 0. Anterior (25/12/2026, 20:57): 1.6.242 instalada y publicada
