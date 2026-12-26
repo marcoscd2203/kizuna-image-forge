@@ -2507,6 +2507,7 @@ def entrenar(o):
         print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
                                     [descripcion(m, o.disparador, o.base_texto) for m in refs_del_traje(o, muestras)])
+    o.etiquetas = flor_con_color(o.etiquetas, [descripcion(m, o.disparador, o.base_texto) for m in muestras])
     ficha_fiel(o, muestras)
     oficiales = sum(map(referencia, muestras))
     o.expresion = expresion_oficial([descripcion(m, o.disparador, o.base_texto) for m in muestras if referencia(m)])
@@ -2792,6 +2793,23 @@ def rasgos_y_ropa(etiquetas):
         (ropa if es_ropa else rasgos).append(t)
     rasgos = sin_ojos_repetidos(sin_colores_repetidos(sin_genericas(rasgos)))[:MAXIMO_RASGOS]
     return puntas_con_color(rasgos), sin_genericas(ropa)[:MAXIMO_ROPA]
+
+
+def flor_con_color(etiquetas, descripciones):
+    """«hair_flower» no dice el color: la flor roja de Mariya salía rosa en la muestra y el retrato (26-12-2026). El
+    etiquetador lo nombra solo en algunas imágenes; vale si está en dos o más y triplica al segundo color."""
+    if not any(clave(t) == "hair_flower" for t in etiquetas):
+        return etiquetas
+    colores = Counter()
+    for texto in descripciones:
+        suyas = {clave(t) for t in texto.split(",")}
+        if "hair_flower" in suyas:
+            colores.update(t for t in suyas if re.fullmatch(r"(?:%s)_flower" % "|".join(COLORES_ROPA), t))
+    orden = colores.most_common(2)
+    if not orden or orden[0][1] < 2 or len(orden) > 1 and orden[0][1] < 3 * orden[1][1]:
+        return etiquetas
+    color = orden[0][0].replace("_flower", "")
+    return [f"{color.replace('_', ' ')} hair flower" if clave(t) == "hair_flower" else t for t in etiquetas]
 
 
 MAXIMO_RASGOS, MAXIMO_ROPA = 18, 22   # la ropa prenda por prenda: blazer, moño, medias y calzado incluidos

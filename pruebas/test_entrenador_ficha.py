@@ -98,5 +98,15 @@ class Ficha(unittest.TestCase):
         self.assertEqual(["white_pantyhose", "blue_pants"], ropa)
 
 
+class FlorDelPelo(unittest.TestCase):
+    def test_la_flor_lleva_su_color(self):
+        con = ["1girl, hair_flower, red_flower"] * 9 + ["1girl, hair_flower"] * 27 + ["1girl, hair_flower, pink_flower"]
+        r = el.flor_con_color(["brown_hair", "hair_flower"], con)
+        self.assertEqual(r, ["brown_hair", "red hair flower"])
+        self.assertIn("red hair flower", el.rasgos_y_ropa(r)[0])
+        for dudoso in (["hair_flower, red_flower"], ["hair_flower, red_flower"] * 3 + ["hair_flower, pink_flower"] * 2, ["red_flower"] * 9):
+            self.assertEqual(el.flor_con_color(["hair_flower"], dudoso), ["hair_flower"])
+
+
 if __name__ == "__main__":
     unittest.main()
