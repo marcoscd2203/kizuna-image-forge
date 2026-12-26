@@ -4,7 +4,11 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026, 00:15): 1.6.245 + APK 2.78 instaladas y publicadas
+## 0. ÚLTIMO (26/12/2026): 1.6.246 + APK 2.79 compiladas, SIN instalar
+
+- La APK cambia de red sin rearmar la pantalla ni cerrarse (`Inicio.revisarRuta`, `Conexion.pedirFirme`, `pruebas/test_apk_red.py`). Falta el OK para instalar y la prueba del usuario.
+
+## 0. Anterior (26/12/2026, 00:15): 1.6.245 + APK 2.78 instaladas y publicadas
 
 - Colores del encendido en PC y APK: verde motor encendido, azul programa abierto con el motor apagado. El usuario los vio en el celular con la 2.78: bien.
 

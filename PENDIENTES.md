@@ -22,6 +22,13 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.246 + APK 2.79 (26-12-2026): cambio de Wi‑Fi a datos sin error; compilada, SIN instalar
+
+- [x] Causa: al cambiar de ruta, `Inicio.revisarRuta` rearmaba toda la pantalla; los pedidos viejos caían en `Imagenes` ya cerrado y la app se cerraba (`crash_RejectedExecutionException` en puente.log, 25-12 23:57). Además tardaba unos 10 s en elegir la ruta y mostraba el error crudo.
+- [x] Ahora cambia la dirección sin rearmar (`redCambiando`/`redLista`), repite lo que se cortó (`Conexion.pedirFirme`; lo que cambia algo en la PC, solo si no llegó a salir) y con datos prueba primero internet.
+- [x] `pruebas/test_apk_red.py` corre `Conexion.java` en la PC con el cambio simulado.
+- [ ] Instalarla y que el usuario cambie de red con la app abierta (ida y vuelta).
+
 ## 1.6.245 + APK 2.78 (26-12-2026): azul = programa abierto con el motor apagado
 
 - [x] PC: `PowerButton` verde (motor listo), azul (apagado o iniciando), rojo (falló o apagándose). `pruebas/test_boton_encendido.py`.
@@ -47,7 +54,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Sin sesión, el puente enciende el motor él mismo (no abre el programa, que no se vería). Al iniciar sesión, el puente de siempre lo releva: espera si está generando y, si el motor estaba encendido, abre el programa.
 - [x] Probado en esta PC con la tarea real: sesión 0, 200 por internet, motor con la RTX y relevo. `pruebas/test_puente_sin_sesion.py`; las 132 pruebas pasan.
 - [x] Reinicio real (26-12, dos arranques: 00:32 y 00:37): Windows abrió la sesión solo a los ~15 s, sin quedarse en la pantalla de inicio; el puente y el Funnel volvieron solos en menos de un minuto (público 200).
-- [ ] Tras un reinicio, entrar desde el celular con datos móviles (en esos dos arranques no quedó registrada ninguna visita del celular).
+- [x] Tras el reinicio, el celular entró con datos móviles (00:42, confirmado por el usuario y por el registro).
 - [ ] El caso «pantalla de inicio de sesión» solo se probó simulado (puente en sesión 0): en esta PC el reinicio no la muestra.
 - [ ] Sin sesión no se puede entrenar: los entrenamientos necesitan el programa abierto.
 - [x] Publicada con el OK del usuario (main, rama y tag en 30918c4).

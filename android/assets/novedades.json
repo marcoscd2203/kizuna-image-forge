@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.79",
+   "codigo": 279,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "De Wi‑Fi a datos móviles, sin errores",
+     "detalle": "Al cambiar de red con la app abierta, a veces aparecía un error o se cerraba. Ahora dice «Cambiando de red…», pasa sola a la otra dirección y seguís en la misma pantalla, sin perder lo que tenías abierto."
+    }
+   ]
+  },
+  {
    "version": "2.78",
    "codigo": 278,
    "fecha": "26-12-2026",

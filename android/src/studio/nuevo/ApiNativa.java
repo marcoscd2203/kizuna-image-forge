@@ -53,7 +53,7 @@ final class ApiNativa {
     void imagen(String ruta, Respuesta callback) {
         trabajos.execute(() -> {
             try {
-                byte[] bytes = conexion.pedir(ruta, null, null, 60_000_000);
+                byte[] bytes = conexion.pedirFirme(ruta, null, null, 60_000_000, 30000);
                 principal.post(() -> callback.terminar(null, bytes, null));
             } catch (Exception error) {
                 principal.post(() -> callback.terminar(null, null, error));
@@ -73,7 +73,7 @@ final class ApiNativa {
     private void ejecutar(String ruta, byte[] cuerpo, String tipo, int espera, Respuesta callback) {
         trabajos.execute(() -> {
             try {
-                byte[] bytes = conexion.pedir(ruta, cuerpo, tipo, 4_000_000, espera);
+                byte[] bytes = conexion.pedirFirme(ruta, cuerpo, tipo, 4_000_000, espera);
                 JSONObject json = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
                 principal.post(() -> callback.terminar(json, null, null));
             } catch (JSONException | IOException error) {

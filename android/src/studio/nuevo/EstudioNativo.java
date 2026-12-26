@@ -111,7 +111,7 @@ final class EstudioNativo extends FrameLayout {
     private boolean iniciado, iniciando, cerrado, sondeando;
     private boolean motorAntes, motorConocido;
     private long cambios = Long.MIN_VALUE, apkCodigo = -1;
-    private int fallos;
+    private int fallos, consulta;
     private int cantidadGenerar = 1;
     private boolean ocupado;
 
@@ -506,6 +506,7 @@ final class EstudioNativo extends FrameLayout {
     void error(Exception e) {
         String m = e == null ? null : e.getMessage();
         if (e instanceof org.json.JSONException) m = "La PC respondió algo inesperado.";
+        if (e instanceof Conexion.SinRed && Conexion.cambiando()) return;   // lo cuenta el estado de arriba
         capas.tostada(m == null || m.isEmpty() ? "No se pudo completar." : m, 4000);
         if (e instanceof Conexion.RespuestaError && ((Conexion.RespuestaError) e).estado == 401) sesionVencida();
     }
@@ -523,6 +524,7 @@ final class EstudioNativo extends FrameLayout {
         if (iniciando || cerrado) return;
         iniciando = true;
         Espera espera = new Espera(2, () -> {
+            if (cerrado) return;
             if (perfiles.length() == 0 || escenaDef.isEmpty() && tamanos.isEmpty()) { iniciando = false; consultarEstado(); return; }
             crear.datosBase();
             escena.pintar();
@@ -693,11 +695,14 @@ final class EstudioNativo extends FrameLayout {
         main.removeCallbacks(sondeo);
         if (cerrado || sondeando) return;
         sondeando = true;
+        int esta = ++consulta;
         api.get("/api/estado", (r, b, e) -> {
+            if (esta != consulta) return;   // salió por la red anterior: ya hay otra en camino
             sondeando = false;
             if (cerrado) return;
             if (e != null) {
                 fallos++;
+                if (fallos >= 2 && e instanceof Conexion.SinRed) inicio.buscarRuta();
                 estado = null;
                 pintarEstado(null, e.getMessage());
                 if (e instanceof Conexion.RespuestaError && ((Conexion.RespuestaError) e).estado == 401) sesionVencida();
@@ -739,6 +744,7 @@ final class EstudioNativo extends FrameLayout {
         boolean abierto = false;   // programa de PC abierto con el motor apagado: en azul
         String trans = transicionActual(e);
         if (trans != null && e != null) { color = Estilo.ORO; texto = "apagando".equals(trans) ? "Apagando el motor…" : "Motor iniciando…"; }
+        else if (e == null && Conexion.cambiando()) { color = Estilo.ORO; texto = "Cambiando de red…"; }
         else if (e == null) { color = Estilo.ERROR; texto = error == null ? "Sin conexión con la PC" : error; }
         else if (e.optBoolean("motor")) {
             color = Estilo.OK;
@@ -1598,6 +1604,20 @@ final class EstudioNativo extends FrameLayout {
     void estadoConexion(boolean conectado) {
         if (!conectado) pintarEstado(null, "Sin conexión con la PC");
         else consultarEstado();
+    }
+
+    void redCambiando() {
+        if (!cerrado) pintarEstado(null, null);
+    }
+
+    /** Ya hay ruta para la red nueva: consulta enseguida, sin esperar lo que quedó colgado en la anterior. */
+    void redLista() {
+        if (cerrado) return;
+        fallos = 0;
+        consulta++;
+        sondeando = false;
+        consultarEstado();
+        if (iniciado) cargarInfo(null);   // Ajustes muestra si va por Wi‑Fi o por internet
     }
 
     /** Cuenta callbacks y corre la acción cuando terminaron todos. */

@@ -30,9 +30,17 @@ final class Conexion {
     static final int PUERTO_FUNNEL = 10000;
     static final String PREFERENCIAS = "puente";
 
+    /** Mientras el teléfono pasa de una red a otra (Wi‑Fi ↔ datos) y se elige la ruta: hasta cuándo, en ms. */
+    private static volatile long cambiandoHasta;
+
     final SharedPreferences prefs;
+    private final android.net.ConnectivityManager redes;
+
+    /** Para las pruebas en la PC (pruebas/test_apk_red.py), sin Android. */
+    Conexion(SharedPreferences prefs) { this.prefs = prefs; redes = null; }
 
     Conexion(Context context) {
+        redes = context.getApplicationContext().getSystemService(android.net.ConnectivityManager.class);
         prefs = context.getApplicationContext().getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE);
         instalarCache(context.getApplicationContext());
     }
@@ -108,24 +116,49 @@ final class Conexion {
         }
     }
 
-    /** Elige la ruta que responde: primero el Wi‑Fi de casa, después la dirección remota. */
+    private static long ahora() { return System.nanoTime() / 1_000_000; }
+    /** Con tope: si la elección de ruta no termina, los pedidos dejan de esperarla. */
+    static void cambiando(boolean si) { cambiandoHasta = si ? ahora() + 20_000 : 0; }
+    static boolean cambiando() { return cambiandoHasta != 0 && ahora() < cambiandoHasta; }
+
+    /** Solo datos móviles: la PC de casa no se alcanza por su IP ni por difusión. Con VPN o Wi‑Fi, puede que sí. */
+    private boolean porDatos() {
+        if (redes == null) return false;
+        try {
+            android.net.NetworkCapabilities c = redes.getNetworkCapabilities(redes.getActiveNetwork());
+            return c != null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+                    && !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                    && !c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);
+        } catch (RuntimeException ignorada) {
+            return false;
+        }
+    }
+
+    /** Orden en que se prueban las rutas: con datos móviles, primero la de internet (la local tarda en fallar). */
+    static String[] orden(String local, String remota, String conPuerto, boolean datos) {
+        return datos && !remota.isEmpty() ? new String[]{remota, conPuerto, local} : new String[]{local, remota, conPuerto};
+    }
+
+    /** Elige la ruta que responde: primero el Wi‑Fi de casa, después la dirección remota; con datos, al revés. */
     String elegirRuta() {
         String codigo = codigo();
         if (codigo.isEmpty()) return null;
         String local = ip().isEmpty() ? "" : "http://" + ip() + ":" + PUERTO;
         String remota = remota();
-        String[] rutas = {local, remota, conPuertoFunnel(remota)};
+        String conPuerto = conPuertoFunnel(remota);
+        boolean datos = porDatos();
+        String[] rutas = orden(local, remota, conPuerto, datos);
         int ultimo = 0;
         for (String ruta : rutas) {
             if (ruta.isEmpty()) continue;
             int estado = comprobar(ruta, codigo, ruta == local ? 1800 : 5000);
             if (estado == 200) {
-                if (ruta == rutas[2]) guardarRemota(ruta);   // faltaba el puerto: queda corregida
+                if (ruta == conPuerto) guardarRemota(ruta);   // faltaba el puerto: queda corregida
                 usarBase(ruta);
                 return ruta;
             }
             if (estado == 401 || estado == 429) ultimo = estado;
-            if (ruta == local && estado == 0) {
+            if (ruta == local && estado == 0 && !datos) {
                 // La IP de la PC pudo cambiar en el Wi‑Fi: la busca por difusión antes de salir a internet.
                 String nueva = buscarDeNuevo(codigo);
                 if (nueva != null) return nueva;
@@ -149,6 +182,45 @@ final class Conexion {
             }
         }
         return null;
+    }
+
+    /** No se llegó a la PC o se cortó a mitad de camino. El mensaje es para mostrar; el detalle queda en la causa. */
+    static final class SinRed extends IOException {
+        /** El pedido no llegó a salir: se puede repetir sin riesgo de hacerlo dos veces. */
+        final boolean sinEnviar;
+        SinRed(IOException causa) {
+            super(causa instanceof SocketTimeoutException ? "La PC tardó demasiado en responder. Probá de nuevo."
+                    : "Se cortó la conexión con la PC. Probá de nuevo.", causa);
+            sinEnviar = causa instanceof java.net.ConnectException || causa instanceof java.net.NoRouteToHostException
+                    || causa instanceof java.net.UnknownHostException;
+        }
+    }
+
+    /** Como «pedir», pero si la red cambió en el medio (Wi‑Fi ↔ datos) espera la ruta nueva y lo repite una vez.
+     *  Lo que cambia algo en la PC se repite solo si no llegó a salir. */
+    byte[] pedirFirme(String ruta, byte[] cuerpo, String tipo, int limite, int espera) throws IOException {
+        String base = base();
+        try {
+            return pedir(ruta, cuerpo, tipo, limite, espera);
+        } catch (SinRed corte) {
+            if (cuerpo != null && !corte.sinEnviar || !esperarRuta(base)) throw corte;
+            return pedir(ruta, cuerpo, tipo, limite, espera);
+        }
+    }
+
+    /** El corte puede llegar antes que el aviso de Android: da un segundo y después espera a que se elija la ruta.
+     *  Devuelve si hay algo nuevo para probar. */
+    private boolean esperarRuta(String antes) {
+        long limite = ahora() + 1000;
+        boolean cambio = false;
+        while (base().equals(antes)) {
+            boolean ahoraCambia = cambiando();
+            if (cambio && !ahoraCambia) return true;   // se revisó y la ruta sigue siendo la misma
+            cambio |= ahoraCambia;
+            if (!cambio && ahora() > limite) return false;
+            try { Thread.sleep(100); } catch (InterruptedException fin) { Thread.currentThread().interrupt(); return false; }
+        }
+        return true;
     }
 
     /** Pide algo al puente con el código guardado. */
@@ -186,7 +258,7 @@ final class Conexion {
                 byte[] bloque = new byte[65536];
                 int leidos;
                 while ((leidos = entrada.read(bloque)) != -1) {
-                    if (datos.size() + leidos > limite) throw new IOException("Respuesta demasiado grande.");
+                    if (datos.size() + leidos > limite) throw new Demasiado();
                     datos.write(bloque, 0, leidos);
                 }
                 return datos.resultado();
@@ -195,10 +267,17 @@ final class Conexion {
             // la reutiliza (sin otro saludo TCP ni TLS, lo que más pesa por internet).
         } catch (RespuestaError error) {
             throw error;
-        } catch (IOException | RuntimeException error) {
+        } catch (Demasiado | RuntimeException error) {
             conexion.disconnect();
             throw error;
+        } catch (IOException error) {
+            conexion.disconnect();
+            throw new SinRed(error);   // nunca el texto crudo de Java («Failed to connect to /192.168…»)
         }
+    }
+
+    private static final class Demasiado extends IOException {
+        Demasiado() { super("Respuesta demasiado grande."); }
     }
 
     /** Evita la copia extra de toByteArray cuando Content-Length permitió reservar el tamaño exacto. */

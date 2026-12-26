@@ -28,7 +28,6 @@ import java.util.Map;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 import org.json.JSONArray;
@@ -62,7 +61,9 @@ public final class Inicio extends Activity {
     private static final String RED_LOCAL = "android.permission.ACCESS_LOCAL_NETWORK";
 
     private final Handler principal = new Handler(Looper.getMainLooper());
-    private final ExecutorService trabajos = Executors.newFixedThreadPool(3);
+    private final ExecutorService trabajos = new java.util.concurrent.ThreadPoolExecutor(3, 3, 0,
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+            new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());   // con la pantalla cerrada, lo que llega tarde se descarta
     private Conexion conexion;
     private ApiNativa apiNativa;
     private Consumer<byte[]> fotoPersonaje;
@@ -72,7 +73,9 @@ public final class Inicio extends Activity {
     private FrameLayout raiz;
     private EstudioNativo estudioNativo;
     private volatile String pagina = "";
-    private volatile boolean conectando;
+    private volatile boolean conectando, revisando;
+    private volatile Network redActual;
+    private boolean revisarOtraVez;   // solo en el hilo principal
     private String destino;
     private final Runnable revisarRed = this::revisarRuta;
 
@@ -232,6 +235,7 @@ public final class Inicio extends Activity {
                 getSystemService(ConnectivityManager.class).unregisterNetworkCallback(red);
             } catch (RuntimeException ignorada) { }
         }
+        principal.removeCallbacks(revisarRed);
         trabajos.shutdownNow();
         super.onDestroy();
     }
@@ -531,8 +535,18 @@ public final class Inicio extends Activity {
         ConnectivityManager manager = getSystemService(ConnectivityManager.class);
         if (manager == null) return;
         red = new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) { programarRevision(); }
-            @Override public void onLost(Network network) { programarRevision(); }
+            @Override public void onAvailable(Network network) {
+                boolean otra = redActual != null && !network.equals(redActual) || redPerdida;
+                redActual = network;
+                redPerdida = false;
+                if (otra) avisarCambio();
+                programarRevision();
+            }
+            @Override public void onLost(Network network) {
+                redPerdida = true;
+                avisarCambio();
+                programarRevision();
+            }
         };
         try {
             manager.registerDefaultNetworkCallback(red);
@@ -541,12 +555,25 @@ public final class Inicio extends Activity {
         }
     }
 
-    private void programarRevision() {
-        principal.removeCallbacks(revisarRed);
-        principal.postDelayed(revisarRed, 1500);
+    private volatile boolean redPerdida;
+
+    /** Empezó un cambio de red: los pedidos esperan la ruta nueva en vez de mostrar un error. */
+    private void avisarCambio() {
+        if (!pagina.startsWith("http")) return;
+        Conexion.cambiando(true);
+        principal.post(() -> { if (estudioNativo != null) estudioNativo.redCambiando(); });
     }
 
-    /** Al cambiar de red (Wi‑Fi de casa ↔ datos) vuelve a elegir la ruta y recarga si cambió. */
+    /** El sondeo falla seguido sin aviso de Android (la PC cambió de IP, el Wi‑Fi quedó sin salida): busca otra ruta. */
+    void buscarRuta() { principal.post(revisarRed); }
+
+    void programarRevision() {
+        principal.removeCallbacks(revisarRed);
+        principal.postDelayed(revisarRed, 600);
+    }
+
+    /** Al cambiar de red (Wi‑Fi de casa ↔ datos) vuelve a elegir la ruta. La pantalla no se rearma: sigue
+     *  donde estaba, con la dirección nueva (rearmarla perdía lo abierto y los pedidos viejos cerraban la app). */
     private void revisarRuta() {
         if (!conexion.vinculada() || conectando) return;
         String actual = pagina;
@@ -555,14 +582,24 @@ public final class Inicio extends Activity {
             return;
         }
         if (actual.startsWith("nativa://")) return;
-        String antes = conexion.base();
-        trabajos.execute(() -> {
-            String ruta = conexion.elegirRuta();
-            if (ruta != null && ruta.startsWith("http") && !ruta.equals(antes)) conectar();
-            else if (ruta == null && !pagina.startsWith("nativa://")) {
-                principal.post(() -> { if (estudioNativo != null) estudioNativo.estadoConexion(false); });
-            }
-        });
+        if (revisando) { revisarOtraVez = true; return; }   // la red volvió a cambiar mientras elegía
+        revisando = true;
+        // En un hilo propio: los de trabajo pueden estar esperando justamente esta ruta.
+        new Thread(() -> {
+            String ruta = null;
+            try { ruta = conexion.elegirRuta(); } catch (RuntimeException ignorada) { }
+            String elegida = ruta;
+            principal.post(() -> {
+                revisando = false;
+                if (revisarOtraVez) { revisarOtraVez = false; revisarRuta(); return; }
+                if (!redPerdida) Conexion.cambiando(false);
+                if (estudioNativo == null || !pagina.startsWith("http")) return;
+                if (elegida != null && elegida.startsWith("http")) {
+                    pagina = elegida + "/movil/";
+                    estudioNativo.redLista();
+                } else if (!redPerdida) estudioNativo.estadoConexion(false);
+            });
+        }, "elegir-ruta").start();
     }
 
     // Avisos ----------------------------------------------------------------------------------
@@ -786,7 +823,7 @@ public final class Inicio extends Activity {
         if (local != 200 && lejos != 200) {
             return salida.put("error", remota.isEmpty()
                     ? "La PC no responde. Revisá que esté prendida y en el mismo Wi‑Fi. Fuera de casa hace falta la dirección por internet."
-                    : "La PC no responde ni por el Wi‑Fi ni por internet. Revisá que esté prendida y que la dirección sea la de la PC, con el puerto (:10000).");
+                    : "La PC no responde ni por el Wi‑Fi ni por internet. Revisá que esté prendida y que la dirección sea la que muestra el programa.");
         }
         conexion.guardar(ip, codigo, nombre);
         conexion.guardarRemota(remota);

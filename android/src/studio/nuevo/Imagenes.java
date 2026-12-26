@@ -20,7 +20,7 @@ final class Imagenes {
     private final java.util.concurrent.ThreadPoolExecutor hilos = new java.util.concurrent.ThreadPoolExecutor(4, 4, 30,
             java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingDeque<Runnable>() {
                 @Override public boolean offer(Runnable r) { return offerFirst(r); }
-            });
+            }, new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());   // ya cerrado: se descarta, no cierra la app
     private final HashMap<String, Pedido> enCurso = new HashMap<>();
     private final LruCache<String, Bitmap> cache;
     /** Último uso de cada entrada de la caché (solo en el hilo principal). */
@@ -117,7 +117,7 @@ final class Imagenes {
             if (!sigue[0]) return;
             Bitmap res = null;
             try {
-                byte[] datos = conexion.pedir(p.ruta, null, null, 60_000_000);
+                byte[] datos = conexion.pedirFirme(p.ruta, null, null, 60_000_000, 30000);
                 try { res = decodificar(datos, limite); }
                 catch (OutOfMemoryError sinMemoria) {
                     // Sin memoria: se vacía la caché (en el hilo principal) y se reintenta una vez.
