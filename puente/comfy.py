@@ -105,8 +105,8 @@ class Comfy:
                 if isinstance(job, dict) and isinstance(job.get("id"), str) and isinstance(job.get("ids"), list):
                     job["imagenes"] = [slashed(image) for image in job.get("imagenes") or []]
                     self.recent[job["id"]] = job
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass   # dañado o con otra forma: empieza sin lotes, en vez de no abrir el puente
 
     def gallery_path(self, job_id=None, index=None):
         """Ruta en la galería (relativa a output/AnimeStudioNuevo) de una imagen de un lote."""

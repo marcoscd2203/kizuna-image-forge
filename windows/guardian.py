@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 MARCA = "cierre-limpio.txt"
+MARCA_PUENTE = "cierre-limpio-puente.txt"
 TAREA = "Kizuna Image Forge"
 
 
@@ -18,10 +19,14 @@ def _ps(texto):
     return "'" + str(texto).replace("'", "''") + "'"
 
 
-def script(pid, datos, traspaso, exe):
+def script(pid, datos, traspaso, exe, solo_puente=False):
     log = Path(datos) / "guardian.log"
+    que = "el puente" if solo_puente else "el programa"
+    abrir = (f" Start-Process -FilePath {_ps(exe)} -ArgumentList '--solo-puente' -WindowStyle Hidden" if solo_puente else
+             f" schtasks /Run /TN {_ps(TAREA)} | Out-Null;"
+             f" if ($LASTEXITCODE -ne 0) {{ Start-Process -FilePath {_ps(exe)} -ArgumentList '--bandeja' }}")
     return (
-        f"$p={int(pid)}; $log={_ps(log)}; $marca={_ps(Path(datos) / MARCA)}; $traspaso={_ps(traspaso)};"
+        f"$p={int(pid)}; $log={_ps(log)}; $marca={_ps(Path(datos) / (MARCA_PUENTE if solo_puente else MARCA))}; $traspaso={_ps(traspaso)};"
         " function Anotar($t) { Add-Content -LiteralPath $log -Encoding UTF8"
         " -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' · ' + $t) };"
         " try { Wait-Process -Id $p -ErrorAction Stop } catch {};"
@@ -33,37 +38,35 @@ def script(pid, datos, traspaso, exe):
         " Anotar \"pid $p cerrado durante una actualización: no se relanza\"; exit };"
         " $desde = (Get-Date).AddMinutes(-15); $n = 0;"
         " foreach ($l in @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)) {"
-        " if ($l -like '*relanza el programa*') { try {"
+        f" if ($l -like '*relanza {que}*') {{ try {{"
         " if ([datetime]::ParseExact($l.Substring(0,19),'yyyy-MM-dd HH:mm:ss',$null) -gt $desde) { $n++ } } catch {} } };"
         " if ($n -ge 3) { Anotar \"pid $p se cayó otra vez: tres relanzamientos en 15 minutos, no se insiste\"; exit };"
-        " Anotar \"pid $p se cerró sin pasar por la salida: relanza el programa\";"
-        f" schtasks /Run /TN {_ps(TAREA)} | Out-Null;"
-        f" if ($LASTEXITCODE -ne 0) {{ Start-Process -FilePath {_ps(exe)} -ArgumentList '--bandeja' }}"
+        f" Anotar \"pid $p se cerró sin pasar por la salida: relanza {que}\";" + abrir
     )
 
 
-def iniciar(datos):
+def iniciar(datos, solo_puente=False):
     """Deja el guardián esperando a este proceso. Solo en el programa instalado (no al correr desde el código)."""
     if os.name != "nt" or not getattr(sys, "frozen", False):
         return False
     from windows import actualizador
     try:
-        marca = Path(datos) / MARCA
+        marca = Path(datos) / (MARCA_PUENTE if solo_puente else MARCA)
         if marca.is_file():
             marca.unlink()
     except OSError:
         pass
     codigo = base64.b64encode(script(os.getpid(), datos, actualizador.downloads_folder() / "traspaso.log",
-                                     sys.executable).encode("utf-16-le")).decode()
+                                     sys.executable, solo_puente).encode("utf-16-le")).decode()
     comando = ("powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass "
                f"-EncodedCommand {codigo}")
     return actualizador._launch_outside_job(comando, Path(datos))
 
 
-def cierre_limpio(datos):
+def cierre_limpio(datos, solo_puente=False):
     """La salida normal (cerrar, bandeja → salir, actualizar): el guardián no relanza."""
     try:
-        (Path(datos) / MARCA).write_text(str(os.getpid()), encoding="utf-8")
+        (Path(datos) / (MARCA_PUENTE if solo_puente else MARCA)).write_text(str(os.getpid()), encoding="utf-8")
     except OSError:
         pass
 

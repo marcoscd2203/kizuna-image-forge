@@ -9,13 +9,14 @@ import re
 import threading
 import time
 from pathlib import Path
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 
 from puente.danbooru import CHARACTER, DanbooruError, lookup, name_guesses, to_tag
 from puente.escena import _clothing, is_trait
 from puente.etiquetas import split
 
-ERRORES = (DanbooruError, HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, TypeError, AttributeError)
+ERRORES = (DanbooruError, HTTPError, URLError, HTTPException, TimeoutError, OSError, ValueError, KeyError, TypeError, AttributeError)
 VIGENCIA = 60 * 86400
 MAXIMO = 400
 PARTE_RASGO, PARTE_ROPA = 0.3, 0.2   # parte de sus imágenes a solas que lleva la etiqueta

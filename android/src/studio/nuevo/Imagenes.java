@@ -55,7 +55,7 @@ final class Imagenes {
 
     Imagenes(Conexion conexion) {
         this.conexion = conexion;
-        int kb = (int) (Runtime.getRuntime().maxMemory() / 1024 / 6);
+        int kb = (int) (Runtime.getRuntime().maxMemory() / 1024 / Reparador.partes);
         cache = new LruCache<String, Bitmap>(kb) {
             @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount() / 1024; }
             @Override protected void entryRemoved(boolean desalojo, String k, Bitmap viejo, Bitmap nuevo) {

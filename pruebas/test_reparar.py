@@ -91,6 +91,78 @@ class Datos(Base):
         self.assertTrue((self.datos / "respaldo-auto/buenos/personajes-6-fichas.json").is_file())
 
 
+class CadaArchivo(Base):
+    """Cada archivo de datos, dañado de cada forma, sin copia y con copia: el puente nunca contesta 500 ni pierde fichas."""
+    FORMAS = {"vacío": b"", "en cero": b"\0" * 90, "cortado": b'{"a": [1, ', "otra cosa": b"\xff\xfe<html>", "lista": b"[1, 2]",
+              "número": b"7", "nulo": b"null"}
+    NOMBRES = ("personajes.json", "movil.json", "crear.json", "lotes.json", "escena_personal.json", "ajustes.json", "gemini.json",
+               "autocontrol.json", "sin_guardar.json", "entrenamientos/cola.json", "entrenamientos/ajustes.json")
+    RUTAS = ("/api/personajes", "/api/estado", "/api/escena", "/api/galeria", "/api/movil", "/api/entrenar/estado", "/api/info",
+             "/api/reparar")
+
+    def test_todas_las_formas(self):
+        buenos = {n: (b"{}" if n != "personajes.json" else (self.datos / n).read_bytes()) for n in self.NOMBRES}
+        (self.datos / "entrenamientos").mkdir(exist_ok=True)
+        for forma, crudo in self.FORMAS.items():
+            for n, bueno in buenos.items():
+                (self.datos / n).write_bytes(bueno)
+            reparar.revisar_datos(self.datos)
+            for n in self.NOMBRES:
+                if n == "personajes.json" and forma == "lista":
+                    continue   # una lista es su forma sana
+                (self.datos / n).write_bytes(crudo)
+            reparar.antes_de_abrir(self.datos)
+            for n, bueno in buenos.items():
+                with self.subTest(forma=forma, archivo=n):
+                    self.assertEqual((self.datos / n).read_bytes(), bueno)
+            for n in self.NOMBRES[1:]:      # y dañado con el programa abierto, sin que haya pasado la revisión
+                (self.datos / n).write_bytes(crudo)
+            with bridge(port=0, library=Library(self.datos), discovery_port=0) as s:
+                for ruta in self.RUTAS:
+                    with self.subTest(forma=forma, ruta=ruta):
+                        self.assertNotEqual(Puente.pedir(self, s.server_address[1], ruta)[0], 500)
+
+
+class Arranque(Base):
+    def test_la_ventana_que_no_abre_aparta_lo_que_se_rehace(self):
+        (self.datos / "crear.json").write_text("{}", encoding="utf-8")
+        ini = self.datos / "preferencias.ini"
+        ini.write_text("[disposicion]\nventana=x\nbarra=y\n\n[movil]\ncodigo=1\n", encoding="utf-8")
+        self.assertEqual(reparar.arranque_fallido(self.datos), 1)
+        self.assertFalse((self.datos / "crear.json").exists())
+        self.assertEqual(ini.read_text(encoding="utf-8"), "[movil]\ncodigo=1\n")
+        self.assertEqual(reparar.arranque_fallido(self.datos), 2)
+        self.assertTrue((self.datos / "personajes.json").is_file())
+        import time
+        self.assertEqual(reparar.arranque_fallido(self.datos, time.time() + 3600), 1)
+
+    def test_el_mismo_error_en_cadena_se_anota_una_vez(self):
+        r = reparar.Reparador(self.lib)
+        with patch.object(reparar, "REPETIDOS", reparar.Repetidos()):
+            for _ in range(411):
+                try:
+                    None.get("x")
+                except AttributeError as error:
+                    r.anotar("lista", error)
+        self.assertEqual((self.datos / "errores.log").read_text(encoding="utf-8").count("Traceback"), 1)
+
+    def test_una_direccion_rara_no_tumba_la_preparacion(self):
+        import http.client
+        from puente import medidas, personaje_web
+        for modulo in (medidas, personaje_web):
+            self.assertTrue(issubclass(http.client.InvalidURL, modulo.ERRORES))
+            self.assertTrue(issubclass(http.client.IncompleteRead, modulo.ERRORES))
+
+    def test_miniatura_a_medio_escribir(self):
+        import os
+        self.lib.thumbs.mkdir(parents=True, exist_ok=True)
+        rota = self.lib.thumbs / "a.jpg"
+        rota.write_bytes(b"")
+        os.utime(rota, (1, 1))
+        self.assertEqual(len(reparar.Reparador(self.lib).miniaturas()[0]), 1)
+        self.assertFalse(rota.exists())
+
+
 class Motor(Base):
     def setUp(self):
         super().setUp()
@@ -218,6 +290,46 @@ class Puente(Base):
             codigo, r = self.pedir(s.server_address[1], "/api/reparar", {"a_fondo": True})
         self.assertEqual(codigo, 200)
         self.assertIn("lotes.json", " ".join(r["reparado"]))
+
+    def test_el_puente_que_se_detuvo_vuelve_a_atender(self):
+        with bridge(port=0, library=self.lib, discovery_port=0) as s:
+            puerto = s.server_address[1]
+            s.shutdown()                                   # murió el hilo que atiende
+            s.reparador._puente[2]["servidor"].join(5)
+            self.assertIn("volvió a atender", s.reparador.puente_vivo()[0][0])
+            self.assertEqual(self.pedir(puerto, "/api/reparar")[0], 200)
+            with patch.object(reparar.Reparador, "_contesta", return_value=False), patch.object(reparar.time, "sleep"):
+                self.assertIn("se reinició", s.reparador.puente_vivo()[0][0])   # colgado: puerto nuevo, misma dirección
+            self.assertEqual(s.server_address[1], puerto)
+            self.assertEqual(self.pedir(puerto, "/api/reparar")[0], 200)
+            self.assertEqual(s.reparador.puente_vivo(), ([], []))
+
+    def test_la_conexion_por_internet_trabada_se_reinicia(self):
+        pasos = []
+        conector = SimpleNamespace(querido=True, estado={"estado": "error"}, detener=lambda: pasos.append("no"), iniciar=lambda: pasos.append("si"))
+        r = reparar.Reparador(self.lib)
+        r.conector = conector
+        with patch.object(r, "_hay_internet", return_value=False) as red:
+            r.conexion_internet()
+            r._conector_mal -= reparar.CADA
+            r.conexion_internet()
+            self.assertEqual(pasos, [])                    # sin internet en la casa no es culpa suya
+            red.return_value = True
+            self.assertEqual(len(r.conexion_internet()[0]), 1)
+            self.assertEqual(pasos, ["no", "si"])
+            conector.estado = {"estado": "esperando", "enlace": "x"}
+            self.assertEqual((r.conexion_internet()[0], pasos), ([], ["no", "si"]))
+            conector.estado, r._url_vista = {"estado": "activo", "url": "https://x"}, -9999
+            with patch.object(r, "_abre", return_value=True):
+                self.assertEqual(r.conexion_internet(), ([], []))
+
+    def test_el_guardian_del_puente_solo(self):
+        from windows import guardian
+        texto = guardian.script(1, self.datos, self.datos / "t.log", "C:/k.exe", solo_puente=True)
+        self.assertIn("--solo-puente", texto)
+        self.assertNotIn("schtasks", texto)
+        self.assertIn("relanza el puente", texto)
+        self.assertIn("schtasks", guardian.script(1, self.datos, self.datos / "t.log", "C:/k.exe"))
 
     def test_una_revision_que_falla_no_frena_a_las_demas(self):
         r = reparar.Reparador(self.lib)

@@ -91,10 +91,6 @@ def ensure_apk(sdk, jdk):
     before = built_info()
     if apk_al_dia(before):
         print(f"APK {before.get('version')} ({before.get('codigo')}) sin cambios desde la última compilación: se reusa.")
-        # por contenido: dos versiones seguidas pueden pesar lo mismo (les pasó a la 2.72 y la 2.73)
-        publicada = PUBLICADA / "KizunaImageForge.apk"
-        if not publicada.is_file() or publicada.read_bytes() != (DIST / "android" / "KizunaImageForge.apk").read_bytes():
-            publish_apk()
         return
     android(sdk, jdk)
     after = built_info()
@@ -498,6 +494,7 @@ def instalar_local(esperar=600):
     while time.time() < limite:
         time.sleep(2)
         if version_pc_instalada() == VERSION:
+            publish_apk()
             print(f"Instalada la {VERSION} ({time.time() - inicio:.0f} s).")
             return
     print(f"Todavía no se instaló la {VERSION} (¿se está generando o entrenando?): el programa la instala al quedar libre.")
@@ -685,7 +682,7 @@ def android(sdk, jdk):
                     "guia": guia_hash()}, ensure_ascii=False),
         encoding="utf-8")
     print(f"APK {version} (código {code}): {output / 'KizunaImageForge.apk'}")
-    publish_apk()
+    # Compilar no se la ofrece al celular: eso lo hace instalar_local, con la PC ya en esa versión (26-12-2026).
     anotar_version("apk")
 
 if __name__ == "__main__":

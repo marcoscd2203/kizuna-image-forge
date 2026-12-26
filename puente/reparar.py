@@ -6,6 +6,7 @@ falla y con el botón «Reparar todo» de la PC o de la app. Reglas: nada del us
 propio código no lo puede reescribir: el puente contesta igual, queda anotado en errores.log y se ve en el informe."""
 import json
 import os
+import re
 import shutil
 import struct
 import time
@@ -26,7 +27,7 @@ def _buenos(datos):
     return Path(datos) / CARPETA / "buenos"
 
 
-def _sano(ruta):
+def _sano(ruta, copia=None):
     """El contenido si el archivo se puede leer; None si está dañado. OSError si no se deja abrir (ocupado)."""
     crudo = Path(ruta).read_bytes()
     if ruta.suffix == ".ini":
@@ -37,6 +38,12 @@ def _sano(ruta):
         return None
     if ruta.name == "personajes.json" and not isinstance(leido, list):
         return None
+    if copia is not None and copia.is_file():   # se lee, pero ya no es lo que era: una lista donde iba un objeto
+        try:
+            if type(json.loads(copia.read_bytes().decode("utf-8-sig"))) is not type(leido):
+                return None
+        except (OSError, ValueError):
+            pass
     return crudo
 
 
@@ -61,9 +68,9 @@ def restaurar(ruta, datos):
     """Vuelve un archivo dañado a su última copia buena. Devuelve qué hizo, o "" si estaba bien."""
     ruta, datos = Path(ruta), Path(datos)
     falta = not ruta.is_file()
-    if falta and ruta.name != "personajes.json" or not falta and _sano(ruta) is not None:
-        return ""
     copias = [_buenos(datos) / _nombre(ruta, datos)]
+    if falta and ruta.name != "personajes.json" or not falta and _sano(ruta, copias[0]) is not None:
+        return ""
     if ruta.name == "personajes.json":
         copias += sorted(datos.glob("personajes.json.antes-*"), key=lambda p: p.stat().st_mtime, reverse=True)
     for copia in copias:
@@ -120,6 +127,72 @@ def revisar_datos(datos):
     return hecho
 
 
+REGENERABLES = ("crear.json", "lotes.json", "consulta-medidas.json", "entrenamientos/actual.json")
+
+
+def arranque_fallido(datos, ahora=None):
+    """La ventana no se pudo armar. Aparta lo que se rehace solo y pudo causarlo, y dice cuántas veces seguidas pasó
+    (en 15 minutos). El 9-12-2026 un dato que faltaba dejó el programa sin abrir 411 veces."""
+    datos, ahora = Path(datos), ahora or time.time()
+    marca = datos / CARPETA / "arranques.txt"
+    try:
+        veces = [float(v) for v in marca.read_text(encoding="utf-8").split() if ahora - float(v) < VENTANA]
+    except (OSError, ValueError):
+        veces = []
+    veces.append(ahora)
+    try:
+        _escribir(marca, " ".join(map(str, veces)).encode())
+        for nombre in REGENERABLES:
+            if (datos / nombre).is_file():
+                _apartar(datos / nombre, datos)
+                (datos / nombre).unlink()
+        ini = datos / "preferencias.ini"
+        if ini.is_file():   # la disposición de la ventana vuelve a la original; lo demás queda
+            _apartar(ini, datos)
+            texto = ini.read_bytes().decode("utf-8", "surrogateescape")
+            _escribir(ini, re.sub(r"(?ms)^\[disposicion\]\r?\n.*?(?=^\[|\Z)", "", texto).encode("utf-8", "surrogateescape"))
+    except OSError:
+        pass
+    return len(veces)
+
+
+class Repetidos:
+    """Un error que se repite sin parar (un temporizador, una lista que se redibuja) se anota una vez cada diez minutos,
+    con la cuenta."""
+    def __init__(self, cada=600):
+        self.cada, self.vistos, self.lock = cada, {}, Lock()
+
+    def anotar(self, clave):
+        """None si ya está anotado hace poco; si no, cuántas veces se calló desde la última vez."""
+        with self.lock:
+            ahora = time.monotonic()
+            ultima, calladas = self.vistos.get(clave, (None, 0))
+            if ultima is not None and ahora - ultima < self.cada:
+                self.vistos[clave] = (ultima, calladas + 1)
+                return None
+            if len(self.vistos) > 200:
+                self.vistos.clear()
+            self.vistos[clave] = (ahora, 0)
+            return calladas
+
+
+REPETIDOS = Repetidos()
+ACTIVO = None   # el Reparador del programa abierto: los errores de cualquier hilo le avisan
+
+
+def clave_de(error):
+    """La misma falla: mismo tipo y mismo lugar del código."""
+    pila = traceback.extract_tb(getattr(error, "__traceback__", None))
+    return f"{type(error).__name__}:{pila[-1].filename}:{pila[-1].lineno}" if pila else repr(error)[:200]
+
+
+def avisar(donde):
+    """Un error sin atrapar en cualquier hilo del programa: se revisa todo aparte, sin frenar la ventana."""
+    reparador = ACTIVO
+    if reparador is not None and time.monotonic() - reparador._ultima > SEGUIDO:
+        Thread(target=reparador.reparar, args=(donde,), daemon=True).start()
+
+
 def antes_de_abrir(datos):
     """Antes de leer nada: tras un corte de luz los archivos pueden quedar en cero (y con ellos el código del celular)."""
     try:
@@ -167,6 +240,9 @@ class Reparador:
         self.historial = []
         self._loras = {}
         self._reinicios, self._mudo_desde, self._ultima = [], None, 0.0
+        self.conector = None    # la conexión por internet propia: la pone quien abre el puente
+        self._puente, self._sin_respuesta = None, 0
+        self._conector_mal, self._url_vista = None, 0.0
 
     # Revisiones: cada una devuelve (lo reparado, lo que necesita al usuario) --------------------------------
     def datos_sanos(self):
@@ -208,6 +284,114 @@ class Reparador:
             motor.stop()
         motor.start(*ultimo)
         return [f"El motor {motivo}: se volvió a encender"], []
+
+    # El puente móvil: por ahí entra el celular ---------------------------------------------------------------
+    def vigilar_puente(self, server, partes, hilos, detenido):
+        self._puente = (server, partes, hilos, detenido)
+
+    def puente_vivo(self):
+        """Servidor y detección en la red. Si un hilo murió se levanta; si el servidor no contesta, se abre de nuevo su puerto."""
+        if not self._puente or self._puente[3]():
+            return [], []
+        server, partes, hilos, detenido = self._puente
+        hecho, textos = [], {"servidor": "El puente móvil se había detenido: volvió a atender",
+                             "deteccion": "La detección de la PC en la red se había detenido: volvió"}
+        for nombre, crear in partes.items():
+            if not hilos[nombre].is_alive() and not detenido():
+                hilos[nombre] = crear()
+                hilos[nombre].start()
+                hecho.append(textos[nombre])
+        if self._contesta(server):
+            self._sin_respuesta = 0
+            return hecho, []
+        self._sin_respuesta += 1
+        if self._sin_respuesta < 2:   # una vez puede ser la PC muy ocupada
+            time.sleep(2)
+            return hecho + self.puente_vivo()[0], []
+        self._sin_respuesta = 0
+        if detenido():
+            return hecho, []
+        cierre = Thread(target=server.shutdown, daemon=True)
+        cierre.start()
+        cierre.join(5)
+        server.socket.close()
+        import socket
+        server.socket = socket.socket(server.address_family, server.socket_type)
+        for _ in range(10):
+            try:
+                server.server_bind()
+                server.server_activate()
+                break
+            except OSError:
+                time.sleep(0.5)
+        else:
+            return hecho, ["El puente móvil no puede abrir su puerto: cerrá y abrí el programa."]
+        hilos["servidor"] = partes["servidor"]()
+        hilos["servidor"].start()
+        return [*hecho, "El puente móvil no contestaba: se reinició"], []
+
+    @staticmethod
+    def _contesta(server):
+        import http.client
+        conexion = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        try:
+            conexion.request("GET", "/", headers={"User-Agent": "reparador"})
+            return conexion.getresponse().status > 0
+        except (OSError, http.client.HTTPException):
+            return False
+        finally:
+            conexion.close()
+
+    def conexion_internet(self):
+        """La conexión propia para usar la app fuera de casa: si quedó en error, conectando sin fin o su dirección no
+        responde, se reinicia. Si espera que el usuario inicie sesión, no se toca."""
+        conector = self.conector
+        if conector is None or not getattr(conector, "querido", False):
+            return [], []
+        estado, ahora = conector.estado, time.monotonic()
+        tipo = estado.get("estado")
+        if estado.get("enlace") and tipo != "activo":
+            return [], ["La conexión por internet espera un paso tuyo: abrila en Ajustes, Celular."]
+        if tipo == "activo":
+            url = str(estado.get("url") or "")
+            if not url or ahora - self._url_vista < 900 and self._conector_mal is None:
+                return [], []
+            self._url_vista = ahora
+            if self._abre(url):
+                self._conector_mal = None
+                return [], []
+        if self._conector_mal is None:
+            self._conector_mal = ahora
+            return [], []
+        if ahora - self._conector_mal < CADA - 30 or not self._hay_internet():
+            return [], []   # recién empieza, o la que falta es la conexión de la casa
+        self._conector_mal = None
+        conector.detener()
+        conector.iniciar()
+        return ["La conexión por internet del celular no respondía: se reinició"], []
+
+    @staticmethod
+    def _abre(url):
+        import urllib.error
+        import urllib.request
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "reparador"}), timeout=12).close()
+            return True
+        except urllib.error.HTTPError as error:
+            return error.code < 500
+        except (OSError, ValueError):
+            return False
+
+    @staticmethod
+    def _hay_internet():
+        import socket
+        for destino in (("1.1.1.1", 443), ("8.8.8.8", 53)):
+            try:
+                socket.create_connection(destino, timeout=4).close()
+                return True
+            except OSError:
+                continue
+        return False
 
     def disco(self):
         hecho, falta = [], []
@@ -303,6 +487,18 @@ class Reparador:
                 continue
         return hecho, []
 
+    def miniaturas(self):
+        """Una miniatura a medio escribir se ve en blanco para siempre: se borra y se vuelve a hacer sola."""
+        n, carpeta = 0, getattr(self.library, "thumbs", None)
+        for p in (Path(carpeta).glob("*.*") if carpeta and Path(carpeta).is_dir() else ()):
+            try:
+                if p.stat().st_size < 64 and time.time() - p.stat().st_mtime > 60:
+                    p.unlink()
+                    n += 1
+            except OSError:
+                continue
+        return ([f"{n} miniaturas dañadas: se vuelven a hacer solas"] if n else []), []
+
     def ruta_del_motor(self):
         """El motor cambió de lugar (otra letra de disco, carpeta movida): se busca el que trae el programa."""
         preferencias = getattr(self.desktop, "preferences", None)
@@ -342,7 +538,8 @@ class Reparador:
         with self.lock:
             hecho, falta = [], []
             self._ultima = time.monotonic()
-            for paso in (self.datos_sanos, self.motor_vivo, self.disco, *((self.ruta_del_motor, self.loras, self.retratos, self.windows)
+            for paso in (self.datos_sanos, self.puente_vivo, self.conexion_internet, self.motor_vivo, self.disco, *((self.ruta_del_motor, self.loras, self.retratos, self.miniaturas,
+                                                                                  self.windows)
                                                                                  if a_fondo else ())):
                 try:
                     bien, mal = paso()
@@ -389,6 +586,10 @@ class Reparador:
             return self.engine.start(parametros)
 
     def anotar(self, donde, error):
+        calladas = REPETIDOS.anotar(f"{donde}|{clave_de(error)}")
+        if calladas is None:
+            return
+        donde += f" (se repitió {calladas} veces más)" if calladas else ""
         traza = "".join(traceback.format_exception(type(error), error, error.__traceback__)) if isinstance(error, BaseException) else str(error)
         self._registro(f"{donde}\n{traza.rstrip()}")
 
@@ -400,6 +601,8 @@ class Reparador:
             pass
 
     def vigilar(self, detenido):
+        global ACTIVO
+        ACTIVO = self
         def vuelta():
             espera, fondo = 20, True
             while True:

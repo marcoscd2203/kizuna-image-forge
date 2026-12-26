@@ -145,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
                                **limpieza.ajustes(getattr(server.desktop, "preferences", None))})
         elif route == "/api/info":
             self.respond(200, self.info())
+        elif route == "/api/reparar":   # lo último que reparó, sin revisar de nuevo
+            self.respond(200, server.reparador.informe)
         elif route == "/api/registro":
             carpeta, fuente = library.data_dir, self.query.get("fuente", "")
             if not fuente:
@@ -1341,12 +1343,13 @@ def bridge(port=8870, pairing_key=None, engine=None, motor=None, apk=None, disco
 
         server.library.listeners.append(changed)
         stopped = []
-        threads = [Thread(target=server.serve_forever, daemon=True)]
+        partes = {"servidor": lambda: Thread(target=server.serve_forever, daemon=True)}
         if pairing_key and discovery_port:
-            threads.append(Thread(target=discovery, args=(discovery_port, port, lambda: bool(stopped)),
-                                  daemon=True))
-        for thread in threads:
+            partes["deteccion"] = lambda: Thread(target=discovery, args=(discovery_port, port, lambda: bool(stopped)), daemon=True)
+        threads = {nombre: crear() for nombre, crear in partes.items()}
+        for thread in threads.values():
             thread.start()
+        server.reparador.vigilar_puente(server, partes, threads, lambda: bool(stopped))
         if log:   # el programa de verdad (las pruebas abren puentes sin registro)
             server.reparador.vigilar(lambda: bool(stopped))
         try:
@@ -1354,7 +1357,7 @@ def bridge(port=8870, pairing_key=None, engine=None, motor=None, apk=None, disco
         finally:
             stopped.append(True)
             server.shutdown()
-            for thread in threads:
+            for thread in threads.values():
                 thread.join(2)
             if changed in server.library.listeners:
                 server.library.listeners.remove(changed)

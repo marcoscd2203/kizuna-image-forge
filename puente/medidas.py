@@ -13,6 +13,7 @@ Devuelve {} si no encuentra nada. Nunca inventa: cada dato sale de un texto con 
 from puente.proporciones import combinar
 import json
 import re
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -24,7 +25,8 @@ NAVEGADOR = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 IDIOMAS = ("", "es/", "ja/", "pt-br/", "fr/", "de/")   # las wikis de Fandom en otro idioma viven en /es/, /ja/…
 ANILIST = "https://graphql.anilist.co"
 TIMEOUT = 8
-ERRORES = (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, TypeError)
+# HTTPException: una respuesta cortada o una dirección con caracteres raros tumbaba la preparación entera
+ERRORES = (HTTPError, URLError, HTTPException, TimeoutError, OSError, ValueError, KeyError, TypeError)
 
 # «B86-W57-H83», «B86 / W57 / H83», «B: 86 W: 57 H: 83»
 TRES_BWH = re.compile(r"(?:\b|(?<=[^\x00-\x7f]))B\s*[:.]?\s*(\d{2,3}(?:\.\d)?)\s*(?:cm)?\s*(?:\([A-K]\))?\s*[-/,;·|\s]+\s*W\s*[:.]?\s*(\d{2,3}(?:\.\d)?)"

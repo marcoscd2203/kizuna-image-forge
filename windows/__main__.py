@@ -20,7 +20,7 @@ from puente.biblioteca import Library
 from puente.conector import PREFERENCIA as FUNNEL_PROPIO, Conector
 from puente.comfy import Comfy, EngineError
 from puente.motor import ManagedMotor
-from puente.reparar import antes_de_abrir
+from puente.reparar import antes_de_abrir, arranque_fallido
 from puente.procesos import PROTEGIDOS, cerrar_descendientes, con_nombre, relevo_activo, sin_sesion
 
 from windows import ayuda
@@ -1539,12 +1539,15 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False, at_boot=False):
     library.carpeta_loras = desktop.loras_folder
     try:
         with bridge(port=port, pairing_key=key, engine=engine, motor=motor, apk=bundled_apk, library=library,
-                    desktop=desktop, log=data_dir / "puente.log"):
+                    desktop=desktop, log=data_dir / "puente.log") as server:
+            server.reparador.conector = desktop.conector
+            guardian.iniciar(data_dir, solo_puente=True)   # si el puente se cae solo, lo vuelve a abrir
             if preferences.value(FUNNEL_PROPIO, False, type=bool):
                 desktop.conector.iniciar()
             if motor_on:
                 desktop.open_desktop(start_motor=True)   # el celular lo tenía encendido: sigue, ahora con el programa
             desktop.stop.wait()
+            guardian.cierre_limpio(data_dir, solo_puente=True)
             time.sleep(0.3)          # deja salir la respuesta al programa que pidió el cierre
     except OSError:
         return 1
@@ -1566,12 +1569,18 @@ def record_errors():
     def hook(kind, value, trace):
         import traceback
         from datetime import datetime
+        from puente import reparar
+        calladas = reparar.REPETIDOS.anotar(reparar.clave_de(value))
         try:
-            with log.open("a", encoding="utf-8") as file:
-                file.write(f"\n{datetime.now():%Y-%m-%d %H:%M:%S} {VERSION}\n")
-                traceback.print_exception(kind, value, trace, file=file)
+            if calladas is not None:   # el mismo error en cadena no llena el registro
+                with log.open("a", encoding="utf-8") as file:
+                    file.write(f"\n{datetime.now():%Y-%m-%d %H:%M:%S} {VERSION}"
+                               + (f" (se repitió {calladas} veces más)" if calladas else "") + "\n")
+                    traceback.print_exception(kind, value, trace, file=file)
         except OSError:
             pass
+        if not issubclass(kind, KeyboardInterrupt):
+            reparar.avisar(f"error de {kind.__name__} en el programa")
         sys.__excepthook__(kind, value, trace)
 
     sys.excepthook = hook
@@ -1650,7 +1659,19 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
     apply_theme(app)
     antes_de_abrir(user_data())   # archivos que un corte de luz dejó dañados, antes de leerlos
     relevo.recuperar()   # si el entrenador quedó solo, devuelve la cola antes de que el programa la lea
-    window = build_window()
+    try:
+        window = build_window()
+    except Exception as error:  # noqa: BLE001 — se aparta lo que pudo causarlo y se prueba una vez más
+        sys.excepthook(type(error), error, error.__traceback__)
+        if arranque_fallido(user_data()) < 2:
+            launch_self(*(["--bandeja"] if start_in_tray else []))
+        else:
+            launch_bridge_only("")   # el programa no abre, pero el celular sigue conectado
+            if not start_in_tray:
+                QMessageBox.critical(None, "Kizuna Image Forge no pudo abrir",
+                                     "Se intentó reparar y volvió a fallar. El puente del celular queda andando y el error está "
+                                     f"en errores.log.\n\n{error}")
+        return 1
     window.instance_server = listen_for_copies(window)
     guardian.recortar_log(user_data())
     guardian.iniciar(user_data())   # si el programa se cae solo, lo vuelve a abrir
@@ -1674,6 +1695,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
                     library=context.library, desktop=context.desktop,
                     log=user_data() / "puente.log") as server:
             context.server = server
+            server.reparador.conector = context.connection.conector
             context.connection.iniciar_conector()   # la conexión por internet propia, con el puente ya atendiendo
             if os.name == "nt":   # el OCR japonés para las hojas oficiales: se instala solo (corre como admin)
                 from puente.hoja_personaje import asegurar_ocr_japones

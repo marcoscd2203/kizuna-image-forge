@@ -17,6 +17,15 @@ final class Reparador {
     static final long VENTANA = 10 * 60_000L, DESCANSO = 60_000L;
     private static final String[] LISTAS = {"fichas", "prompts_recientes"}, OBJETOS = {"sesion", "express"};
     private static long ultimoPedido;
+    /** Qué parte de la memoria usan las imágenes: un sexto, o un duodécimo si Android ya cerró la app a la vista por falta de memoria. */
+    static volatile int partes = 6;
+
+    /** Un cierre que contó Android: por memoria, trabada (6) o error nativo (5). En segundo plano es normal y no cuenta. */
+    static void salida(SharedPreferences p, int motivo, int importancia, long hora) {
+        if (importancia > 100) return;
+        if (motivo == 3) p.edit().putString("memoria_justa", "si").commit();
+        if (motivo == 5 || motivo == 6) p.edit().putString("veces", sumar(p.getString("veces", ""), hora)).commit();
+    }
 
     private Reparador() { }
 
@@ -68,6 +77,7 @@ final class Reparador {
     static void alAbrir(Context c) {
         try {
             SharedPreferences datos = c.getSharedPreferences("estudio", 0), cierres = c.getSharedPreferences("cierres", 0);
+            if (!cierres.getString("memoria_justa", "").isEmpty()) partes = 12;
             int n = guardado(datos);
             if (n > 0) Registro.anotar("reparado", n + " datos guardados que no se podían leer");
             if (!enCadena(cierres.getString("veces", ""), System.currentTimeMillis())) return;

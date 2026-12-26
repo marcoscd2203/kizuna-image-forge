@@ -142,6 +142,7 @@ final class Registro {
                 ApplicationExitInfo s = lista.get(i);
                 if (s.getTimestamp() <= visto) continue;
                 nuevo = Math.max(nuevo, s.getTimestamp());
+                Reparador.salida(p, s.getReason(), s.getImportance(), s.getTimestamp());
                 String d = s.getDescription();
                 escribir(fecha(s.getTimestamp()) + " salida " + motivo(s.getReason()) + (d == null ? "" : ": " + d.replace('\n', ' ')) + "\n");
             }
