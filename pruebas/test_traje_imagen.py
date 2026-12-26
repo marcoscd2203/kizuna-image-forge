@@ -113,7 +113,8 @@ class TrajeDeImagen(unittest.TestCase):
         from windows.reentrenar import ElegirFichaDialog
         QApplication.instance() or QApplication([])
         elegida = []
-        ElegirFichaDialog(None, self.lib, [], elegida.append).general.click()
+        ventana = ElegirFichaDialog(None, self.lib, [], elegida.append)
+        ventana.general.click()
         self.assertEqual(elegida, [""])
 
     def test_nombre_repetido_y_sin_ropa(self):
