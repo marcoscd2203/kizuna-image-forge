@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.245** instalada el 26-12 a las 00:09 (149 fichas intactas, Funnel propio 200) y mandada a publicar con el OK del usuario. La 1.6.244 está publicada y verificada |
+| PC | **1.6.245** instalada el 26-12 a las 00:09 (149 fichas intactas, Funnel propio 200) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
 | APK | 2.78 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
