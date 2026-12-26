@@ -49,7 +49,7 @@ class Pagina(unittest.TestCase):
     def test_nombres(self):
         lineas, _ = so.con_nombres([("a", ["black_dress", "white_apron"], ["maid"]), ("b", ["blue_hakama"], ["kimono"]),
                                     ("c", ["yellow_kimono"], [])])
-        self.assertEqual([l.split(":")[0] for l in lineas], ["Mucama", "Kimono", "Kimono 2"])
+        self.assertEqual([l.split(":")[0] for l in lineas], ["Mucama", "Kimono", "Kimono amarillo"])
 
 
 class TrajePrincipal(unittest.TestCase):
