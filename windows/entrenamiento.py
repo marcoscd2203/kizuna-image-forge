@@ -2952,6 +2952,42 @@ class Entrenador:
             nombres = {l.split(":")[0].strip().lower() for l in lineas}
         return "\n".join(lineas)
 
+    # Lo que un personaje muestra solo a veces (Gabriel salía con las alas y la aureola en cada imagen, 26-12-2026)
+    FORMA = re.compile(r"^(?:(?:\w+_)?wings|(?:\w+_)?halo|feathers|falling_feathers)$")
+    SIEMPRE = 0.35       # en menos de esta parte de las imágenes, es una forma y no un rasgo
+    MINIMO_IMAGENES = 15
+
+    @staticmethod
+    def forma_ocasional(rasgos, ropa, carpeta):
+        """(rasgos sin las alas o la aureola que casi nunca muestra, línea del traje con esa forma o «»)."""
+        base = lambda t: str(t).strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")  # noqa: E731
+        textos = []
+        for archivo in Path(carpeta or "sin-carpeta").glob("*.txt"):
+            if any(archivo.with_suffix(ext).is_file() for ext in (".png", ".jpg", ".jpeg", ".webp")):
+                textos.append({base(t) for t in archivo.read_text(encoding="utf-8", errors="replace").split(",")})
+        propios = [t for t in rasgos if Entrenador.FORMA.search(base(t))]
+        if len(textos) < Entrenador.MINIMO_IMAGENES or not propios:
+            return list(rasgos), ""
+        if any(sum(base(t) in x for x in textos) >= Entrenador.SIEMPRE * len(textos) for t in propios):
+            return list(rasgos), ""      # alguna está casi siempre: son de su diseño (Kanata)
+        nombre = "Forma de ángel" if any("halo" in base(t) or "angel" in base(t) for t in propios) else "Con alas"
+        return [t for t in rasgos if t not in propios], f"{nombre}: {', '.join([*(ropa or []), *propios])}"
+
+    @staticmethod
+    def trajes_del_anime(trajes):
+        """Sin página oficial los trajes salen de las etiquetas de Danbooru: fuera las mallas y los disfraces de fan art,
+        y los que quedaron con una o dos prendas sueltas."""
+        from puente.imagenes_web import DISFRAZ
+        fuera = re.compile(r"bikini|swimsuit|bra$|panties|underwear|lingerie")
+        lineas = []
+        for linea in str(trajes or "").splitlines():
+            nombre, _, tags = linea.partition(":")
+            prendas = [t.strip() for t in tags.split(",") if t.strip()]
+            limpias = [t for t in prendas if not fuera.search(t) and not DISFRAZ.search(t)]
+            if nombre.strip() not in ("Verano", "Conejita") and len(limpias) >= 3 and len(limpias) == len(prendas):
+                lineas.append(f"{nombre.strip()}: {', '.join(limpias)}")
+        return "\n".join(lineas)
+
     @staticmethod
     def trajes_de_ficha(entry, info):
         """Los trajes alternativos que quedan en la ficha. Con hoja de personaje mandan los de su sección «Trajes
@@ -3100,13 +3136,14 @@ class Entrenador:
         etiquetas = info.get("etiquetas") or []
         # trajes alternativos que aparecieron en las imágenes: se suman a la lista de Escena de la ficha
         from puente.imagenes_web import merge_outfits, read_outfits, renombrar_viejos
-        trajes = read_outfits(info.get("carpeta"))
+        trajes = Entrenador.trajes_del_anime(read_outfits(info.get("carpeta")))
         try:
             if target == "nueva":
                 # rasgos fijos en el positivo y la ropa aparte: las opciones de escena reemplazan la ropa y el
                 # personaje sigue reconocible (el disparador solo no lo reproduce)
                 # al final, la expresión por defecto (la del arte oficial): Escena la cambia al elegir otra
-                rasgos = ", ".join(dict.fromkeys(["1girl", "adult", trigger, *(info.get("rasgos") or []),
+                fijos, forma = Entrenador.forma_ocasional(info.get("rasgos") or [], info.get("ropa"), carpeta)
+                rasgos = ", ".join(dict.fromkeys(["1girl", "adult", trigger, *fijos,
                                                   *(info.get("expresion") or [])]))
                 entry = {
                     "nombre": info["nombre"], "positivo": rasgos, "ropa": ", ".join(info.get("ropa") or []),
@@ -3119,6 +3156,8 @@ class Entrenador:
                 entry["notas"] = Entrenador.notas_con_perfil(entry["notas"], info)
                 entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
                 entry = Entrenador.trajes_de_ficha(entry, info)
+                if forma:
+                    entry["trajes"] = "\n".join(l for l in (str(entry.get("trajes") or "").strip(), forma) if l)
                 actualizar(entry, medidas)
                 entry["danbooru"] = prompt_danbooru(entry)
                 entry = library.save_character(entry)

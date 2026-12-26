@@ -164,6 +164,32 @@ class TrajeOficialSinNombre(unittest.TestCase):
         self.assertEqual(lineas, ["Miko: official_alternate_costume, miko, red_skirt"])
 
 
+class FormaYFanArt(unittest.TestCase):
+    def carpeta(self, con_alas):
+        import tempfile
+        c = Path(tempfile.mkdtemp())
+        for i in range(20):
+            (c / f"{i}.png").write_bytes(b"x")
+            (c / f"{i}.txt").write_text("1girl, hoodie" + (", angel_wings, halo" if i < con_alas else ""), encoding="utf-8")
+        return c
+
+    def test_las_alas_ocasionales_van_a_una_forma(self):
+        from windows.entrenamiento import Entrenador
+        rasgos = ["blonde_hair", "angel_wings", "(halo:1.1)"]
+        fijos, forma = Entrenador.forma_ocasional(rasgos, ["pink_hoodie"], self.carpeta(3))
+        self.assertEqual(fijos, ["blonde_hair"])
+        self.assertEqual(forma, "Forma de ángel: pink_hoodie, angel_wings, (halo:1.1)")
+        self.assertEqual(Entrenador.forma_ocasional(rasgos, [], self.carpeta(18)), (rasgos, ""))
+        self.assertEqual(Entrenador.forma_ocasional(rasgos, [], ""), (rasgos, ""))
+
+    def test_sin_mallas_ni_prendas_sueltas(self):
+        from windows.entrenamiento import Entrenador
+        self.assertEqual(Entrenador.trajes_del_anime(
+            "Uniforme escolar: bikini, bow, school_uniform\nVerano: bikini, bikini_skirt, swimsuit\nCasual: bow, hood\n"
+            "Invierno casual: white_sweater, brown_shorts, long_sleeves"),
+            "Invierno casual: white_sweater, brown_shorts, long_sleeves")
+
+
 class NombresOficiales(unittest.TestCase):
     def test_distingue_por_lo_que_se_ve(self):
         from puente.sitio_oficial import con_nombres

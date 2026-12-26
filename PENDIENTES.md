@@ -25,8 +25,8 @@
 | APK | 2.83 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
-| Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe y Kanata terminadas y revisadas; Gabriel Tenma White en curso desde las 14:15 |
-| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con las seis del 26-12 (lo reemplazado, en `anteriores\2026-12-26-c`). El usuario borró desde el celular los datasets de Ayame, Shion, Chloe y Kanata antes de respaldarlos: quedan LoRA, fichas y retratos |
+| Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; cola vacía |
+| Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con las siete del 26-12 (lo reemplazado, en `anteriores\2026-12-26-c`, `-d` y `-e`). El usuario borró desde el celular los datasets de Ayame, Shion, Chloe y Kanata antes de respaldarlos: quedan LoRA, fichas y retratos |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
@@ -36,7 +36,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Autocontrol: `letras_con_borde` encuentra el «© 2016 COVER Corp.» sobre cualquier piso (unas 3 de cada 4, sin falsas alarmas en 315 imágenes). Falta verlo borrar en una generación completa con la versión instalada.
 - [ ] El kimono de fiesta de Ayame sigue mezclado con el original.
 - [ ] Trajes viejos de otras fichas de hololive (Pekora, Marine, Moona, Nene…): probar si la etiqueta también los mejora.
-- [ ] Gabriel Tenma White [gabriel_tenma_white] entrenando, solo Anima: comparar con el anime, corregir, imágenes sueltas y respaldo.
+- [x] Gabriel Tenma White entrenada (37 imágenes, fuerza 0,70), ficha corregida (alas y aureola solo en «Forma de ángel», trajes del anime), imágenes enviadas y respaldada con su dataset.
+- [x] Entrenador: las alas o la aureola que salen en menos del 35 % de las imágenes van a un traje «Forma de ángel»; sin página oficial, fuera las mallas, los disfraces y los trajes de una o dos prendas.
 
 ## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y publicada
 - [x] `puente/reparar.py`: revisa al abrir, cada 5 minutos, apenas algo falla y con «Reparar todo» (Ajustes, PC y app). Datos dañados, retratos, miniaturas, motor (lee su registro, escala, aparta el complemento culpable), generación (libera memoria y repite), LoRA, modelos, entrenamiento trabado, puente móvil, detección en la red, conexión por internet, firewall, inicio con Windows y disco. Recuerda lo que se repite en `datos/respaldo-auto/memoria.txt`.
