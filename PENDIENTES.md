@@ -32,7 +32,13 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 
 ## 1.6.260 + APK 2.88 (26-12-2026): la PC instala la app en los Xiaomi, opcional; sin instalar
 - [x] Pedido del usuario, que cambia lo decidido antes: ADB inalámbrico, **opcional y apagado por defecto**. `puente/instalar_adb.py` (ADB del SDK, servidor propio en el puerto 5048), ruta `/api/movil/instalar`, `PorPC.java`. Probado con un puente real y ADB de verdad, sin teléfono vinculado.
-- [ ] Instalarla cuando terminen Sajuna y Nowa.
+- [ ] Instalarla cuando termine Yuki (Animates), que el usuario mandó a reentrenar a las 18:43, y no quede cola. Avisar al usuario.
+- [x] Pedido del usuario: cada personaje nuevo o reentrenado lleva su personalidad, su rutina y sus proporciones; lo hace el entrenador (`puente/perfil_web.py`). Lee todas las wikis de la serie, no cuenta cómo era antes (`presente`), pone primero lo que lo distingue, no toma datos de un tocayo, reintenta si no contesta nadie o si lo frenan (429, `medidas.FRENOS`) y avisa si no hay nada publicado.
+- [x] Pedido del usuario: si una wiki o la web oficial no responde, busca otra (`medidas._otras_wikis`, `_de_wikipedia`): hololive.wiki, Miraheze, wiki.gg y el artículo de la serie en Wikipedia.
+- [x] Sajuna y Nowa: `un_solo_traje` / `mismo_recortado` (la lámina entera completa a los retratos), `parte_de_abajo`, `sin_color_del_usuario` y `LADO_MINIMO_USUARIO`.
+- [x] Pedido del usuario: no perder ni el personaje ni la vestimenta. `que_pierde`: al reentrenar, la nueva no se queda si empeora el parecido, las prendas, los colores, los detalles o las proporciones, aunque el puntaje junto sea mejor.
+- [ ] Medir en la placa la calibración agrupada entera (`build/calib.py`, versión vieja en `build/viejo`): la prueba parcial dio píxeles idénticos y 23,0 → 19,5 s cada 3 imágenes. **Mirar `entrenando.json` durante toda la medición**: el 26-12 chocó con el arranque de Yuki y lo demoró unos dos minutos.
+- [ ] Completar las fichas viejas sin personalidad o rutina (`build/perf3.py`, de a una: Fandom frena si se pide mucho seguido). Yuki (Animates) no: «Yuki» trae a otra.
 - [ ] El usuario vincula los dos Xiaomi; después mandar una 2.89 de prueba y leer `act_por-pc…` en `datos\\puente.log`. Sin confirmar: que HyperOS no pida confirmar la instalación por ADB.
 - [x] `act_actualizada` funciona: el 24116RACCG lo mandó con la 2.87 (18:01:35).
 
