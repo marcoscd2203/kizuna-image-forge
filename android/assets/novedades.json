@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.89",
+   "codigo": 289,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Prueba de instalación desde la PC",
+     "detalle": "Versión de prueba para comprobar que la PC la instala sin toques en los teléfonos vinculados. No cambia nada más."
+    }
+   ]
+  },
+  {
    "version": "2.88",
    "codigo": 288,
    "fecha": "26-12-2026",
