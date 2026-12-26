@@ -6,12 +6,12 @@
    "fecha": "26-12-2026",
    "cambios": [
     {
-     "titulo": "Menos memoria",
-     "detalle": "Las imágenes ocupan la mitad, con la misma calidad, y a los 30 segundos de salir de la app se sueltan todas. Al volver aparecen de nuevo solas."
+     "titulo": "Menos memoria al salir de la app",
+     "detalle": "A los 30 segundos de salir se sueltan todas las fotos que quedaban en memoria. Al volver aparecen de nuevo solas."
     },
     {
      "titulo": "Menos batería y procesador",
-     "detalle": "Con la app en segundo plano ya no queda ninguna consulta repetida a la PC ni animaciones corriendo sin verse. Los avisos siguen llegando igual."
+     "detalle": "El logo de arriba flota unos segundos al abrir la app y después descansa: antes se redibujaba sin parar. Con la app en segundo plano ya no quedan consultas repetidas a la PC ni animaciones sin verse. Los avisos siguen llegando igual."
     }
    ]
   },

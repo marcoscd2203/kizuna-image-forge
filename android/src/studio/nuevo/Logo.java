@@ -42,7 +42,10 @@ final class Logo extends View {
     private long ultimoCuadro;
     private long verdeDesde, errorDesde = -1;
     private final Matrix matriz = new Matrix();
-    private final long inicio = SystemClock.uptimeMillis();
+    private long inicio = SystemClock.uptimeMillis();
+    /** El logo del encabezado flota tres vueltas y descansa: redibujarlo siempre gastaba un cuarto de núcleo con la app quieta.
+     *  Al terminar una vuelta está justo en su lugar, así que frena sin salto. */
+    private static final long VUELTA = 3200, PASEO = 3 * VUELTA;
     private boolean latiendo;
     private boolean verde;
     private float radioFoto;
@@ -116,6 +119,8 @@ final class Logo extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         long t = SystemClock.uptimeMillis() - inicio;
+        boolean descansa = modo == ONDA && t >= PASEO;
+        if (descansa) t = PASEO;
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
         float r = Math.min(w, h) * (radioFoto > 0 ? radioFoto : 1f) / 2f;
         // Ondas / anillos (debajo de la foto)
@@ -186,7 +191,7 @@ final class Logo extends View {
         canvas.drawCircle(cx, cy, r, foto);
         if (capa >= 0) canvas.restoreToCount(capa);
         canvas.restore();
-        if (isShown()) postInvalidateOnAnimation();
+        if (!descansa && isShown()) postInvalidateOnAnimation();
     }
 
     private float flotacion(long t) {
@@ -200,6 +205,12 @@ final class Logo extends View {
     private static float rebote(float x) {
         float c1 = 1.70158f, c3 = c1 + 1, y = x - 1;
         return 1 + c3 * y * y * y + c1 * y * y;
+    }
+
+    /** La app vuelve a verse: otro paseo corto. */
+    @Override protected void onWindowVisibilityChanged(int vis) {
+        super.onWindowVisibilityChanged(vis);
+        if (vis == VISIBLE && modo == ONDA) { inicio = SystemClock.uptimeMillis(); invalidate(); }
     }
 
     @Override protected void onVisibilityChanged(View v, int vis) {

@@ -118,6 +118,7 @@ final class Imagenes {
             sueltas.add(new java.lang.ref.WeakReference<>(v));
         }
         vaciar();
+        Registro.anotar("app", "oculta: " + sueltas.size() + " imágenes sueltas");
     }
 
     /** La app se ve otra vez: vuelve lo que estaba puesto. */
@@ -169,14 +170,14 @@ final class Imagenes {
             Bitmap res = null;
             try {
                 byte[] datos = conexion.pedirFirme(p.ruta, null, null, 60_000_000, 30000);
-                try { res = enPlaca(datos, limite); }
+                try { res = decodificar(datos, limite); }
                 catch (OutOfMemoryError sinMemoria) {
                     // Sin memoria: se vacía la caché (en el hilo principal) y se reintenta una vez.
                     java.util.concurrent.CountDownLatch vacia = new java.util.concurrent.CountDownLatch(1);
                     principal.post(() -> { cache.evictAll(); vacia.countDown(); });
                     vacia.await();
                     System.gc();
-                    try { res = enPlaca(datos, limite); } catch (OutOfMemoryError otra) { res = null; }
+                    try { res = decodificar(datos, limite); } catch (OutOfMemoryError otra) { res = null; }
                 }
             }
             catch (Conexion.RespuestaError http) { if (http.estado == 404) ausentes.add(p.ruta); }
@@ -228,21 +229,7 @@ final class Imagenes {
         });
     }
 
-    /** Para mostrar: la imagen queda solo en la memoria gráfica, sin la segunda copia que Android guarda para dibujarla.
-     *  Mismos píxeles, mitad de memoria. Si el teléfono no puede, la común. */
-    private static Bitmap enPlaca(byte[] datos, int limite) {
-        if (limite >= 128) {   // las muy chicas no compensan
-            try {
-                Bitmap b = decodificar(datos, limite, Bitmap.Config.HARDWARE);
-                if (b != null) return b;
-            } catch (RuntimeException ignorada) { }
-        }
-        return decodificar(datos, limite);
-    }
-
-    static Bitmap decodificar(byte[] datos, int limite) { return decodificar(datos, limite, Bitmap.Config.ARGB_8888); }
-
-    private static Bitmap decodificar(byte[] datos, int limite, Bitmap.Config formato) {
+    static Bitmap decodificar(byte[] datos, int limite) {
         if (datos == null || datos.length == 0) return null;
         BitmapFactory.Options m = new BitmapFactory.Options();
         m.inJustDecodeBounds = true;
@@ -251,7 +238,6 @@ final class Imagenes {
         while (m.outWidth / (escala * 2) >= limite || m.outHeight / (escala * 2) >= limite) escala *= 2;
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inSampleSize = escala;
-        o.inPreferredConfig = formato;
         // inSampleSize solo baja en potencias de 2: el resto se ajusta en la misma decodificación
         // (inDensity/inTargetDensity), así el bitmap ocupa lo justo y no hasta 4 veces más.
         int lado = Math.max(m.outWidth, m.outHeight) / escala;
