@@ -139,6 +139,26 @@ class Loras(Base):
         self.assertEqual(r.loras(), ([], []))
 
 
+class RetratosYRuta(Base):
+    def test_un_retrato_perdido_o_en_cero_vuelve(self):
+        self.lib.save_portrait(self.ficha["id"], b"\x89PNG\r\n\x1a\n" + b"x" * 40)
+        r = reparar.Reparador(self.lib)
+        self.assertEqual(r.retratos(), ([], []))
+        ruta = self.lib.portrait_path(self.lib.characters()[0])
+        for danar in (lambda: ruta.write_bytes(b"\0" * 48), ruta.unlink):
+            danar()
+            self.assertEqual(len(r.retratos()[0]), 1)
+            self.assertTrue(ruta.read_bytes().startswith(b"\x89PNG"))
+
+    def test_el_motor_que_cambio_de_carpeta_se_encuentra(self):
+        guardado = {"motor/main": str(self.datos / "no/main.py")}
+        prefs = SimpleNamespace(value=lambda c, d="": guardado.get(c, d), setValue=guardado.__setitem__)
+        r = reparar.Reparador(self.lib, desktop=SimpleNamespace(preferences=prefs))
+        with patch("windows.deteccion.bundled_installs", return_value=[("p.exe", "m.py")]):
+            self.assertEqual(len(r.ruta_del_motor()[0]), 1)
+        self.assertEqual(guardado, {"motor/python": "p.exe", "motor/main": "m.py"})
+
+
 class Generar(unittest.TestCase):
     def correr(self, tipo, mensaje):
         c, viejo, nuevo, pedidos = Comfy(), str(uuid4()), str(uuid4()), []

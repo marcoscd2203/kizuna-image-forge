@@ -275,6 +275,48 @@ class Reparador:
         candidatas = [*entrenos.glob(f"2*/{nombre}.safetensors"), *(entrenos / "respaldos").glob(f"{nombre}-*.safetensors")]
         return next((p for p in sorted(candidatas, key=lambda p: p.stat().st_mtime, reverse=True) if lora_sana(p)), None)
 
+    def retratos(self):
+        """El retrato de cada ficha: guarda copia de los sanos y repone el que falte o esté dañado."""
+        from puente.biblioteca import image_kind
+        hecho, copias = [], self.datos / CARPETA / "retratos"
+        hay_lugar = shutil.disk_usage(self.datos).free > DISCO_MINIMO
+        for ficha in self.library.characters():
+            nombre = Path(str(ficha.get("retrato") or "")).name
+            if not nombre:
+                continue
+            ruta, copia = self.library.portraits / nombre, copias / nombre
+            try:
+                if ruta.is_file():
+                    with ruta.open("rb") as f:
+                        if image_kind(f.read(16)):
+                            if hay_lugar and (not copia.is_file() or copia.stat().st_mtime < ruta.stat().st_mtime):
+                                copias.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(ruta, copia)
+                            continue
+                    if copia.is_file():
+                        _apartar(ruta, self.datos)
+                if copia.is_file():
+                    ruta.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(copia, ruta)
+                    hecho.append(f"El retrato de «{ficha['nombre']}» se había perdido: vuelve su copia")
+            except OSError:
+                continue
+        return hecho, []
+
+    def ruta_del_motor(self):
+        """El motor cambió de lugar (otra letra de disco, carpeta movida): se busca el que trae el programa."""
+        preferencias = getattr(self.desktop, "preferences", None)
+        guardado = str(preferencias.value("motor/main", "") or "") if preferencias is not None else ""
+        if not guardado or Path(guardado).is_file():
+            return [], []
+        from windows.deteccion import bundled_installs
+        hallados = bundled_installs()
+        if not hallados:
+            return [], ["El motor no está donde estaba: elegí su carpeta en «Motor y modelos»."]
+        preferencias.setValue("motor/python", str(hallados[0][0]))
+        preferencias.setValue("motor/main", str(hallados[0][1]))
+        return ["El motor había cambiado de carpeta: se encontró y quedó configurado"], []
+
     def windows(self):
         """Firewall y tareas de inicio. Solo en el programa instalado y con permiso de administrador: nunca pide UAC."""
         import sys
@@ -300,7 +342,8 @@ class Reparador:
         with self.lock:
             hecho, falta = [], []
             self._ultima = time.monotonic()
-            for paso in (self.datos_sanos, self.motor_vivo, self.disco, *((self.loras, self.windows) if a_fondo else ())):
+            for paso in (self.datos_sanos, self.motor_vivo, self.disco, *((self.ruta_del_motor, self.loras, self.retratos, self.windows)
+                                                                                 if a_fondo else ())):
                 try:
                     bien, mal = paso()
                     hecho += bien
