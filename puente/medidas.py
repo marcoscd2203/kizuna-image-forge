@@ -48,13 +48,25 @@ PALABRAS_VACIAS = {"the", "and", "other", "with", "from", "demo", "shitai", "koi
                    "season", "movie", "anime", "kun", "san", "chan", "sama", "part", "ova", "special"}
 
 
-def _pedir(url, data=None, timeout=TIMEOUT, agente=AGENT):
+def _pedir_directo(url, data=None, timeout=TIMEOUT, agente=AGENT):
     headers = {"User-Agent": agente}
     if data is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(data).encode()
     with urlopen(Request(url, data=data, headers=headers), timeout=timeout) as respuesta:
         return respuesta.read(4_000_000).decode("utf-8", "replace")
+
+
+FRENOS = [0]   # veces que un sitio contestó «demasiados pedidos» (429)
+
+
+def _pedir(url, data=None, timeout=TIMEOUT, agente=AGENT):
+    try:
+        return _pedir_directo(url, data, timeout, agente)
+    except HTTPError as error:
+        if error.code == 429:
+            FRENOS[0] += 1
+        raise
 
 
 def _limpio(texto):

@@ -92,6 +92,18 @@ class Caracter(unittest.TestCase):
         self.assertEqual((perfil["personalidad"], perfil["rutina"], veces), ("Perezosa.", "sleeping", 2))
         self.assertNotIn("no hay publicado", avisos)
 
+    def test_si_la_wiki_lo_freno_vuelve_y_no_pierde_lo_hallado(self):
+        a_medias = {"fuentes": ["Danbooru"], "frenado": True, "rutina": "sleeping"}
+        perfil, veces, _ = self.entrenar(a_medias, {"fuentes": ["wiki"], "personalidad": "Burlona.", "rutina": ""})
+        self.assertEqual((perfil["personalidad"], perfil["rutina"], veces), ("Burlona.", "sleeping", 2))
+
+    def test_un_429_se_nota(self):
+        from urllib.error import HTTPError
+        frenos = medidas.FRENOS[0]
+        with mock.patch.object(medidas, "_pedir_directo", side_effect=HTTPError("u", 429, "x", {}, None)):
+            self.assertRaises(HTTPError, medidas._pedir, "https://ejemplo.invalid")
+        self.assertEqual(medidas.FRENOS[0], frenos + 1)
+
     def test_si_contestaron_y_no_dicen_nada_avisa(self):
         perfil, veces, avisos = self.entrenar({"fuentes": ["AniList"], "rutina": "sleeping"})
         self.assertEqual((perfil["personalidad"], veces), ("", 1))

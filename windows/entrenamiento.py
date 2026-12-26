@@ -1861,11 +1861,12 @@ class Entrenador:
             try:
                 from puente.perfil_web import perfil
                 hallado = perfil(nombre, serie, etiqueta) or {}
-                if not hallado.get("fuentes"):
-                    # ningún sitio contestó: AniList y las wikis frenan un rato a quien pregunta seguido, y la ficha quedaba
-                    # sin carácter ni rutina sin que nadie se enterara
-                    time.sleep(ESPERA_PERFIL)
-                    hallado = perfil(nombre, serie, etiqueta) or hallado
+                if not hallado.get("fuentes") or hallado.get("frenado") and not (hallado.get("personalidad") and hallado.get("rutina")):
+                    # AniList y las wikis frenan un rato a quien pregunta seguido, y la ficha quedaba sin carácter ni rutina
+                    # sin que nadie se enterara
+                    time.sleep(ESPERA_PERFIL * (3 if hallado.get("frenado") else 1))
+                    otra = perfil(nombre, serie, etiqueta) or {}
+                    hallado = {**hallado, **{k: v for k, v in otra.items() if v}}
             except Exception:
                 pass  # la búsqueda adicional y el catálogo funcionan aun si falla el proveedor de perfiles
             hallado = self._ficha_con_gemini(hallado, nombre, serie)

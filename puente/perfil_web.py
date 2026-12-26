@@ -328,7 +328,7 @@ def rutina(texto):
 
 def perfil(nombre, serie="", etiqueta="", masculino=False):
     """{'medidas', 'personalidad', 'rutina', 'fuentes'}: lo que se halló, vacío si nada."""
-    contexto = {}
+    contexto, frenos = {}, _medidas.FRENOS[0]
     hallados = textos(nombre, serie, etiqueta, contexto)
     # las medidas: la búsqueda de puente/medidas.py (AniList, Fandom, Danbooru) y lo que falte, de los textos
     # juntados acá (Baidu Baike trae la altura y a veces las tres medidas)
@@ -350,7 +350,7 @@ def perfil(nombre, serie="", etiqueta="", masculino=False):
     actividades = rutina(de_perfil)
     if not serie and not etiqueta and len(re.sub(r"\(.*?\)", "", str(nombre)).replace("_", " ").split()) < 2:
         caracter, actividades = [], []   # «Yuki» a secas es de muchas: mejor sin carácter que con el de otra
-    return {"medidas": medidas, "nativo": contexto.get("nativo",""), "oficial": contexto.get("oficial", ""), "fuentes": [f for f, _, _ in hallados],
+    return {"frenado": _medidas.FRENOS[0] > frenos, "medidas": medidas, "nativo": contexto.get("nativo",""), "oficial": contexto.get("oficial", ""), "fuentes": [f for f, _, _ in hallados],
             "personalidad": ", ".join(caracter).capitalize() + "." if caracter else "",
             "rutina": " | ".join(actividades)}
 
