@@ -13,14 +13,20 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.244** instalada el 25-12 a las 23:52 (149 fichas intactas, Funnel propio responde por internet) y mandada a publicar en GitHub con el OK del usuario |
-| APK | 2.77 en `datos\movil` y dentro del setup |
+| PC | **1.6.245** instalada el 26-12 a las 00:09 (149 fichas intactas, Funnel propio 200) y mandada a publicar con el OK del usuario. La 1.6.244 está publicada y verificada |
+| APK | 2.78 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
 | Entrenamientos | ninguno en curso; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Alisa (25-12; lo reemplazado, en `anteriores\2026-12-25-alisa`). Documentos, memoria y guiones: `traspaso-2026-12-24` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.245 + APK 2.78 (26-12-2026): azul = programa abierto con el motor apagado
+
+- [x] PC: `PowerButton` verde (motor listo), azul (apagado o iniciando), rojo (falló o apagándose). `pruebas/test_boton_encendido.py`.
+- [x] APK: punto y texto en azul al lado del ícono (`programaSinMotor`) y botón de encendido azul; rojo con el programa cerrado.
+- [ ] Que el usuario lo vea en el celular con la 2.78 (acá no hay emulador).
 
 ## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; sale en la 1.6.244
 
@@ -32,8 +38,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] El usuario entró con su cuenta: la dirección nueva responde por internet (200; sin código, 401; con cabeceras falsas, 401), también sin sesión de Windows y tras el relevo.
 - [x] 1.6.244 (instalada): el celular recibe la dirección nueva recién cuando responde desde internet (estado «propagando»). 1.1.1.1 puede guardar un rato el «no existe»; por eso se consulta también a 8.8.8.8.
 - [x] El usuario quitó el vencimiento del equipo «kizuna»: el puente ya no informa fecha.
-- [ ] Probar la app con datos móviles y la dirección nueva.
-- [ ] Sumar Tailscale a los créditos con la próxima APK (hoy su licencia va en `conector\LICENCIAS.txt`).
+- [x] El usuario probó la app con datos móviles: funciona.
+- [x] (APK 2.78) Sumar Tailscale a los créditos con la próxima APK (hoy su licencia va en `conector\LICENCIAS.txt`).
 
 ## 1.6.242 (25-12-2026): el puente arranca al encender la PC, sin iniciar sesión; instalada y publicada
 
@@ -351,7 +357,7 @@ Pedido: «el peso de los trajes también sea mayor […] y revisá que las propo
 - [ ] Que «Rutina» y «Desprevenida» salgan fieles y que sin ellas no aparezcan los objetos del personaje.
 - [ ] Que el puente arranque solo después de reiniciar la PC.
 - [ ] El setup en una PC limpia, con las páginas nuevas del asistente y la de Créditos.
-- [ ] La app fuera de casa (Tailscale/Funnel con datos móviles).
+- [x] La app fuera de casa (Funnel con datos móviles): probada por el usuario el 25-12.
   - Revisado el 25-12: la clave de Tailscale de la PC no vence, el Funnel responde por internet (200; sin código, 401) y Tailscale arranca con Windows sin iniciar sesión.
   - [x] El puente arrancaba recién al iniciar sesión en Windows: resuelto en la 1.6.242.
 

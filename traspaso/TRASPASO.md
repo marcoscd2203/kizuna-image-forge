@@ -4,9 +4,13 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (25/12/2026, 23:55): 1.6.244 instalada y mandada a publicar
+## 0. ÚLTIMO (26/12/2026, 00:15): 1.6.245 + APK 2.78 instaladas y mandadas a publicar
 
-- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Activado en esta PC y probado por internet, con y sin sesión de Windows. El equipo «kizuna» ya no vence. Falta probar la app con datos móviles.
+- Colores del encendido en PC y APK: verde motor encendido, azul programa abierto con el motor apagado. Falta que el usuario los vea en el celular.
+
+## 0. Anterior (25/12/2026, 23:55): 1.6.244 instalada y publicada
+
+- El puente trae su propio Funnel (`conector/`, `puente/conector.py`, `Connection.usar_propio`). Compilar necesita Go. Activado en esta PC y probado por internet, con y sin sesión de Windows. El equipo «kizuna» ya no vence. El usuario ya probó la app con datos móviles: funciona.
 - La PC tiene otro servicio en el programa de Tailscale (puerto 8443, otro proyecto): no desinstalarlo ni apagarlo.
 
 ## 0. Anterior (25/12/2026, 20:57): 1.6.242 instalada y publicada
