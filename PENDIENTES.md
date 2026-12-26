@@ -21,22 +21,24 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.256 instalada (11:49) y publicada en GitHub** (12:07) el 26-12, con huellas y descargas verificadas. 150 fichas. |
+| PC | **1.6.257 instalada (15:05) el 26-12**, verificada y con el OK del usuario para publicarla. 154 fichas. |
 | APK | 2.83 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
-| Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; cola vacía |
+| Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; sigue Nao Tomori [tomori_nao], solo Anima, con la imagen del usuario como diseño |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con las siete del 26-12 (lo reemplazado, en `anteriores\2026-12-26-c`, `-d` y `-e`). El usuario borró desde el celular los datasets de Ayame, Shion, Chloe y Kanata antes de respaldarlos: quedan LoRA, fichas y retratos |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## Próxima versión (1.6.257, programada y probada en `build/kif221`, SIN compilar ni instalar)
+## 1.6.257 (26-12-2026): trajes oficiales sin mezclar; instalada y verificada
 - [x] Trajes oficiales: con `official_alternate_costume` en la línea del traje, el programa saca del prompt el nombre de Danbooru (traía el traje de siempre) y la etiqueta (traía el «© COVER»). `sin_nombre_en_traje_oficial` en `puente/escena.py`. Las cuatro fichas nuevas ya la llevan.
 - [x] `con_nombres`: los trajes se llaman por lo que se ve y su color, sin ropa interior mal leída, y suman esa etiqueta.
 - [x] Autocontrol: `letras_con_borde` encuentra el «© 2016 COVER Corp.» sobre cualquier piso (unas 3 de cada 4, sin falsas alarmas en 315 imágenes). Falta verlo borrar en una generación completa con la versión instalada.
 - [ ] El kimono de fiesta de Ayame sigue mezclado con el original.
 - [ ] Trajes viejos de otras fichas de hololive (Pekora, Marine, Moona, Nene…): probar si la etiqueta también los mejora.
 - [x] Gabriel Tenma White entrenada (37 imágenes, fuerza 0,70), ficha corregida (alas y aureola solo en «Forma de ángel», trajes del anime), imágenes enviadas y respaldada con su dataset.
+- [x] Gabriel: traje «Uniforme de ángel» (vestido marinero blanco, cuello y medias celestes, moño rojo, alas y aureola) en la ficha viva, probado en la PC instalada. Copia previa: `personajes.json.antes-gabriel-angel-20261226`.
+- [ ] Nao Tomori: revisar contra la imagen del usuario, corregir la ficha, mandar imágenes sueltas y respaldar en D:.
 - [x] Entrenador: las alas o la aureola que salen en menos del 35 % de las imágenes van a un traje «Forma de ángel»; sin página oficial, fuera las mallas, los disfraces y los trajes de una o dos prendas.
 
 ## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y publicada

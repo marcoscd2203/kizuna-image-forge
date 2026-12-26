@@ -10,7 +10,7 @@ La 1.6.256 trae la reparación automática (`puente/reparar.py`, `Reparador.java
 
 Instalada a las 11:49 y publicada en GitHub a las 12:07. Rama `claude/version-1.6.223`, carpeta `build/kif221`; incluye lo de Codex. El detalle y lo que falta, en PENDIENTES («1.6.256» y «1.6.255»). Para entrenar desde una sesión: `windows.entrenamiento.pedir(datos, "Nombre [etiqueta]", "anima")` y abrir el programa con `POST /api/movil/pc {"accion":"abrir"}` (queda en la bandeja); la tarea «Kizuna Image Forge» a secas no existe.
 
-Programado para la 1.6.257 y sin instalar: los trajes oficiales ya no se mezclan con el de siempre y se borra el «© COVER» (detalle en PENDIENTES, «Próxima versión»). Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas; cola vacía.
+1.6.257 instalada a las 15:05 y verificada: los trajes oficiales ya no se mezclan con el de siempre y se borra el «© COVER» (detalle en PENDIENTES, «Próxima versión»). Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas; sigue Nao Tomori.
 
 ## 0. Anterior · 1.6.254
 
