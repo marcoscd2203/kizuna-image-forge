@@ -41,6 +41,22 @@ class Uniforme(unittest.TestCase):
     def test_una_camisa_blanca_no_hace_el_mismo_traje(self):
         self.assertFalse(e.mismo_recortado({"white_shirt", "shirt", "black_footwear"}, {"white_shirt", "shirt", "black_footwear", "red_skirt", "red_bow"}))
 
+    def test_un_retrato_toma_la_falda_de_la_lamina_entera(self):
+        ropa = ["white_shirt", "collared_shirt", "necktie", "black_sweater_vest"]
+        lamina = "school_uniform, white_shirt, collared_shirt, red_necktie, black_sweater, blue_skirt, plaid_skirt, black_socks, smile"
+        self.assertEqual(e.parte_de_abajo(ropa, [CASUAL, lamina]), ["blue_skirt", "plaid_skirt", "black_socks"])
+        self.assertEqual(e.parte_de_abajo(ropa, [CASUAL]), [])                       # otro traje no completa
+        self.assertEqual(e.parte_de_abajo([*ropa, "red_skirt"], [lamina]), [])       # ya tiene la suya
+        self.assertEqual(e.parte_de_abajo(["white_dress", "frills", "gloves"], [lamina]), [])
+
+    def test_el_color_que_el_usuario_no_afirma_no_se_niega(self):
+        suya, otra = Path("referencia-usuario-1.png"), Path("oficial-web-1.png")
+        g = e.grupo_ropa("red_necktie")
+        self.assertTrue(g)
+        self.assertTrue(e.sin_color_del_usuario([suya, otra], [{"necktie"}, {"red_necktie"}], g))
+        self.assertFalse(e.sin_color_del_usuario([suya, otra], [{"red_necktie"}, {"red_necktie"}], g))
+        self.assertFalse(e.sin_color_del_usuario([otra], [{"necktie"}], g))
+
     def test_el_diseno_del_usuario_queda_aunque_sea_angosto(self):
         from PIL import Image
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):

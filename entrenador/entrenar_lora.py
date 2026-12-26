@@ -1989,6 +1989,34 @@ def refs_del_traje(o, muestras):
     return un_solo_traje(o, refs, muestras)[0] if len(refs) == 2 else refs
 
 
+def sin_color_del_usuario(refs, etiquetas, grupo):
+    """¿El diseño que pasó el usuario muestra esa prenda y el etiquetador no le dio color? Entonces el color de otra lámina no
+    alcanza para negar el del fan art: la corbata azul de Nowa (26-12-2026) fue al negativo porque otra lámina la trae roja."""
+    de_ella = [t for m, e in zip(refs, etiquetas) if del_usuario(m) for t in e if grupo_ropa(t) == grupo]
+    return bool(de_ella) and not any(color_prenda(t) for t in de_ella)
+
+
+PARTE_DE_ABAJO = re.compile(r"(?:^|_)(?:skirt|miniskirt|shorts|pants|trousers|jeans|socks|kneehighs|thighhighs|pantyhose|leggings|"
+                            r"tights|shoes|footwear|loafers|boots|sneakers|uwabaki|mary_janes|sandals|heels)$")
+ENTEROS = re.compile(r"(?:^|_)(?:dress|kimono|leotard|swimsuit|bikini|bodysuit|robe|jumpsuit)$")
+
+
+def parte_de_abajo(ropa, otras):
+    """Un retrato no muestra la falda ni las medias: si la ropa del diseño no tiene nada de la cintura para abajo, sale de la
+    lámina oficial del mismo uniforme. A Nowa (26-12-2026) la falda celeste le quedaba «fuera, por no estar en el diseño»."""
+    suya = {clave(t) for t in ropa}
+    if len(suya) < 3 or any(PARTE_DE_ABAJO.search(t) or ENTEROS.search(t) for t in suya):
+        return []
+    mejor = []
+    for texto in otras:
+        prendas = [t for t in dict.fromkeys(clave(x) for x in texto.split(",")) if es_prenda(t)]
+        abajo = [t for t in prendas if PARTE_DE_ABAJO.search(t)]
+        mismo = len(suya & set(prendas)) >= 3 or "school_uniform" in prendas and len(suya & set(prendas)) >= 2
+        if mismo and not any(ENTEROS.search(t) for t in prendas) and len(abajo) > len(mejor):
+            mejor = abajo
+    return mejor
+
+
 def ropa_del_diseno(o, muestras):
     """La ropa del diseño original: lo que muestran las imágenes oficiales del personaje (fichas de la web, las del
     usuario) o, sin ellas, la mitad de tres o más capturas del anime. Con eso, la ropa de la ficha es la del anime:
@@ -2018,6 +2046,8 @@ def ropa_del_diseno(o, muestras):
     todas = [{x.strip().lower() for x in descripcion(m, o.disparador, o.base_texto).split(",")} for m in muestras]
     ropa += [t for t, n in veces.most_common() if t not in ropa and es_prenda(t) and n >= 2 and n * 3 >= len(textos)
              and sum(t in e for e in todas) * 5 >= len(todas) * 2]
+    ropa += [t for t in parte_de_abajo(ropa, [descripcion(m, o.disparador, o.base_texto) for m in disenos if m not in fuente])
+             if t not in ropa]
     return ropa[:MAXIMO_ROPA]
 
 
@@ -2490,7 +2520,7 @@ def ficha_fiel(o, muestras):
             colores |= {color_prenda(x) for r in con_grupo for x in r
                         if color_prenda(x) and re.search(r"_(choker|ribbon)$", x) and "hair" not in x}
         tipos = {tipo_ropa(x, g) for x in del_diseno} - {""}
-        contradice = ((color_prenda(t) and colores and color_prenda(t) not in colores)
+        contradice = ((color_prenda(t) and colores and not sin_color_del_usuario(refs, de_refs, g) and color_prenda(t) not in colores)
                       or (tipo_ropa(t, g) and tipos and tipo_ropa(t, g) not in tipos)
                       or bool(ESTADO_ROPA.search(t)))
         if contradice:
