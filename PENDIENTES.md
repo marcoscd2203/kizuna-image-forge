@@ -38,7 +38,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Entrenador: la flor del pelo lleva su color. `compilar.py android` ya no le ofrece la APK al celular: lo hace la instalación.
 - [x] Mariya Mikhailovna Kujou entrenada (fidelidad 0,04), ficha y retrato corregidos, respaldada en D:.
 - [ ] Instalar la 1.6.256 (espera el OK) y comprobar «Reparar todo» en la PC y en el celular. El 26-12 a las 06:23 el celular bajó la 2.83 por error mío; se repuso la 2.82.
-- [ ] Reentrenar a Usada Pekora: pedida, en curso.
+- [x] Usada Pekora reentrenada (364 imágenes, LoRA `Usada-Pekora.safetensors`), ficha corregida (ojos rojos y dorados, pelo blanco, trajes con su nombre) y respaldada en D:.
+- [x] Entrenador: reentrenar conserva los trajes de la ficha y sus nombres; el color vecino de un ojo degradé no va al negativo; 15 trajes alternativos elegibles (eran 10).
+- [ ] El usuario decide si queda la comprobación de los datos de Gemini (otra sesión pasó «Lo de Gemini ignoralo»).
+- [ ] El kimono de Año Nuevo de Pekora puede salir con el texto «COVER corp.» en una esquina, copiado del arte oficial.
 
 ## 1.6.255 + APK 2.82 (26-12-2026): fondos, entrenador con Gemini y «Agregar un traje»; instalada sin publicar
 

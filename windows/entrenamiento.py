@@ -2932,6 +2932,27 @@ class Entrenador:
         return entry
 
     @staticmethod
+    def con_trajes_propios(trajes, propios):
+        """Los trajes nuevos más los que la ficha ya tenía y no volvieron a salir: con hoja de personaje, la lista se
+        rehacía entera y Pekora perdió su kimono de Año Nuevo y el de prisionera (26-12-2026)."""
+        from puente.imagenes_web import merge_outfits, renombrar_viejos
+        prendas = lambda l: {t.strip().lower().replace(" ", "_") for t in l.partition(":")[2].split(",") if t.strip() and "_(" not in t}
+        lineas = [l for l in str(trajes or "").splitlines() if l.strip()]
+        nombres = {l.split(":")[0].strip().lower() for l in lineas}
+        for propio in renombrar_viejos(propios).splitlines():
+            nombre, suyas = propio.split(":")[0].strip(), prendas(propio)
+            if not suyas or nombre.lower() in nombres:
+                continue
+            igual = max(range(1, len(lineas)), key=lambda i: len(suyas & prendas(lineas[i])), default=None)
+            if igual is not None and len(suyas & prendas(lineas[igual])) >= 0.6 * len(suyas):
+                # el mismo traje, ahora más completo: conserva el nombre que ya tenía («Prisionera», no «Vestido 3»)
+                lineas[igual] = f"{nombre}: {lineas[igual].partition(':')[2].strip()}"
+            else:
+                lineas = merge_outfits("\n".join(lineas), [propio]).splitlines()
+            nombres = {l.split(":")[0].strip().lower() for l in lineas}
+        return "\n".join(lineas)
+
+    @staticmethod
     def trajes_de_ficha(entry, info):
         """Los trajes alternativos que quedan en la ficha. Con hoja de personaje mandan los de su sección «Trajes
         alternativos» («trajes-hoja.json»): los del dataset traían armaduras y enfermeras de fan art. El primero es
@@ -3212,11 +3233,13 @@ class Entrenador:
                 entry["ropa"] = ", ".join(t.strip() for t in str(entry.get("ropa") or "").split(",")
                                           if t.strip() and t.strip().lower().replace(" ", "_").strip("()").split(":")[0] not in fuera)
                 entry["ropa_negativo"] = unir_etiquetas(entry.get("ropa_negativo"), ", ".join(info["ropa_negativo"]))
+            propios = str(entry.get("trajes") or "")   # los que la ficha ya tenía: reentrenar suma trajes, no los cambia
             if trajes:
                 entry["trajes"] = merge_outfits(renombrar_viejos(entry.get("trajes")), trajes.splitlines())
             entry["notas"] = Entrenador.notas_con_perfil(entry.get("notas"), info)
             entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
             entry = Entrenador.trajes_de_ficha(entry, info)
+            entry["trajes"] = Entrenador.con_trajes_propios(entry.get("trajes"), propios)
             # reentreno: la ficha vieja los puede traer de un entrenamiento anterior; lo que escribió el usuario queda
             from puente.anatomia import clave, sin_falsos
             escritos = {clave(t) for t in str((Entrenador.ficha_usuario(info) or {}).get("positivo") or "").split(",")}

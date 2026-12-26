@@ -471,7 +471,7 @@ LOOSE_HAIR = {"hair_down": 1.4, "wet_hair": 1.3}
 NUDE_OUTFIT = re.compile(r"\b(?:nude|naked|nudity)\b", re.I)  # vestimentas que ya son desnudo
 # Trajes alternativos de la ficha («Nombre: etiquetas», uno por línea): se resuelven al generar con la ficha elegida.
 # Diez trajes de la ficha elegibles uno por uno (Mutsumi tiene nueve); si la ficha tiene menos, queda el último.
-ALTERNATE_OUTFITS = tuple(f"Traje alternativo {n}" for n in range(1, 11))
+ALTERNATE_OUTFITS = tuple(f"Traje alternativo {n}" for n in range(1, 16))
 ALTERNATE_RANDOM = "Traje alternativo (aleatorio)"
 RANDOM_RANGES = {
     "Outfit de moda (aleatorio)": ("Balletcore", "Estilo costero"),

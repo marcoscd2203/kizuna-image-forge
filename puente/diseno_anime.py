@@ -222,6 +222,13 @@ def _cambiar(entry, campo_fuera, fuera, campo_dentro, dentro, despues_de=None):
     return entry
 
 
+# Colores que un mismo iris mezcla: los ojos de Pekora son rojos arriba y dorados abajo, y con «orange_eyes» elegido el rojo
+# iba al negativo (26-12-2026). El color vecino deja el positivo, pero no se prohíbe.
+OJOS_VECINOS = [{"red", "orange"}, {"orange", "yellow"}, {"yellow", "brown"}, {"orange", "brown"}, {"red", "pink"},
+                {"pink", "purple"}, {"purple", "violet"}, {"blue", "purple"}, {"blue", "aqua"}, {"aqua", "green"},
+                {"yellow", "amber"}, {"orange", "amber"}, {"brown", "amber"}, {"yellow", "golden"}, {"orange", "golden"}]
+
+
 def con_ojos(entry, nuevos):
     """Cambia el color de ojos de la ficha por «nuevos» [(etiqueta, peso)]: en el lugar del primero que había, en el
     positivo y en el Danbooru; los colores viejos pasan al negativo (salvo los que siguen en «nuevos»)."""
@@ -247,7 +254,8 @@ def con_ojos(entry, nuevos):
             salida[donde:donde] = [escribir(f"({n}:{w})" if w and w != 1 else n) for n, w in nuevos]
         entry[campo] = ", ".join(salida)
     entry["negativo"] = _quitar(entry.get("negativo"), dentro)
-    fuera = sorted(viejos - dentro)
+    color = lambda t: t.removesuffix("_eyes")
+    fuera = sorted(v for v in viejos - dentro if not any({color(v), color(d)} in OJOS_VECINOS for d in dentro))
     if fuera:
         entry["negativo"] = _sumar(entry.get("negativo"), [_estilo_de(entry.get("negativo"))(t) for t in fuera])
     return entry

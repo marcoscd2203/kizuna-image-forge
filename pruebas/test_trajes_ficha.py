@@ -126,5 +126,22 @@ class Trajes(unittest.TestCase):
                 self.assertNotIn(t, casual)
 
 
+class ReentrenoConserva(unittest.TestCase):
+    def test_los_trajes_que_ya_tenia_quedan(self):
+        from windows.entrenamiento import Entrenador
+        r = Entrenador.con_trajes_propios("Traje original: white_dress, fur_scarf\nVestido: blue_dress, frills",
+                                          "Prisionera: prison_clothes, striped_clothes, chain\nVestido: red_dress, belt")
+        self.assertEqual([x.split(":")[0] for x in r.splitlines()], ["Traje original", "Vestido", "Prisionera"])
+        r = Entrenador.con_trajes_propios("Traje original: white_dress\nVestido 3: prison_clothes, striped_clothes, chain, cuffs",
+                                          "Prisionera: x_(prisoner), prison_clothes, striped_clothes, chain")
+        self.assertEqual(r.splitlines()[1], "Prisionera: prison_clothes, striped_clothes, chain, cuffs")
+
+    def test_el_color_vecino_del_ojo_no_se_prohibe(self):
+        from puente.diseno_anime import con_ojos
+        r = con_ojos({"positivo": "1girl, red_eyes", "negativo": "text"}, [("orange_eyes", 1.2)])
+        self.assertNotIn("red_eyes", r["negativo"] + r["positivo"])
+        self.assertIn("blue_eyes", con_ojos({"positivo": "1girl, blue_eyes", "negativo": ""}, [("orange_eyes", 1.2)])["negativo"])
+
+
 if __name__ == "__main__":
     unittest.main()
