@@ -39,6 +39,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] `traje_de_siempre` también sin láminas oficiales, y `con_color_de_pelo`: a Raphiel le quedaba «long_sleeves, white_shirt» y sin color de pelo.
 - [x] Preparar al siguiente usa un tercio del procesador: con 4 hilos, 0,79 s por paso y 1,13 s por imagen; con 8, 1,11 y 1,66 (`build/carga_uno.py`).
 - [x] Raphiel: 700 pasos a 1,77 por segundo (6 min 41 s), fuerza 0,85. Ficha corregida con «Uniforme de ángel» y «Forma de ángel», imágenes enviadas. Copia previa: `personajes.json.antes-raphiel-20261226`.
+- [ ] **Regla (el usuario, 26-12-2026): ninguna mejora de velocidad entra si el personaje pierde fidelidad.** Comparar siempre el mismo personaje antes y después (distancia CCIP, detalles, traje y proporción) y a la vista.
+- [ ] Velocidad, a medir con `build/medir_etapas.py` y la placa libre: codificar las descripciones en la placa (hoy en el procesador) y decodificar las imágenes de la calibración por tanda (hoy cada una saca 3 GB del modelo y los vuelve a cargar). Solo si el resultado es el mismo.
 - [ ] Compilada (17:38) y con el OK del usuario para instalarla, sin publicar. Espera a que termine Nia Liston, que se lanzó desde el programa a las 17:37. Después de instalar, entrenar a Sajuna Inui y a Nowa Sugaya con las imágenes del usuario como diseño: `build/sajuna.ps1` y `build/nowa.ps1`, listos y sin mandar.
 
 ## 1.6.258 + APK 2.84 (26-12-2026): entrenamiento más rápido y trajes para cualquiera; instalada (17:03), sin publicar
