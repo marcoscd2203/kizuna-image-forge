@@ -2419,6 +2419,32 @@ def liberar_comfy(puerto):
         pass  # ComfyUI apagado: la GPU ya está libre
 
 
+class VaeUnaVez:
+    """El VAE, sin volver a codificar una imagen repetida: el dataset de Nao tenía 150 entradas y 60 imágenes."""
+    def __init__(self, vae):
+        self.vae, self.hechas = vae, {}
+
+    def encode(self, imagen):
+        clave_imagen = (imagen.data_ptr(), tuple(imagen.shape))   # las repetidas comparten la memoria
+        if clave_imagen not in self.hechas:
+            self.hechas[clave_imagen] = self.vae.encode(imagen)
+        return self.hechas[clave_imagen]
+
+
+class ClipUnaVez:
+    """El codificador de textos, una vez por descripción distinta."""
+    def __init__(self, clip):
+        self.clip, self.hechos = clip, {}
+
+    def tokenize(self, texto):
+        return texto
+
+    def encode_from_tokens_scheduled(self, texto):
+        if texto not in self.hechos:
+            self.hechos[texto] = self.clip.encode_from_tokens_scheduled(self.clip.tokenize(texto))
+        return self.hechos[texto]
+
+
 def normalizar_dataset(nodes_train, unet):
     """Parche para el nodo de entrenamiento de ComfyUI (0.47): con imágenes de distintos tamaños usa los latentes
     crudos del VAE, sin la media y el desvío por canal que el modelo espera (process_latent_in). Anima recibía datos
@@ -2583,10 +2609,13 @@ def entrenar(o):
     liberar_comfy(o.puerto)
 
     fotos = []
+    listas = {}   # las repetidas (el peso de las referencias) se preparan y se codifican una sola vez
     for numero, muestra in enumerate(muestras, 1):
-        img = preparar_imagen(muestra, o.resolucion, 32 if es_wai(o) else 16)
-        pixeles = torch.frombuffer(bytearray(img.tobytes()), dtype=torch.uint8)
-        fotos.append(pixeles.reshape(1, img.height, img.width, 3).float() / 255.0)
+        if muestra not in listas:
+            img = preparar_imagen(muestra, o.resolucion, 32 if es_wai(o) else 16)
+            pixeles = torch.frombuffer(bytearray(img.tobytes()), dtype=torch.uint8)
+            listas[muestra] = pixeles.reshape(1, img.height, img.width, 3).float() / 255.0
+        fotos.append(listas[muestra])
         fase("imagenes", numero / len(muestras), f"Preparando las imágenes ({numero} de {len(muestras)})")
     fase("codificar", 0, f"Codificando {len(muestras)} imágenes y descripciones")
     print("Codificando imágenes y descripciones…", flush=True)
@@ -2596,13 +2625,15 @@ def entrenar(o):
         else:
             clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors", device="cpu")[0]
             vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
+        if not es_wai(o):   # WAI le anota después el tamaño a cada descripción: ahí no se comparten
+            vae, clip = VaeUnaVez(vae), ClipUnaVez(clip)
         latentes, condicion = nodes_dataset.MakeTrainingDataset.execute(
             fotos, [vae], [clip], [para_modelo(o, t) for t in textos]).result
         if es_wai(o):   # SDXL recibe el tamaño de la imagen; sin esto el nodo le daba el de la primera a todas
             for foto, fila in zip(fotos, condicion):
                 for _, datos in fila:
                     datos["height"], datos["width"] = int(foto.shape[1]), int(foto.shape[2])
-    del fotos, vae, clip
+    del fotos, listas, vae, clip
     memoria.unload_all_models()
     gc.collect()
     memoria.soft_empty_cache()
