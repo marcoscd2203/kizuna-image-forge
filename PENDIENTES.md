@@ -7,6 +7,7 @@
 - **Karuizawa Kei lista** (CCIP 0,023; ropa 100 %; detalles 94 %; proporción +3 %). El color del traje dio 13,1 (límite 6,2) en los dos intentos: la muestra es a contraluz; revisar que la medida no castigue la luz de la escena, porque costó un segundo intento entero.
 - La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).
 - **Osaka Shizuku (CCIP 0,018) y Ani (0,037) listas**, fichas corregidas a mano. Ani había tomado datos de Eren Yeager (AniList): arreglado en `es_el_mismo` (medidas.py). Sus descripciones decían `small_breasts` por eso; corregidas, sin reentrenar.
+- **Ani y Yuki (Animates) NO quedaron fieles (el usuario lo vio en Ani): reentrenar las dos** con la carpeta curada, por /api/entrenar/iniciar con `preparado` (pedirlas por nombre vuelve a bajar lo apartado). Fuentes oficiales: x.com/AniAnimates, x.com/YukiAnimates y las capturas de App Store y Google Play de Animates (Animation Inc). El CCIP bajo no alcanza: mirar siempre la muestra contra la lámina.
 - FALTA: al reentrenar, la ficha de Shizuku conservó un uniforme incompleto (sin saco ni moño) aunque el diseño aprendido los tenía: completar la ropa si no contradice.
 - Cola (vieja): Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
 

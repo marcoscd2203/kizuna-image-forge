@@ -237,6 +237,8 @@ def expresion_oficial(oficiales):
 def circunstancial(etiqueta):
     """Encuadre, pose, fondo, expresión o metadato: nada de eso es rasgo fijo del personaje."""
     t = etiqueta.strip().lower().replace("_", " ")
+    if t in ("arm ribbon", "leg ribbon", "thigh ribbon"):   # cintas del traje, no un gesto del brazo
+        return False
     return (t in CIRCUNSTANCIALES or t in EXPRESIONES or bool(META.match(t)) or bool(GESTO.search(t)) or t.endswith("background")
             or bool(ESTILO.search(t)) or es_texto(etiqueta) or bool(FONDO.search(t)) or bool(ESCENA.search(t)))
 
@@ -1955,6 +1957,9 @@ def mismo_recortado(a, b):
             and any(color_prenda(t) not in ("", "white", "black") for t in comunes))
 
 
+BANO = re.compile(r"(?:^|_)(?:bikini|swimsuit|swimwear|sarong)(?:_|$)")
+
+
 def un_solo_traje(o, fuente, muestras=()):
     """De las imágenes del diseño, las que muestran el traje principal: la web oficial trae también los trajes
     alternativos, y la ropa salía mezclada (Alina Clover, 22-12-2026: capucha, shorts y abrigo junto a la camisa con
@@ -1972,6 +1977,11 @@ def un_solo_traje(o, fuente, muestras=()):
         return parecido(a, b) >= TRAJE_PARECIDO or mismo_recortado(a, b)
     todas = {m: prendas(m) for m in fuente}
     suyas = [m for m in fuente if del_usuario(m)]
+    # entre las del usuario también puede haber un traje de playa: a Yuki (26-12-2026) el bikini y la camisa atada le entraban
+    # como ropa de siempre junto al uniforme
+    de_playa = [m for m in suyas if any(BANO.search(t) for t in todas[m])]
+    if de_playa and len(de_playa) * 2 < len(suyas):
+        suyas = [m for m in suyas if m not in de_playa]
     propias = set().union(*(todas[m] for m in suyas)) if suyas else set()
     if len(fuente) < 2 and not suyas:
         return fuente, []
@@ -1991,7 +2001,7 @@ def un_solo_traje(o, fuente, muestras=()):
         if max(map(iguales, fuente)) * 2 < len(fuente) and len(resto) >= 10:
             # ningún traje es mayoría: decide el que más lleva en el resto del dataset
             ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], r) for r in resto))]
-    mismas = [m for m in fuente if m in suyas or mismo(todas[m], ancla)]
+    mismas = [m for m in fuente if m in suyas or m not in de_playa and mismo(todas[m], ancla)]
     otras = [m.name for m in fuente if m not in mismas]
     if otras and mismas:
         print(f"Con otro traje, no cuentan para la ropa de la ficha: {', '.join(otras)}.", flush=True)
@@ -2065,7 +2075,14 @@ def ropa_del_diseno(o, muestras):
              and sum(t in e for e in todas) * 5 >= len(todas) * 2]
     ropa += [t for t in parte_de_abajo(ropa, [descripcion(m, o.disparador, o.base_texto) for m in disenos if m not in fuente])
              if t not in ropa]
-    return ropa[:MAXIMO_ROPA]
+    # «black_shirt» y «black_dress» de la misma lámina: es el vestido visto en un busto, no dos prendas
+    ropa = [t for t in ropa if not (clave(t).endswith("_shirt") and clave(t)[:-5] + "dress" in {clave(x) for x in ropa})]
+
+    def claves(m):
+        return {clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",")}
+    a_mano = prendas_a_mano(ropa, [claves(m) for m in dict.fromkeys(fuente)],
+                            [claves(m) for m in dict.fromkeys(muestras) if m.name.lower().startswith("danbooru-")])
+    return [*ropa[:MAXIMO_ROPA - len(a_mano)], *a_mano]
 
 
 CALZADO_RGB = {"black": (38, 36, 40), "brown": (98, 72, 58), "white": (232, 232, 236), "red": (170, 40, 45),
@@ -2093,6 +2110,44 @@ def color_calzado(pixeles, colores):
         tono = (centro - centro.mean()) - (ideal - ideal.mean())
         return float(np.abs(tono).sum() * 2 + abs(centro.mean() - ideal.mean()) * 0.5)
     return min(colores, key=lejos)
+
+
+ADORNO_SUELTO = re.compile(r"(?:(?:^|_)(?:earrings|necklace|pendant|chain|jewelry|bracelet|brooch|wrist_cuffs)|^(?:black_|leather_|spiked_|belt_)?collar)$")
+
+
+def con_el_mismo_traje(disenos, resto):
+    """De las etiquetas del resto, las que muestran el traje del diseño: tres prendas concretas en común o más."""
+    veces = Counter(t for e in disenos for t in e if es_prenda(t) and t not in GENERICAS_ROPA)
+    suyas = {t for t, n in veces.items() if n * 2 >= len(disenos)}
+    return [e for e in resto if len(suyas & e) >= min(3, max(2, len(suyas)))]
+
+
+def adornos_sin_respaldo(disenos, resto):
+    """Adornos que el etiquetador vio en la mitad o menos de las láminas y que casi nadie más dibuja con ese mismo traje.
+    Ani (26-12-2026): cadena, collar con hebilla y cruces, cada uno en una sola lámina y en 1 a 3 de 33 imágenes; la LoRA se
+    probaba y se medía con ellos puestos."""
+    mismas = con_el_mismo_traje(disenos, resto)
+    if len(disenos) < 3 or len(mismas) < 10:
+        return []
+    fuera = []
+    for t in sorted({t for e in disenos for t in e if ADORNO_SUELTO.search(t)}):
+        if sum(t in e for e in disenos) * 2 <= len(disenos) and sum(t in e for e in mismas) * 20 < len(mismas) * 3:
+            fuera.append(t)
+    return fuera
+
+
+def prendas_a_mano(ropa, disenos, humanas):
+    """Lo que el etiquetador automático no ve en las láminas y la gente sí etiqueta: la prenda que lleva la mitad de las
+    imágenes de Danbooru con ese mismo traje. A Ani le faltaban el corsé y las cintas de los brazos."""
+    mismas = con_el_mismo_traje(disenos, humanas)
+    if len(ropa) < 4 or len(mismas) < 10:
+        return []
+    puestos = {grupo_ropa(clave(t)) for t in ropa} - {None, ""}
+    tiene = {clave(t) for t in ropa}
+    veces = Counter(t for e in mismas for t in e if es_prenda(t))
+    return [t for t, n in veces.most_common() if n * 2 >= len(mismas) and t not in tiene and t not in GENERICAS_ROPA
+            and t not in RASGOS_FALSOS and not circunstancial(t) and not grupo_ropa(t) in puestos
+            and not any(x.endswith("_" + t) for x in tiene) and not LAZOS.match(t)][:5]
 
 
 def ropa_falsa(muestras):
@@ -2128,6 +2183,7 @@ def ropa_falsa(muestras):
             palabra = LAZOS.match(t).group(1)
             if sum(any(palabra in x.split("_") for x in e) for e in resto) * 10 < len(resto):
                 falsas.append(t)
+    falsas += [t for t in adornos_sin_respaldo(list(de_diseno.values()), resto) if t not in falsas]
     return falsas
 
 
