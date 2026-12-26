@@ -26,6 +26,7 @@ public final class Silenciosa extends BroadcastReceiver {
     private static final long SIN_RESPUESTA = 45_000;
     /** Sesión entregada a Android que todavía no contestó, o -1. */
     private static volatile int sesion = -1;
+    private static volatile boolean reintentada;
 
     /** Qué hacer con una APK ya verificada. A mano se instala en el momento; sola, nunca encima de quien usa la app. */
     static String camino(int sdk, boolean rechazada, boolean aMano, boolean visible, boolean generando) {
@@ -82,6 +83,14 @@ public final class Silenciosa extends BroadcastReceiver {
         if (sesion != id) return;   // ya se pasó al instalador de un toque
         // Pedir confirmación no es un rechazo del teléfono: la próxima se vuelve a intentar sola.
         boolean pregunta = estado == PackageInstaller.STATUS_PENDING_USER_ACTION;
+        if (pregunta && !Inicio.visible && !reintentada) {
+            reintentada = true;
+            sesion = -1;
+            abandonar(app, id);
+            Actualizador.registrar(app, "silenciosa-reintento");
+            Actualizador.reintentarSola(app);
+            return;
+        }
         unToque(app, id, estado + "-" + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
                 !pregunta && estado != PackageInstaller.STATUS_FAILURE_STORAGE);
     }

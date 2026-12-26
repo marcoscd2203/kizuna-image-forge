@@ -8,6 +8,10 @@
     {
      "titulo": "La app se actualiza sola",
      "detalle": "Descarga e instala cada versión nueva sin preguntar cuando no la estás usando, te avisa y vuelve a segundo plano. Necesita Android 12 o más nuevo; si el teléfono no lo permite, pide un toque como antes."
+    },
+    {
+     "titulo": "Que tu teléfono no la cierre",
+     "detalle": "En Ajustes → Actualizaciones, «Permitir en segundo plano» quita el límite de batería y abre el inicio automático de tu marca, para que se actualice con la app cerrada."
     }
    ]
   },

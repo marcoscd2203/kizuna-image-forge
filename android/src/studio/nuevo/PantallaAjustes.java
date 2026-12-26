@@ -59,7 +59,7 @@ final class PantallaAjustes {
     private final TextView actActual, actPublicada, actMensaje, actPermiso, actSilenciosa, actMotivo;
     private final FrameLayout actProgreso;
     private final View actBarra;
-    private final TextView actInstalar, actPermisoBoton;
+    private final TextView actInstalar, actPermisoBoton, actLimites;
     private final CheckBox actAutomatica;
     private boolean pintandoAvisos;
     private final TextView limpiezaEstado, limpiezaLibre, limpiezaAlerta, limpiezaLimpiar, limpiezaAnalizar;
@@ -420,6 +420,13 @@ final class PantallaAjustes {
             e.main.postDelayed(() -> buscarActualizacion(false), 1500);
         });
         t.addView(actPermisoBoton, Estilo.margen(c, -2, -2, 10, 0));
+        actLimites = Estilo.secundarioChico(c, "Permitir en segundo plano");
+        actLimites.setOnClickListener(v -> {
+            e.inicio.accionNativa("sin_limites", null);
+            e.main.postDelayed(() -> buscarActualizacion(false), 4000);
+        });
+        t.addView(actLimites, Estilo.margen(c, -2, -2, 10, 0));
+        t.addView(Estilo.nota(c, "Para que se actualice con la app cerrada: el primer toque quita el límite de batería; el segundo abre el «inicio automático» de tu marca, donde hay que activar Kizuna Image Forge."), Estilo.arriba(c, 6));
         t.addView(Estilo.nota(c, "Con el permiso, cada versión nueva que publique la PC se descarga, se verifica y se instala sola cuando no estás usando la app. Después te avisa y sigue en segundo plano. Si el teléfono no lo permite, se abre el instalador para tocar «Actualizar»."), Estilo.arriba(c, 8));
 
         // Acerca de ----------------------------------------------------------------------------------------
@@ -789,6 +796,7 @@ final class PantallaAjustes {
             if (!permiso) textoSil += ". Falta el permiso «Instalar apps desconocidas».";
             actSilenciosa.setText(textoSil);
             actSilenciosa.setTextColor(Estilo.SUAVE);
+            actLimites.setText(a.optBoolean("sin_limites") ? "Abrir el inicio automático" : "Permitir en segundo plano");
             String motivo = a.optString("motivo");
             actMotivo.setText(motivo);
             actMotivo.setVisibility(motivo.isEmpty() ? View.GONE : View.VISIBLE);

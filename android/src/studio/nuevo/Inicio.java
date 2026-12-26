@@ -695,6 +695,9 @@ public final class Inicio extends Activity {
             case "revisar_actualizacion":
                 if (!deAssets) Actualizador.revisarAparte(this);
                 return salida;
+            case "sin_limites":
+                principal.post(() -> SegundoPlano.pedir(this));
+                return salida;
             case "ajustes_sistema":
                 abrirAjustesAvisos();
                 return salida;

@@ -30,8 +30,16 @@ class Silenciosa(unittest.TestCase):
         self.assertIn("UPDATE_PACKAGES_WITHOUT_USER_ACTION", manifiesto)   # sin esto Android siempre pregunta
         self.assertIn("studio.nuevo.Silenciosa", manifiesto)
         fuente = (FUENTES / "Silenciosa.java").read_text(encoding="utf-8")
-        for parte in ("USER_ACTION_NOT_REQUIRED", "FLAG_MUTABLE", "abandonSession", "pasarAUnToque"):
+        for parte in ("USER_ACTION_NOT_REQUIRED", "FLAG_MUTABLE", "abandonSession", "pasarAUnToque", "reintentarSola"):
             self.assertIn(parte, fuente)
+
+    def test_segundo_plano_en_cada_marca(self):
+        manifiesto = (RAIZ / "android/AndroidManifest.xml").read_text(encoding="utf-8")
+        self.assertIn("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", manifiesto)
+        fuente = (FUENTES / "SegundoPlano.java").read_text(encoding="utf-8")
+        for marca in ("xiaomi", "poco", "infinix", "tecno", "huawei", "honor", "oppo", "realme", "oneplus", "vivo", "asus"):
+            self.assertRegex(fuente, rf'\{{"[a-z ]*\b{marca}\b')
+        self.assertIn("ACTION_APPLICATION_DETAILS_SETTINGS", fuente)   # las demás: la ficha de la app
 
 
 if __name__ == "__main__":

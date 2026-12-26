@@ -168,6 +168,13 @@ final class Actualizador {
     /** Quien miraba cuando se mandó la instalación silenciosa: se entera si hay que pasar al instalador de un toque. */
     private static volatile Progreso mirando;
 
+    /** Android pidió confirmar porque hace menos de 30 s de otra instalación: se intenta sola una vez más. */
+    static void reintentarSola(Context context) {
+        Context app = context.getApplicationContext();
+        esperaSola = true;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> seguirEspera(app), 40_000);
+    }
+
     static void pasarAUnToque(Context context) {
         Progreso quien = mirando;
         mirando = null;
@@ -241,6 +248,7 @@ final class Actualizador {
         return salida.put("publicada", true).put("version", apk.optString("version")).put("codigo", codigo)
                 .put("bytes", apk.optLong("bytes")).put("disponible", codigo > codigoActual(context))
                 .put("instalando", instalando || enviada(codigo)).put("permiso", permiso(context))
+                .put("sin_limites", SegundoPlano.sinLimites(context))
                 .put("silenciosa", Silenciosa.disponible(context))
                 .put("automatica", Avisos.activo(context, "instalacion_automatica"))
                 .put("motivo", Avisos.ajustes(context).getString("actualizacion_motivo", ""));
