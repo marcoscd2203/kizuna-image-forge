@@ -12,7 +12,11 @@ public final class Arranque extends BroadcastReceiver {
             Avisos.crearCanales(context);
             Seguimiento.ajustar(context);
             Revision.programar(context);
-            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(accion)) Actualizador.avisarActualizada(context);
+            if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(accion)) {
+                // Recién actualizada vuelve a segundo plano aunque el seguimiento fijo esté apagado (ahí se cierra sola sin trabajo).
+                if (!Avisos.activo(context, "segundo_plano") && new Conexion(context).vinculada()) Seguimiento.trabajo(context);
+                Actualizador.avisarActualizada(context);
+            }
         }
     }
 }

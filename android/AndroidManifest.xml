@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="studio.nuevo" android:versionCode="284" android:versionName="2.84">
+    package="studio.nuevo" android:versionCode="285" android:versionName="2.85">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="Kizuna Image Forge" android:icon="@mipmap/ic_launcher"
@@ -43,6 +44,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name="studio.nuevo.Silenciosa" android:exported="false" />
         <provider android:name="studio.nuevo.Archivos" android:authorities="studio.nuevo.archivos"
             android:exported="false" android:grantUriPermissions="true" />
     </application>

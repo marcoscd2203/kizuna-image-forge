@@ -396,12 +396,12 @@ final class PantallaAjustes {
         actInstalar.setOnClickListener(v -> {
             Estilo.habilitar(actInstalar, false);
             actProgreso.setVisibility(View.VISIBLE);
-            e.inicio.actualizarNativa(e::progresoActualizacion);
+            e.inicio.actualizarNativa(e::progresoActualizacion, true);
         });
         bu.addView(buscar);
         bu.addView(actInstalar, Estilo.margen(c, -2, -2, 0, 8));
         t.addView(bu, Estilo.arriba(c, 10));
-        actAutomatica = Estilo.interruptor(c, "Descargar sola y abrir el instalador", false);
+        actAutomatica = Estilo.interruptor(c, "Actualizar sola en segundo plano", false);
         actAutomatica.setTag("instalacion_automatica");
         actAutomatica.setOnCheckedChangeListener((x, si) -> guardarAviso("instalacion_automatica", si));
         avisos.add(actAutomatica);
@@ -420,7 +420,7 @@ final class PantallaAjustes {
             e.main.postDelayed(() -> buscarActualizacion(false), 1500);
         });
         t.addView(actPermisoBoton, Estilo.margen(c, -2, -2, 10, 0));
-        t.addView(Estilo.nota(c, "Con el permiso, cada versión nueva que publique la PC se descarga y se verifica; después se abre el instalador de Android para tocar «Actualizar»."), Estilo.arriba(c, 8));
+        t.addView(Estilo.nota(c, "Con el permiso, cada versión nueva que publique la PC se descarga, se verifica y se instala sola cuando no estás usando la app. Después te avisa y sigue en segundo plano. Si el teléfono no lo permite, se abre el instalador para tocar «Actualizar»."), Estilo.arriba(c, 8));
 
         // Acerca de ----------------------------------------------------------------------------------------
         t = tarjeta(col, "Acerca de");
@@ -783,7 +783,9 @@ final class PantallaAjustes {
             actPermiso.setText(permiso ? "Concedido" : "Falta");
             actPermiso.setTextColor(permiso ? Estilo.OK : Estilo.ORO);
             actPermisoBoton.setVisibility(permiso ? View.GONE : View.VISIBLE);
-            String textoSil = "Se instala con el instalador de Android: un toque en «Actualizar»";
+            boolean sola = a.optBoolean("silenciosa");
+            String textoSil = sola ? "Se instala sola, sin tocar nada" : android.os.Build.VERSION.SDK_INT < 31
+                    ? "Este Android (anterior al 12) pide un toque en «Actualizar»" : "Este teléfono no deja instalar sin preguntar: pide un toque en «Actualizar»";
             if (!permiso) textoSil += ". Falta el permiso «Instalar apps desconocidas».";
             actSilenciosa.setText(textoSil);
             actSilenciosa.setTextColor(Estilo.SUAVE);
@@ -804,6 +806,13 @@ final class PantallaAjustes {
         } else if ("instalando".equals(etapa)) {
             anchoBarra(100);
             actMensaje.setText("Verificada. Tocá «Actualizar» en el instalador de Android.");
+        } else if ("silenciosa".equals(etapa)) {
+            anchoBarra(100);
+            actMensaje.setText("Instalando… La app se cierra y te avisa cuando termina.");
+        } else if ("segundo_plano".equals(etapa)) {
+            anchoBarra(100);
+            actMensaje.setText("Lista. Se instala sola cuando salgas de la app, o tocá «Instalar» para hacerlo ahora.");
+            Estilo.habilitar(actInstalar, true);
         } else if ("listo".equals(etapa)) {
             anchoBarra(100);
             actMensaje.setText("Descargada. Tocá el botón para abrir el instalador de Android.");

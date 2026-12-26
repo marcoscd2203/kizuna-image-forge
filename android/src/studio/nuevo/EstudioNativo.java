@@ -1237,7 +1237,7 @@ final class EstudioNativo extends FrameLayout {
             barraInst.setBackground(Estilo.borde(Color.argb(240, 0x18, 0x18, 0x24), Estilo.BORDE, dp(1), dp(14)));
             barraInst.setElevation(dp(8));
             barraInst.setOnClickListener(v -> {
-                if (Actualizador.faltaElToque(getContext())) inicio.actualizarNativa(this::progresoActualizacion);
+                if (Actualizador.faltaElToque(getContext())) inicio.actualizarNativa(this::progresoActualizacion, true);
             });
             barraInstTexto = Estilo.texto(c, "", 13, Estilo.TEXTO, Estilo.NORMAL);
             barraInst.addView(barraInstTexto);
@@ -1269,7 +1269,8 @@ final class EstudioNativo extends FrameLayout {
 
     /** La barrita acompaña toda instalación en curso (cartel, Ajustes o la automática), no solo tras «Más tarde». */
     private void pintarBarraInstalacion(String etapa, int avance) {
-        boolean activa = "descargando".equals(etapa) || "instalando".equals(etapa) || "esperando".equals(etapa) || "listo".equals(etapa);
+        boolean activa = "descargando".equals(etapa) || "instalando".equals(etapa) || "esperando".equals(etapa) || "listo".equals(etapa)
+                || "silenciosa".equals(etapa) || "segundo_plano".equals(etapa);
         if (activa && (barraInst == null || barraInst.getVisibility() != VISIBLE)) mostrarBarraInstalacion(cartelVersion);
         if (barraInst == null || barraInst.getVisibility() != VISIBLE) return;
         if ("descargando".equals(etapa)) {
@@ -1280,6 +1281,12 @@ final class EstudioNativo extends FrameLayout {
         } else if ("instalando".equals(etapa)) {
             barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
             barraInstTexto.setText("Verificada. Tocá «Actualizar» en el instalador de Android.");
+        } else if ("silenciosa".equals(etapa)) {
+            barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
+            barraInstTexto.setText("Instalando… La app se cierra y te avisa cuando termina.");
+        } else if ("segundo_plano".equals(etapa)) {
+            barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
+            barraInstTexto.setText("Lista. Se instala sola cuando salgas de la app. Tocá acá para hacerlo ahora.");
         } else if ("listo".equals(etapa)) {
             barraInstRelleno.animate().scaleX(1f).setDuration(120).start();
             barraInstTexto.setText("Descargada. Tocá acá para abrir el instalador.");
@@ -1392,7 +1399,7 @@ final class EstudioNativo extends FrameLayout {
             Estilo.habilitar(cartelBoton, false);
             cartelBoton.setText(a.optBoolean("instalando") ? "Instalando…" : "Descargando…");
             progreso.setVisibility(VISIBLE);
-            inicio.actualizarNativa(this::progresoActualizacion);   // arranca o se engancha a la que está en curso
+            inicio.actualizarNativa(this::progresoActualizacion, false);   // arranca o se engancha a la que está en curso
         }
         caja.addView(cartelBoton, Estilo.margen(c, -1, dp(54), 12, 0));
         TextView luego = Estilo.texto(c, "Más tarde", 15, Estilo.SUAVE, Estilo.SEMI);
@@ -1415,7 +1422,7 @@ final class EstudioNativo extends FrameLayout {
             Estilo.habilitar(cartelBoton, false);
             cartelBoton.setText("Descargando…");
             cartelProgreso.setVisibility(VISIBLE);
-            inicio.actualizarNativa(this::progresoActualizacion);
+            inicio.actualizarNativa(this::progresoActualizacion, true);
         });
         addView(cartel, new LayoutParams(-1, -1));
         cartel.setAlpha(0f);
@@ -1469,6 +1476,15 @@ final class EstudioNativo extends FrameLayout {
             anchoBarra(100);
             cartelBoton.setText("Instalando…");
             cartelTexto.setText("Verificada. Tocá «Actualizar» en el instalador de Android.");
+        } else if ("silenciosa".equals(etapa)) {
+            anchoBarra(100);
+            cartelBoton.setText("Instalando…");
+            cartelTexto.setText("Verificada. La app se cierra y te avisa cuando termina.");
+        } else if ("segundo_plano".equals(etapa)) {
+            anchoBarra(100);
+            cartelBoton.setText("Instalar ahora");
+            Estilo.habilitar(cartelBoton, true);
+            cartelTexto.setText("Lista. Se instala sola cuando salgas de la app.");
         } else if ("esperando".equals(etapa)) {
             anchoBarra(100);
             cartelBoton.setText("Esperando…");

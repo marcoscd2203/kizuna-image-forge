@@ -21,7 +21,7 @@ import java.util.Locale;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Consulta la APK que publica la PC, la descarga, verifica su SHA-256 y abre el instalador de Android. */
+/** Consulta la APK que publica la PC, la descarga, verifica su SHA-256 y la instala sola (ver Silenciosa) o con el instalador de Android. */
 final class Actualizador {
     private static final long LIMITE = 200L * 1024 * 1024;
     private static volatile boolean instalando;
@@ -124,12 +124,76 @@ final class Actualizador {
     /** Cada consulta de /api/estado avisa si la PC genera; al terminar, se abre el instalador que esperaba. */
     static void estadoPC(Context context, boolean generando) {
         pcGenerando = generando;
+        if (!generando && esperaSola) seguirEspera(context.getApplicationContext());
         if (generando || alTerminar == null) return;
         Context app = context.getApplicationContext();
         Avisos.mostrar(app, Avisos.ID_ACTUALIZACION, Avisos.base(app, Avisos.CANAL_ACTUALIZACIONES,
                 "Terminó la generación", "Se abre el instalador: tocá «Actualizar».")
                 .setSmallIcon(Avisos.icono(app)).setOnlyAlertOnce(true).setAutoCancel(true).build());
         instalarClasico(app);
+    }
+
+    /** Verificada y esperando que la app quede en segundo plano, o que la PC termine, para instalarse sola. */
+    private static volatile boolean esperaSola;
+    private static volatile long ocultaDesde;
+    private static final long FUERA = 20_000;   // elegir una imagen o dar un permiso también oculta la app un momento
+
+    /** Con la APK verificada: la instala sola, la deja esperando o abre el instalador de un toque. */
+    private static boolean entregar(Context context, Progreso progreso, boolean aMano) throws IOException {
+        File archivo = new File(new File(context.getCacheDir(), Archivos.CARPETA), APK);
+        if (!archivo.isFile()) return false;
+        if (Silenciosa.enCurso()) return true;
+        boolean generando = pcGenerando && Avisos.activo(context, "segundo_plano");
+        String camino = Silenciosa.camino(Build.VERSION.SDK_INT, Silenciosa.rechazada(context), aMano, Inicio.visible, generando);
+        esperaSola = Silenciosa.ESPERA.equals(camino);
+        if (esperaSola) {
+            registrar(context, "espera");
+            avisar(progreso, generando ? "esperando" : "segundo_plano", 100);
+            return true;
+        }
+        if (Silenciosa.SOLA.equals(camino)) {
+            avisar(progreso, "silenciosa", 100);
+            mirando = progreso;
+            try {
+                Silenciosa.instalar(context, archivo);
+                return true;
+            } catch (IOException | RuntimeException error) {
+                registrar(context, "silenciosa-error-" + error.getMessage());
+            }
+        }
+        avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
+        return instalarClasico(context);
+    }
+
+    /** Quien miraba cuando se mandó la instalación silenciosa: se entera si hay que pasar al instalador de un toque. */
+    private static volatile Progreso mirando;
+
+    static void pasarAUnToque(Context context) {
+        Progreso quien = mirando;
+        mirando = null;
+        enviadoEn = System.currentTimeMillis();
+        if (quien != null) quien.avisar("instalando", 100);
+        instalarClasico(context);
+    }
+
+    /** La app dejó de verse: lo que esperaba se instala si sigue sin usarse. */
+    static void oculta(Context context) {
+        ocultaDesde = System.currentTimeMillis();
+        if (!esperaSola) return;
+        Context app = context.getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> seguirEspera(app), FUERA + 500);
+    }
+
+    private static void seguirEspera(Context context) {
+        if (!esperaSola || Inicio.visible || System.currentTimeMillis() - ocultaDesde < FUERA) return;
+        if (pcGenerando && Avisos.activo(context, "segundo_plano")) return;
+        esperaSola = false;
+        Context app = context.getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (!entregar(app, null, false)) instalar(app, null, false);   // ya se había borrado: se baja otra vez
+            } catch (IOException error) { registrar(app, "error-" + error.getMessage()); }
+        }, "instalar-en-espera").start();
     }
 
     /** Instalador de Android pendiente de abrir: se muestra al volver a la app. */
@@ -177,6 +241,7 @@ final class Actualizador {
         return salida.put("publicada", true).put("version", apk.optString("version")).put("codigo", codigo)
                 .put("bytes", apk.optLong("bytes")).put("disponible", codigo > codigoActual(context))
                 .put("instalando", instalando || enviada(codigo)).put("permiso", permiso(context))
+                .put("silenciosa", Silenciosa.disponible(context))
                 .put("automatica", Avisos.activo(context, "instalacion_automatica"))
                 .put("motivo", Avisos.ajustes(context).getString("actualizacion_motivo", ""));
     }
@@ -190,8 +255,7 @@ final class Actualizador {
             android.content.SharedPreferences prefs = Avisos.ajustes(context);
             if (Avisos.activo(context, "instalacion_automatica")) {
                 if (permiso(context)) {
-                    // Descarga y verifica en segundo plano; después abre el instalador de Android.
-                    instalar(context, null);
+                    instalar(context, null, false);
                     return;
                 }
                 if (prefs.getLong("permiso_avisado", 0) != codigo) {
@@ -225,11 +289,12 @@ final class Actualizador {
 
     /** Verificada y entregada al instalador de Android, pero sigue la versión vieja: falta abrirlo o tocar «Actualizar». */
     static boolean faltaElToque(Context context) {
-        return !instalando && !pcGenerando && codigoEnviado > codigoActual(context)
+        return !instalando && !Silenciosa.enCurso() && !pcGenerando && codigoEnviado > codigoActual(context)
                 && new File(new File(context.getCacheDir(), Archivos.CARPETA), APK).isFile();
     }
 
-    static void instalar(Context context, Progreso progreso) {
+    /** aMano: lo pidió el usuario con un botón, así que se instala aunque la app esté a la vista. */
+    static void instalar(Context context, Progreso progreso, boolean aMano) {
         synchronized (LLAVE) {
             if (instalando) {
                 if (progreso == null) return;
@@ -244,7 +309,7 @@ final class Actualizador {
         Context app = context.getApplicationContext();
         Thread hilo = new Thread(() -> {
             try {
-                instalarAhora(app, progreso);
+                instalarAhora(app, progreso, aMano);
                 falloEn = 0;
             } catch (Exception error) {
                 String motivo = error.getMessage() == null ? "No se pudo actualizar." : error.getMessage();
@@ -271,7 +336,7 @@ final class Actualizador {
         }
     }
 
-    private static void instalarAhora(Context context, Progreso progreso) throws Exception {
+    private static void instalarAhora(Context context, Progreso progreso, boolean aMano) throws Exception {
         JSONObject estado = consultar(context);
         if (!estado.optBoolean("publicada")) throw new IOException("La PC no tiene una APK publicada.");
         if (!estado.optBoolean("disponible")) throw new IOException("Ya tenés la última versión.");
@@ -279,10 +344,9 @@ final class Actualizador {
         // no instala. Se pide antes de descargar.
         if (!permiso(context)) throw new IOException(FALTA_PERMISO);
         if (enviada(estado.optLong("codigo"))) {
-            // Ya se descargó: se vuelve a abrir el instalador, sin descargar otra vez.
-            avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
-            if (System.currentTimeMillis() - enviadoEn < 3000) return;   // se acaba de abrir: no se abre dos veces
-            if (instalarClasico(context)) return;
+            // Ya se descargó: se entrega de nuevo, sin descargar otra vez.
+            if (!esperaSola && System.currentTimeMillis() - enviadoEn < 3000) return;   // se acaba de abrir: no se abre dos veces
+            if (entregar(context, progreso, aMano)) return;
         }
         // Un corte, o la PC que justo estaba publicando (la huella todavía era de la anterior): se intenta de nuevo.
         for (int intento = 1; ; intento++) {
@@ -296,8 +360,7 @@ final class Actualizador {
                 Thread.sleep(1500L * intento);
             }
         }
-        avisar(progreso, pcGenerando ? "esperando" : "instalando", 100);
-        // Sesiones de instalación silenciosa que dejaron versiones viejas: se cierran para no trabar la cola de Android.
+        // Sesiones que quedaron de otra instalación: se cierran para no trabar la cola de Android.
         PackageInstaller instalador = context.getPackageManager().getPackageInstaller();
         for (PackageInstaller.SessionInfo vieja : instalador.getMySessions()) {
             try { instalador.abandonSession(vieja.getSessionId()); } catch (RuntimeException ignorada) { }
@@ -305,7 +368,7 @@ final class Actualizador {
         codigoEnviado = estado.optLong("codigo");
         enviadoEn = System.currentTimeMillis();
         anotarMotivo(context, "");
-        if (!instalarClasico(context)) throw new IOException("No se pudo abrir el instalador de Android.");
+        if (!entregar(context, progreso, aMano)) throw new IOException("No se pudo abrir el instalador de Android.");
     }
 
     /** Descarga la APK publicada y comprueba su huella. */

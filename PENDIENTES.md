@@ -30,7 +30,10 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.259 (26-12-2026): sin dibujos cabezones y preparación más liviana; sin instalar
+## 1.6.259 + APK 2.85 (26-12-2026): sin dibujos cabezones, preparación más liviana y la app se actualiza sola; sin instalar
+- [x] APK 2.85: actualización silenciosa (`Silenciosa.java`, `Actualizador.entregar`), pedida por el usuario. Android 12+; espera a que la app quede en segundo plano y la PC no genere; avisa y retoma el segundo plano (`Arranque`). Si el teléfono la rechaza o no contesta en 45 s, suelta la sesión, abre el instalador de un toque y lo recuerda hasta que cambie el sistema. El 4-12-2026 el POCO (HyperOS, Android 16) la rechazaba con «Permission denied» y por eso se había quitado (1.74).
+- [ ] Probarla en los teléfonos: pasar de la 2.84 a la 2.85 todavía pide un toque; desde ahí, publicar una 2.86 y leer `act_silenciosa…` en `puente.log`.
+- [x] `VaeUnaVez`/`ClipUnaVez` probados en la placa: funcionan, pero codificar tarda casi igual (46 s contra 48).
 - [x] `sin_cabezones` (pedido del usuario): fuera los dibujos de cabeza grande y cuerpo chico, por etiqueta o midiendo el alto en caras (menos de 4,5). El de Vignette medía 3,2; ningún otro de 19 bajaba de 4,9. Lo que pasa el usuario queda.
 - [x] Vignette: salía baja y cabezona. Ficha sin «petite», con cuerpo adulto alto y LoRA a 0,65; de 5,0 a 5,5 caras. Copia previa: `personajes.json.antes-vignette-altura-20261226`. Imágenes enviadas.
 - [x] `traje_de_siempre` también sin láminas oficiales, y `con_color_de_pelo`: a Raphiel le quedaba «long_sleeves, white_shirt» y sin color de pelo.

@@ -230,6 +230,7 @@ public final class Inicio extends Activity {
     @Override protected void onPause() {
         visible = false;
         Registro.anotar("app", "en segundo plano");
+        Actualizador.oculta(this);
         if (estudioNativo != null) estudioNativo.suspender();
         super.onPause();
     }
@@ -418,8 +419,9 @@ public final class Inicio extends Activity {
         });
     }
 
-    void actualizarNativa(Consumer<String> avance) {
-        Actualizador.instalar(this, (fase, porcentaje) -> principal.post(() -> avance.accept(fase + ":" + porcentaje)));
+    /** aMano: lo tocó el usuario; si no, espera a que la app quede en segundo plano. */
+    void actualizarNativa(Consumer<String> avance, boolean aMano) {
+        Actualizador.instalar(this, (fase, porcentaje) -> principal.post(() -> avance.accept(fase + ":" + porcentaje)), aMano);
     }
 
     void consultarActualizacionNativa(Consumer<JSONObject> callback) {
@@ -732,7 +734,7 @@ public final class Inicio extends Activity {
             case "actualizacion":
                 return Actualizador.consultar(this);
             case "actualizar":
-                Actualizador.instalar(this, null);
+                Actualizador.instalar(this, null, true);
                 return salida;
             default:
                 throw new IllegalArgumentException("Acción desconocida.");
