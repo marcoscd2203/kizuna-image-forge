@@ -2543,6 +2543,32 @@ class ClipUnaVez:
         return self.hechos[texto]
 
 
+def ritmo(paso, pasos, suavizar):
+    """Cuánto del ritmo de aprendizaje se usa en ese paso: entero hasta que falta la parte «suavizar» y de ahí baja en
+    coseno hasta la décima parte."""
+    desde = pasos * (1 - suavizar)
+    if suavizar <= 0 or paso <= desde:
+        return 1.0
+    return 0.1 + 0.45 * (1 + math.cos(math.pi * min(1.0, (paso - desde) / max(1e-9, pasos - desde))))
+
+
+def suavizar_final(nodes_train, o):
+    """Parche: con lotes de una imagen y ritmo constante, los últimos pasos dejan ruido en la LoRA, sin aprender más."""
+    crear = nodes_train._create_optimizer
+
+    def con_ritmo(nombre, parametros, lr):
+        optimizador = crear(nombre, parametros, lr)
+        dados = [0]
+
+        def antes(op, *_):
+            for grupo in op.param_groups:
+                grupo["lr"] = lr * ritmo(dados[0], o.pasos, o.suavizar)
+            dados[0] += 1
+        optimizador.register_step_pre_hook(antes)
+        return optimizador
+    return patch.object(nodes_train, "_create_optimizer", con_ritmo)
+
+
 def normalizar_dataset(nodes_train, unet):
     """Parche para el nodo de entrenamiento de ComfyUI (0.47): con imágenes de distintos tamaños usa los latentes
     crudos del VAE, sin la media y el desvío por canal que el modelo espera (process_latent_in). Anima recibía datos
@@ -2773,6 +2799,8 @@ def entrenar(o):
     escala = normalizar_dataset(nodes_train, unet)
     if escala is not None:
         parches.append(escala)
+    if getattr(o, "suavizar", 0) > 0:
+        parches.append(suavizar_final(nodes_train, o))
     if es_wai(o):
         parches.append(peso_snr(nodes_train))
     elif not o.descarga and not getattr(o, "recalcular_todo", False):
@@ -3631,6 +3659,7 @@ def main():
     a.add_argument("--pasos", type=int, default=600)
     a.add_argument("--rango", type=int, default=16)
     a.add_argument("--lr", type=float, default=0.00012)
+    a.add_argument("--suavizar", type=float, default=0.0)   # a prueba: 0 es el ritmo constante de siempre
     a.add_argument("--resolucion", type=int, default=448)
     a.add_argument("--semilla", type=int, default=41222)
     a.add_argument("--modelo-base", default="anima-base-v1.0.safetensors")
