@@ -21,14 +21,26 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.254 instalada y verificada** el 26-12 a las 05:00, 149 fichas intactas. La hizo Codex encima de la 1.6.251, sin publicar. En GitHub la última es la 1.6.251, verificada. |
-| APK | 2.80 en `datos\movil` y dentro del setup |
+| PC | **1.6.255 instalada y verificada** el 26-12 a las 06:00, 149 fichas intactas, sin publicar. En GitHub la última es la 1.6.251, verificada. |
+| APK | 2.82 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
-| Entrenamientos | ninguno en curso; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
+| Entrenamientos | Mariya Mikhailovna Kujou en curso desde el 26-12 a las 06:05; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
 | Respaldo | `D:\Respaldo Kizuna Image Forge\2026-12-21`, al día con Alisa (25-12; lo reemplazado, en `anteriores\2026-12-25-alisa`). Documentos, memoria y guiones: `traspaso-2026-12-24` |
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
+
+## 1.6.255 + APK 2.82 (26-12-2026): fondos, entrenador con Gemini y «Agregar un traje»; instalada sin publicar
+
+- [x] Trabajo de Codex unido (`integracion/minifaldas-252` entró en `claude/version-1.6.223`): seguir desde `build/kif221`.
+- [x] Fondos: los 541 vistos en imagen (Yuki, Anima Turbo). 16 flojos o con fondo blanco corregidos en `puente/fondos.py` y repetidos en Turbo y Aesthetic.
+- [x] Entrenador: serie por sinónimos, página propia del personaje en la web oficial, wiki de fans, y Gemini si está (`puente/ficha_gemini.py`); lo que ninguna página confirma queda «aproximado» y los colores nunca salen de Gemini.
+- [x] Traje original = el que más usa en el anime (`traje_habitual`); alternativos solo del anime y del arte oficial, completos.
+- [x] Un solo color de ojos en la ficha; la medición de fuerza exige que no queden prendas del traje propio (`entrenador/obediencia.py`).
+- [x] «Agregar un traje» desde una imagen, sin reentrenar: PC, puente (`/api/entrenar/traje`) y APK (`windows/traje_imagen.py`). Probado con una imagen real, con Gemini y sin él.
+- [ ] Probar «👗 Agregar un traje» en el celular con la 2.82.
+- [ ] Volver a desplegar `nube/kizuna-ia/worker.js` en Cloudflare (lo hace el usuario): solo hace falta para quien no tiene clave propia de Gemini.
+- [ ] Publicar la 1.6.255 (espera el OK del usuario).
 
 ## 1.6.247 + APK 2.80 (26-12-2026): el estado al lado del ícono se lee entero; instalada
 
