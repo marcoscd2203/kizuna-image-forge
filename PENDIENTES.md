@@ -30,6 +30,16 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; programada y probada, SIN instalar ni publicar
+- [x] `puente/reparar.py`: revisa al abrir, cada 5 minutos, apenas algo falla y con «Reparar todo» (Ajustes, PC y app). Datos dañados, retratos, miniaturas, motor (lee su registro, escala, aparta el complemento culpable), generación (libera memoria y repite), LoRA, modelos, entrenamiento trabado, puente móvil, detección en la red, conexión por internet, firewall, inicio con Windows y disco. Recuerda lo que se repite en `datos/respaldo-auto/memoria.txt`.
+- [x] App: `Reparador.java` (cierres en cadena, datos guardados dañados, reintento de lecturas, memoria justa).
+- [x] Guardián también para el puente solo; arranque seguro si la ventana no abre (el 9-12 falló 411 veces).
+- [x] Gemini: cada dato se compara con la web oficial y la wiki; lo que no figura se descarta (`ficha_gemini.py`).
+- [x] Entrenador: la flor del pelo lleva su color. `compilar.py android` ya no le ofrece la APK al celular: lo hace la instalación.
+- [x] Mariya Mikhailovna Kujou entrenada (fidelidad 0,04), ficha y retrato corregidos, respaldada en D:.
+- [ ] Instalar la 1.6.256 (espera el OK) y comprobar «Reparar todo» en la PC y en el celular. El 26-12 a las 06:23 el celular bajó la 2.83 por error mío; se repuso la 2.82.
+- [ ] Reentrenar a Usada Pekora: pedida, en curso.
+
 ## 1.6.255 + APK 2.82 (26-12-2026): fondos, entrenador con Gemini y «Agregar un traje»; instalada sin publicar
 
 - [x] Trabajo de Codex unido (`integracion/minifaldas-252` entró en `claude/version-1.6.223`): seguir desde `build/kif221`.
