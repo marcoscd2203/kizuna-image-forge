@@ -29,6 +29,7 @@ from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
 from puente.procesos import (relevo_activo, entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
                              fase_entrenamiento, progreso_entrenamiento)
 from puente.refinador import character_suggestions, ficha_named, plain, suggestion_detail
+from puente.instalar_adb import ErrorAdb, InstaladorAdb, ip_de_la_red
 from puente.reparar import Reparador
 from puente.refinador import _web_design as web_design
 from puente.imagenes_web import WebImagesError, base_description, reference_links, save_outfits, search_images
@@ -272,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_payload(200, data, "image/png")
         elif route == "/api/crear/sesion":
             self.respond(200, library.create_session())
+        elif route == "/api/movil/instalar":
+            self.respond(200, server.instalador_adb.estado(self.telefono()))
         elif route == "/api/movil":
             data = library.mobile()
             self.respond(200, {"prompts": data["prompts"], "escenas": data["escenas"],
@@ -563,6 +566,22 @@ class Handler(BaseHTTPRequestHandler):
             desktop.motor_request("apagar_todo" if action == "apagar" and body.get("puente") is True else action,
                                   training if training in ("actual", "cola", "todo") else "seguir")
             self.respond(202, {"ok": True})
+        elif route == "/api/movil/instalar":   # opcional, para los teléfonos que no dejan que la app se actualice sola
+            body, ip = self.read_settings(), self.telefono()
+            try:
+                if body.get("accion") == "vincular":
+                    server.instalador_adb.vincular(ip, body.get("codigo"))
+                    self.respond(200, {"ok": True})
+                elif body.get("accion") == "instalar":
+                    apk = current_apk(server)
+                    if not apk or not Path(apk).is_file():
+                        raise EngineError("La PC no tiene una APK publicada.", 404)
+                    server.instalador_adb.empezar(ip, apk)
+                    self.respond(202, {"ok": True})
+                else:
+                    raise EngineError("Acción desconocida.", 400)
+            except ErrorAdb as error:
+                raise EngineError(str(error), 409) from error
         elif route == "/api/movil/pc":
             # Con el programa de PC cerrado, el celular lo vuelve a abrir (queda en la bandeja).
             opener = getattr(server.desktop, "open_desktop", None)
@@ -1017,6 +1036,13 @@ class Handler(BaseHTTPRequestHandler):
         """Solo la propia PC, nunca un pedido reenviado desde internet o la tailnet."""
         return self.client_address[0] == "127.0.0.1" and not self.proxied()
 
+    def telefono(self):
+        """La IP del teléfono que pide, solo si está en la red local: la PC nunca instala en otro equipo."""
+        ip = None if self.proxied() else ip_de_la_red(self.client_address[0])
+        if not ip:
+            raise EngineError("Para instalar desde la PC, el teléfono tiene que estar en la misma Wi-Fi.", 409)
+        return ip
+
     def address(self):
         """IP real del cliente; detrás de Tailscale, la última de X-Forwarded-For (la que agrega el proxy)."""
         address = self.client_address[0]
@@ -1337,6 +1363,7 @@ def bridge(port=8870, pairing_key=None, engine=None, motor=None, apk=None, disco
                                       lambda: desktop_value(desktop, "civitai_key") or "")
         server.retratos = TrabajoRetratos(server.library, lambda: server.engine,
                                           lambda: desktop_value(desktop, "loras_folder"))
+        server.instalador_adb = InstaladorAdb()
         server.reparador = Reparador(server.library, server.engine, motor, desktop)
         server.changes = 0
         server.guard = Lock()

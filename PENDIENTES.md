@@ -30,11 +30,17 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.260 + APK 2.88 (26-12-2026): la PC instala la app en los Xiaomi, opcional; sin instalar
+- [x] Pedido del usuario, que cambia lo decidido antes: ADB inalámbrico, **opcional y apagado por defecto**. `puente/instalar_adb.py` (ADB del SDK, servidor propio en el puerto 5048), ruta `/api/movil/instalar`, `PorPC.java`. Probado con un puente real y ADB de verdad, sin teléfono vinculado.
+- [ ] Instalarla cuando terminen Sajuna y Nowa.
+- [ ] El usuario vincula los dos Xiaomi; después mandar una 2.89 de prueba y leer `act_por-pc…` en `datos\\puente.log`. Sin confirmar: que HyperOS no pida confirmar la instalación por ADB.
+- [ ] La 2.86 no dejó `act_actualizada`: posible «inicio automático» apagado, que no deja correr `Arranque` al actualizarse.
+
 ## 1.6.259 + APK 2.85 (26-12-2026): sin dibujos cabezones, preparación más liviana y la app se actualiza sola; instalada (17:55), sin publicar
 - [x] APK 2.85: actualización silenciosa (`Silenciosa.java`, `Actualizador.entregar`), pedida por el usuario. Android 12+; espera a que la app quede en segundo plano y la PC no genere; avisa y retoma el segundo plano (`Arranque`). Si el teléfono la rechaza o no contesta en 45 s, suelta la sesión, abre el instalador de un toque y lo recuerda hasta que cambie el sistema. El 4-12-2026 el POCO (HyperOS, Android 16) la rechazaba con «Permission denied» y por eso se había quitado (1.74).
 - [x] Investigado en la web (26-12-2026): Xiaomi/Redmi/POCO rechaza por su cuenta las sesiones silenciosas (`PKMSImpl.assertCallerAndPackage`, el mismo error de diciembre; PKForge #25); no hay arreglo desde la app, solo el instalador de un toque o ADB. En Android puro la autoactualización cumple las condiciones oficiales (Android 12+, `targetSdk` reciente, permiso). Nadie publica una lista de marcas probadas. Google exige desarrollador verificado desde el 30-9-2026 en Brasil, Indonesia, Singapur y Tailandia, y en el resto desde 2027: hay cuentas gratis de distribución limitada (hasta 50 dispositivos).
 - [x] `SegundoPlano.java`: sin límite de batería e inicio automático de cada marca. `Silenciosa`: un reintento a los 40 s si Android pide confirmar (exige 30 s entre instalaciones silenciosas).
-- [x] Decidido por el usuario: en el POCO queda el instalador de un toque si la silenciosa no funciona. Sin ADB.
+- [x] Decidido por el usuario: en el POCO, un toque si la silenciosa no funciona. (Después pidió sumar ADB como opción: 1.6.260.)
 - [x] Probada en los dos teléfonos el 26-12 (2.85 → 2.86): 24095PCADG (Android 16) y 24116RACCG (Android 17) rechazan la silenciosa al instante, `3-INSTALL_FAILED_ABORTED: Permission denied`, y pasan al instalador de un toque. Queda recordado hasta que cambie el sistema del teléfono.
 - [ ] El 24116RACCG vio la 2.86 a las 17:58:54 y no la bajó solo; recién lo hizo al abrir Ajustes. La 2.87 registra el motivo (`act_automatica-apagada`, `act_sin-permiso`, `act_revision-error`).
 - [ ] Probar la silenciosa en un teléfono que no sea Xiaomi (el Infinix).

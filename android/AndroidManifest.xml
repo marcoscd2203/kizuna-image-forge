@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="studio.nuevo" android:versionCode="287" android:versionName="2.87">
+    package="studio.nuevo" android:versionCode="288" android:versionName="2.88">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="37" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -46,6 +46,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name="studio.nuevo.Silenciosa" android:exported="false" />
+        <receiver android:name="studio.nuevo.PorPC" android:exported="false" />
         <provider android:name="studio.nuevo.Archivos" android:authorities="studio.nuevo.archivos"
             android:exported="false" android:grantUriPermissions="true" />
     </application>

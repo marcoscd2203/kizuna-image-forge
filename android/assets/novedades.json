@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.88",
+   "codigo": 288,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Instalar desde la PC, opcional",
+     "detalle": "Para los Xiaomi, Redmi y POCO: en Ajustes → Actualizaciones activá «Instalar desde la PC» y vinculá el teléfono una vez. La PC instala cada versión por la depuración inalámbrica, sin toques. Si no puede, se abre el instalador de siempre."
+    }
+   ]
+  },
+  {
    "version": "2.87",
    "codigo": 287,
    "fecha": "26-12-2026",

@@ -618,7 +618,7 @@ public final class Inicio extends Activity {
 
     // Avisos ----------------------------------------------------------------------------------
     private static final String[] CLAVES_AVISOS = {"resultados", "entrenos", "progreso", "conexion", "actualizaciones",
-            "segundo_plano", "instalacion_automatica"};
+            "segundo_plano", "instalacion_automatica", "por_pc"};
 
     private JSONObject avisos() {
         JSONObject datos = new JSONObject();
@@ -697,6 +697,10 @@ public final class Inicio extends Activity {
                 return salida;
             case "sin_limites":
                 principal.post(() -> SegundoPlano.pedir(this));
+                return salida;
+            case "vincular_pc":
+                if (!permisoAvisos()) throw new IllegalArgumentException("Permití las notificaciones: ahí se escribe el código.");
+                principal.post(() -> PorPC.vincular(this));
                 return salida;
             case "ajustes_sistema":
                 abrirAjustesAvisos();
