@@ -4,9 +4,9 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.247 + APK 2.80 compiladas, SIN instalar
+## 0. ÚLTIMO (26/12/2026): 1.6.247 + APK 2.80 instaladas y mandadas a publicar
 
-- El estado del encabezado de la APK ya no se corta (`LineaEstado.java`). Falta el OK para instalar.
+- El estado del encabezado de la APK ya no se corta (`LineaEstado.java`). Falta que el usuario lo vea en el celular.
 
 ## 0. Anterior (26/12/2026): 1.6.246 + APK 2.79 instaladas y publicadas
 

@@ -13,8 +13,8 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.246** instalada el 26-12 a las 00:50 (149 fichas intactas, Funnel propio 200) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
-| APK | 2.79 en `datos\movil` y dentro del setup |
+| PC | **1.6.247** instalada el 26-12 a las 01:05 (149 fichas intactas, Funnel propio 200) y mandada a publicar con el OK del usuario. La 1.6.246 está publicada y verificada |
+| APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
 | Entrenamientos | ninguno en curso; Alisa Mikhailovna Kujou terminada el 24-12 a las 06:03 (fuerza 0,40; 0,424 contra 0,867 de la anterior) |
@@ -22,10 +22,11 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.247 + APK 2.80 (26-12-2026): el estado al lado del ícono se lee entero; compilada, SIN instalar
+## 1.6.247 + APK 2.80 (26-12-2026): el estado al lado del ícono se lee entero; instalada
 
 - [x] Se cortaba («MARCOSPC · Programa de PC c…») porque era una sola línea con el nombre de la PC adelante. Ahora el nombre va solo si entra (`LineaEstado`) y el estado largo pasa al renglón de abajo. Prueba en `pruebas/test_apk_red.py`.
-- [ ] Instalarla y que el usuario lo vea en el celular.
+- [x] Instalada en la PC: ofrece la 2.80.
+- [ ] Que el usuario lo vea en el celular.
 
 ## 1.6.246 + APK 2.79 (26-12-2026): cambio de Wi‑Fi a datos sin error; instalada
 
