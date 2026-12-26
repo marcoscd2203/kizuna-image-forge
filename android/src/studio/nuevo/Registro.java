@@ -159,6 +159,10 @@ final class Registro {
             case 9: return "gastaba demasiado";
             case 10: return "cerrada por el usuario";
             case 11: return "detenida por el usuario";
+            case 13: return "cerrada por el teléfono (limpieza de memoria o del fabricante)";
+            case 14: return "congelada por el teléfono";
+            case 15: return "cambio en la instalación";
+            case 16: return "actualizada";
             default: return "motivo " + r;
         }
     }

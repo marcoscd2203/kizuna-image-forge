@@ -196,6 +196,10 @@ final class PantallaEntrenar {
         reentrenar.setContentDescription("Volver a entrenar la LoRA de un personaje que ya tiene ficha");
         reentrenar.setOnClickListener(v -> elegirReentreno());
         caminos.addView(reentrenar);
+        TextView traje = Estilo.secundarioChico(c, "👗 Agregar un traje");
+        traje.setContentDescription("Sumar a la ficha de un personaje el traje de una imagen, sin reentrenar");
+        traje.setOnClickListener(v -> elegirParaTraje());
+        caminos.addView(traje);
         caminos.addView(etiquetarFoto);
         buscador.addView(caminos, Estilo.arriba(c, 10));
         busqueda = Estilo.campo(c, "O escribí su nombre (ej.: Frieren, Yuuki Konno (Sword Art Online))",
@@ -1418,6 +1422,85 @@ final class PantallaEntrenar {
                     Estilo.nota(c, "Tocá a quién volver a entrenar. La PC busca imágenes otra vez; la ficha se conserva y la LoRA "
                             + "anterior queda guardada. Primero, las hechas con el método anterior."),
                     e.capas.espacio(10), grilla);
+        });
+    }
+
+    /** De quién es el traje: cualquier ficha, con buscador. Después se elige la imagen; la PC lee las prendas. */
+    private void elegirParaTraje() {
+        if (e.fichas.isEmpty()) { e.cargarPersonajes(() -> { if (!e.fichas.isEmpty()) elegirParaTraje(); else e.tostada("Todavía no hay fichas."); }); return; }
+        LinearLayout lista = Estilo.columna(c);
+        android.widget.EditText buscar = Estilo.campo(c, "Buscar personaje", InputType.TYPE_CLASS_TEXT);
+        Runnable pintar = () -> {
+            lista.removeAllViews();
+            String busco = buscar.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            LinearLayout fila = null;
+            int n = 0;
+            for (JSONObject f : e.fichas) {
+                if (!f.optString("nombre").toLowerCase(java.util.Locale.ROOT).contains(busco)) continue;
+                if (n == 30) { lista.addView(Estilo.nota(c, "Hay más: escribí el nombre para encontrarlo."), Estilo.arriba(c, 8)); break; }
+                if (n % 3 == 0) { fila = Estilo.fila(c); lista.addView(fila, Estilo.arriba(c, n == 0 ? 0 : 8)); }
+                fila.addView(celdaTraje(f), celdaParams(n % 3));
+                n++;
+            }
+            for (int i = n % 3; fila != null && i > 0 && i < 3; i++) fila.addView(new View(c), celdaParams(i));
+            if (n == 0) lista.addView(Estilo.nota(c, "Nadie con ese nombre."));
+        };
+        buscar.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence t, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence t, int a, int b, int n) { }
+            @Override public void afterTextChanged(android.text.Editable t) { pintar.run(); }
+        });
+        pintar.run();
+        e.capas.hoja(Estilo.texto(c, "Agregar un traje", 18, Estilo.TEXTO, Estilo.NEGRITA),
+                Estilo.nota(c, "Tocá de quién es y elegí la imagen: de cuerpo entero y de frente sale mejor. Se suma a su ficha y "
+                        + "aparece en Vestimenta. No se reentrena nada."), e.capas.espacio(10), buscar, e.capas.espacio(10), lista);
+    }
+
+    private View celdaTraje(JSONObject f) {
+        LinearLayout celda = Estilo.columna(c);
+        celda.setPadding(dp(4), dp(4), dp(4), dp(6));
+        ImageView foto = new Cuadrada(c);
+        foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        foto.setBackground(Estilo.redondo(Estilo.SUPERFICIE2, dp(12)));
+        foto.setClipToOutline(true);
+        e.img.en(foto, "/api/retrato?id=" + EstudioNativo.enc(f.optString("id")) + "&t=chico&f=webp&v=" + f.optInt("retrato_v"), 240, null);
+        celda.addView(foto, new LinearLayout.LayoutParams(-1, -2));
+        TextView titulo = Estilo.texto(c, f.optString("nombre"), 12, Estilo.TEXTO, Estilo.FUERTE);
+        titulo.setMaxLines(2);
+        titulo.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        celda.addView(titulo, Estilo.arriba(c, 4));
+        Estilo.presionable(celda, 0.96f);
+        celda.setOnClickListener(v -> {
+            e.capas.cerrarHoja();
+            e.inicio.elegirImagenesNativas(uris -> {
+                if (uris != null && !uris.isEmpty()) subirTraje(f, uris.get(0));
+            });
+        });
+        return celda;
+    }
+
+    private void subirTraje(JSONObject f, Uri uri) {
+        TextView estado = Estilo.nota(c, "Leyendo la foto…");
+        TextView prendas = Estilo.texto(c, "", 14, Estilo.TEXTO, null);
+        ImageView vista = new ImageView(c);
+        vista.setAdjustViewBounds(true);
+        vista.setMaxHeight(dp(240));
+        e.capas.hoja(Estilo.texto(c, "Traje para " + f.optString("nombre"), 18, Estilo.TEXTO, Estilo.NEGRITA), e.capas.espacio(10),
+                vista, e.capas.espacio(8), estado, e.capas.espacio(6), prendas);
+        e.inicio.fotoDataset(uri, crudo -> {
+            byte[] jpeg = crudo == null ? null : PantallaCrear.reducir(crudo, 1280);
+            if (jpeg == null) { estado.setText("No se pudo leer la foto."); return; }
+            vista.setImageBitmap(Imagenes.decodificar(jpeg, 480));
+            estado.setText("La PC está leyendo las prendas…");
+            e.api.postBytesLargo("/api/entrenar/traje?id=" + EstudioNativo.enc(f.optString("id")), jpeg, "image/jpeg", 900_000, (r, b, x) -> {
+                if (x != null || r == null || !r.optBoolean("ok")) {
+                    estado.setText(x != null ? String.valueOf(x.getMessage()) : "No se pudo leer el traje.");
+                    return;
+                }
+                estado.setText("«" + r.optString("traje") + "» ya está en su ficha y en Vestimenta. Si algo no coincide, corregilo en Personajes, en «Trajes».");
+                prendas.setText(r.optString("prendas").replace('_', ' '));
+                e.cargarPersonajes(null);
+            });
         });
     }
 

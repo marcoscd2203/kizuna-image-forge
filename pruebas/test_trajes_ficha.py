@@ -77,6 +77,17 @@ class Trajes(unittest.TestCase):
         suyo = "Casual con chaqueta: red_jacket, jeans"
         self.assertEqual(merge_outfits(suyo, [nuevo]), suyo)
 
+    def test_el_original_es_el_que_mas_usa_en_el_anime(self):
+        from puente import imagenes_web as w
+        def foto(i, tags, meta=""):
+            return {"id": i, "tag_string_general": tags, "tag_string_character": "x", "tag_string_copyright": "o",
+                    "tag_string_meta": meta, "tag_string_artist": ""}
+        anime = [foto(i, "solo school_uniform white_shirt black_skirt", "anime_screenshot") for i in range(4)]
+        fan = [foto(100 + i, "solo maid maid_apron black_dress") for i in range(20)]
+        main, otros = w.traje_habitual(anime + fan)
+        self.assertEqual(main, "Uniforme escolar")
+        self.assertEqual(otros, {f["id"] for f in fan})
+
     def test_un_disfraz_de_fan_art_no_es_casual(self):
         from unittest.mock import patch
         from puente import imagenes_web as w

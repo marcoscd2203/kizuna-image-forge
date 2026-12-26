@@ -610,6 +610,12 @@ class Handler(BaseHTTPRequestHandler):
             if action == "etiquetar":
                 self.respond(200, {"ok": True, **trainer.etiquetar(self.read_body(IMAGE_LIMIT))})
                 return
+            if action == "traje":
+                # un traje de una imagen a la lista de la ficha, sin reentrenar (windows/traje_imagen.py)
+                from windows.traje_imagen import agregar
+                self.respond(200, {"ok": True, **agregar(self.server.library, str(query.get("id", "")), self.read_body(IMAGE_LIMIT),
+                                                         trainer.etiquetar, str(query.get("titulo", "")))})
+                return
             if action == "identificar":
                 # quién es el personaje de una imagen (etiquetadores en la PC e internet a la vez). Con ?id= la PC
                 # recuerda el resultado (2 h): si el celular cerró la app mientras tanto, lo pide al volver.

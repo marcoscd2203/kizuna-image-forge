@@ -1637,7 +1637,7 @@ CATALOG = {
         "Fantasía · Torre del mago": "at the top of a wizard's tower full of books and instruments",
         "Fantasía · Torre del mago de noche": "in a wizard tower at night with a telescope to the stars",
         "Fantasía · Torre del mago con círculo mágico": "in a wizard tower with a glowing magic circle on the floor",
-        "Fantasía · Campo de entrenamiento de caballeros": "in a knights' training ground with wooden dummies",
+        "Fantasía · Campo de entrenamiento de caballeros": "in a knights' training ground",
         "Fantasía · Campo de entrenamiento al atardecer": "in a knights' training yard at sunset",
         "Fantasía · Campo de entrenamiento con nieve": "in a snowy knights' training ground",
         "Fantasía · Iglesia del pueblo": "in a small village church with wooden pews",

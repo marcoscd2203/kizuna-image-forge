@@ -206,6 +206,10 @@ class TrainPage(Page):
                                      "Volver a hacer la LoRA de un personaje que ya tiene ficha, con el entrenador "
                                      "actual. La ficha se conserva y la LoRA anterior queda guardada")
         self.retrain_button.clicked.connect(self.pick_retrain)
+        self.outfit_button = button("Agregar un traje", "image", None,
+                               "Suma a la ficha de un personaje el traje de una imagen (alternativo, oficial o de un fan art "
+                               "que te guste), sin reentrenar su LoRA")
+        self.outfit_button.clicked.connect(self.add_outfit)
         self.video_toggle = button("Desde un video", "play", None,
                                    "Arma el dataset con los fotogramas de un video donde aparece el personaje "
                                    "(ideal para un traje de un video musical)")
@@ -229,7 +233,7 @@ class TrainPage(Page):
                                          "Opcional: las imágenes de cómo es el personaje (arte oficial, ficha con "
                                          "frente y espalda, detalles). Mandan sobre todo lo que se encuentre en internet")
         self.auto_design_button.clicked.connect(self.pick_design)
-        card.add(row(label("O también:", "muted"), from_image, sheet_button, series_button, self.video_toggle, self.retrain_button,
+        card.add(row(label("O también:", "muted"), from_image, sheet_button, series_button, self.video_toggle, self.retrain_button, self.outfit_button,
                      tag_button, None,
                      self.auto_count, self.auto_portrait_button, grow=None))
         self.auto_new_portrait = self.new_portrait_check()
@@ -1031,6 +1035,40 @@ class TrainPage(Page):
             else:
                 dialog.elegir_imagen()
         self.search_dataset(empezar, self.auto_name.text().strip())
+
+    def add_outfit(self):
+        """«Agregar un traje»: elegir la ficha y la imagen; la PC lee las prendas y las suma (windows/traje_imagen.py)."""
+        from urllib.parse import urlencode
+
+        from PySide6.QtWidgets import QMessageBox
+
+        from windows.reentrenar import ElegirFichaDialog
+        elegida = []
+        fichas = sorted(self.library.characters(), key=lambda f: f["nombre"].lower())
+        if not ElegirFichaDialog(self, self.library, fichas, elegida.append).exec() or not elegida:
+            return
+        ruta, _ = QFileDialog.getOpenFileName(self, "Imagen del traje", "", "Imágenes (*.png *.jpg *.jpeg *.webp)")
+        if not ruta:
+            return
+        try:
+            datos = Path(ruta).read_bytes()
+        except OSError as error:
+            QMessageBox.warning(self, "Agregar un traje", f"No se pudo abrir la imagen: {error}")
+            return
+        self.outfit_button.setEnabled(False)
+        self.outfit_button.setText("Leyendo el traje…")
+
+        def listo(ok, r):
+            self.outfit_button.setEnabled(True)
+            self.outfit_button.setText("Agregar un traje")
+            r = r if isinstance(r, dict) else {}
+            if not ok or not r.get("ok"):
+                QMessageBox.warning(self, "Agregar un traje", r.get("error") or "No se pudo leer el traje.")
+                return
+            QMessageBox.information(self, "Agregar un traje", f"«{r['traje']}» ya está en la ficha de {r['nombre']}, y en Vestimenta "
+                                    f"dentro de Escena.\n\n{r['prendas'].replace('_', ' ')}\n\nSi algo no coincide, corregilo en "
+                                    "Personajes, en «Trajes».")
+        self.studio.request("/api/entrenar/traje?" + urlencode({"id": elegida[0]}), listo, raw=datos, timeout=900_000)
 
     def tag_image(self):
         """«Etiquetar imagen»: etiquetas Danbooru de cualquier imagen (windows/etiquetar_imagen.py)."""

@@ -15,16 +15,21 @@ LADO = 120
 class ReentrenarDialog(QDialog):
     """reentrenar(id) manda una ficha a la cola; ValueError con el motivo si no entra."""
 
+    TITULO, ACCION, CONSEJO = "Reentrenar una LoRA", "Reentrenar", "Mandar a la cola del entrenador"
+    TEXTO = ("Elegí a quién volver a entrenar. Se buscan imágenes otra vez, su ficha se conserva y la "
+             "LoRA anterior queda guardada. Con Ctrl elegís varias: van una tras otra.")
+    VACIO = "No hay fichas con una LoRA entrenada en este programa."
+    VARIAS = True
+
     def __init__(self, parent, library, fichas, reentrenar):
         super().__init__(parent)
-        self.setWindowTitle("Reentrenar una LoRA")
+        self.setWindowTitle(self.TITULO)
         self.resize(860, 640)
         self.reentrenar = reentrenar
         layout = QVBoxLayout(self)
         layout.setContentsMargins(22, 20, 22, 18)
         layout.setSpacing(10)
-        layout.addWidget(label("Elegí a quién volver a entrenar. Se buscan imágenes otra vez, su ficha se conserva y la "
-                               "LoRA anterior queda guardada. Con Ctrl elegís varias: van una tras otra.", "muted", True))
+        layout.addWidget(label(self.TEXTO, "muted", True))
         self.filtro = QLineEdit(placeholderText="Buscar personaje")
         self.filtro.textChanged.connect(self.filtrar)
         layout.addWidget(self.filtro)
@@ -35,7 +40,8 @@ class ReentrenarDialog(QDialog):
         self.lista.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.lista.setMovement(QListWidget.Movement.Static)
         self.lista.setWordWrap(True)
-        self.lista.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.lista.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if self.VARIAS
+                                    else QAbstractItemView.SelectionMode.SingleSelection)
         self.lista.itemSelectionChanged.connect(self.cambio)
         layout.addWidget(self.lista, 1)
         vacia = QPixmap(LADO, LADO)
@@ -45,14 +51,14 @@ class ReentrenarDialog(QDialog):
             foto = QPixmap(str(ruta)) if ruta else QPixmap()
             foto = vacia if foto.isNull() else foto.scaled(LADO, LADO, Qt.AspectRatioMode.KeepAspectRatio,
                                                             Qt.TransformationMode.SmoothTransformation)
-            item = QListWidgetItem(QIcon(foto), ficha["nombre"] + ("\nmétodo anterior" if ficha["antigua"] else ""))
+            item = QListWidgetItem(QIcon(foto), ficha["nombre"] + ("\nmétodo anterior" if ficha.get("antigua") else ""))
             item.setData(Qt.ItemDataRole.UserRole, ficha["id"])
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-            item.setToolTip(f"{ficha['archivo']} · fuerza {ficha['fuerza']:g}")
+            item.setToolTip(f"{ficha['archivo']} · fuerza {ficha['fuerza']:g}" if ficha.get("archivo") else ficha["nombre"])
             self.lista.addItem(item)
-        self.estado = label("" if fichas else "No hay fichas con una LoRA entrenada en este programa.", "muted", True)
+        self.estado = label("" if fichas else self.VACIO, "muted", True)
         layout.addWidget(self.estado)
-        self.boton = button("Reentrenar", "play", "accent", "Mandar a la cola del entrenador")
+        self.boton = button(self.ACCION, "play", "accent", self.CONSEJO)
         self.boton.clicked.connect(self.mandar)
         cerrar = button("Cancelar")
         cerrar.clicked.connect(self.reject)
@@ -68,7 +74,7 @@ class ReentrenarDialog(QDialog):
     def cambio(self):
         cuantas = len(self.lista.selectedItems())
         self.boton.setEnabled(cuantas > 0)
-        self.boton.setText(f"Reentrenar {cuantas}" if cuantas > 1 else "Reentrenar")
+        self.boton.setText(f"{self.ACCION} {cuantas}" if cuantas > 1 else self.ACCION)
 
     def mandar(self):
         errores = []
@@ -82,3 +88,12 @@ class ReentrenarDialog(QDialog):
             self.estado.setText(" · ".join(errores))
             return
         self.accept()
+
+
+class ElegirFichaDialog(ReentrenarDialog):
+    """Para «Agregar un traje»: una ficha cualquiera, tenga LoRA o no."""
+    TITULO, ACCION, CONSEJO = "Agregar un traje", "Elegir la imagen", "Elegís la imagen del traje y se suma a su ficha"
+    TEXTO = ("Elegí de quién es el traje y después su imagen: de cuerpo entero y de frente sale mejor. El traje se suma a su "
+             "ficha y aparece en Vestimenta. No se reentrena nada: la LoRA y el resto de la ficha quedan igual.")
+    VACIO = "Todavía no hay fichas."
+    VARIAS = False

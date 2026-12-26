@@ -393,7 +393,7 @@ def character_sheet(character, series):
     if len(posts) < 10 and costume and character != PEKORA_TAG:
         costume, costume_text = "", ""
         posts = candidates(character, 60, series, pages=2)
-    main, others = ("", set()) if costume or character == PEKORA_TAG else main_outfit(posts)
+    main, others = ("", set()) if costume or character == PEKORA_TAG else traje_habitual(posts)
     alternates = [post for post in posts if post["id"] in others]
     posts = [post for post in posts if post["id"] not in others] or posts
     # Con arte oficial suficiente, la ficha sale solo de él: el fan art tiñe ojos y medias a gusto y repite variantes
@@ -437,6 +437,9 @@ def character_sheet(character, series):
     for tag in (hair, eyes):
         if tag and tag not in traits:
             traits.insert(0, tag)
+    if eyes and freq.get("heterochromia", 0) < CORROBORATION:
+        # un solo color de ojos, el más visto: Mariya salía con «brown_eyes» y «yellow_eyes» a la vez
+        traits = [t for t in traits if t == eyes or not EYE_COLOR.search(t)]
     if main:
         # la ropa del traje habitual: lo que lleva la mayoría de las imágenes con ese traje (la wiki rara vez la nombra)
         dressed = [post for post in base if outfit_title(post_tags(post)) == main] or \
@@ -675,6 +678,17 @@ def outfit_title(tags):
     """Nombre del traje que llevan estas etiquetas, solo si es uno de los trajes completos de DISTINCT_OUTFITS."""
     # solo entre los trajes completos: un uniforme de mucama con «apron» o «dress» es «Mucama», no «Delantal»
     return outfit_name(tags, DISTINCT_OUTFITS)
+
+
+def traje_habitual(posts):
+    """El traje original: el que más usa en el anime. El fan art cuenta solo si no hay imágenes oficiales que lo digan
+    (repite el disfraz de moda, no el de siempre)."""
+    for grupo in ([p for p in posts if tier(p) == 0], [p for p in posts if tier(p) <= 1]):
+        if len(grupo) > OFFICIAL_SHEET:
+            main, _ = main_outfit(grupo)
+            if main:
+                return main, {p["id"] for p in posts if outfit_title(post_tags(p)) not in ("", main)}
+    return main_outfit(posts)
 
 
 def main_outfit(posts):
