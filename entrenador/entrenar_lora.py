@@ -2748,7 +2748,8 @@ def entrenar(o):
         if es_wai(o):
             _, clip, vae = cargar_wai(o.modelo_base, textos=True)
         else:
-            clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors", device="cpu")[0]
+            # en la placa, que en este momento está libre: 0,06 s por descripción contra 0,49 en el procesador, y da lo mismo
+            clip = nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
             vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
         if not es_wai(o):   # WAI le anota después el tamaño a cada descripción: ahí no se comparten
             vae, clip = VaeUnaVez(vae), ClipUnaVez(clip)
