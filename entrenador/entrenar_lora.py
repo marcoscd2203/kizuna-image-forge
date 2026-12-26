@@ -770,7 +770,7 @@ def jerarquia(muestras, o):
     de lo «oficial-» deja de pesar ×3. Después, el peso de las referencias sube si son pocas frente al fan art, y el
     color de ojos de las referencias del anime pasa a todas las descripciones."""
     DEGRADADAS.clear()
-    muestras = otra_temporada(muestras, o)
+    muestras = sin_cabezones(otra_temporada(muestras, o), o)
     anime = [m for m in muestras if del_anime(m)]
     # Con un video, lo oficial no se degrada: el video y las fichas oficiales mandan juntos (18-12-2026). Solo las
     # capturas del anime de la web oficial o los fotogramas del anime pasan por encima del arte de otro medio.
@@ -894,6 +894,44 @@ def una_figura(muestras, o):
         o.notas.append(nota)
         print(nota, flush=True)
     return [reemplazos.get(m, m) for m in muestras if m not in fuera]
+
+
+CABEZON = 4.5   # alto del cuerpo en caras: el dibujo cabezón de Vignette medía 3,2 y ningún otro bajaba de 4,9 (26-12-2026)
+CABEZONES = {"chibi", "super_deformed", "big_head", "chibi_only", "mini_person", "minigirl"}
+
+
+def sin_cabezones(muestras, o, caras=None):
+    """Saca los dibujos de cabeza grande y cuerpo chico (pedido del 26-12-2026): le achican el cuerpo a la LoRA. Por su
+    etiqueta y, de cuerpo entero y parado, midiendo el alto en caras. Lo que pasó el usuario queda siempre."""
+    import numpy as np
+    fuera, medir = set(), []
+    for m in dict.fromkeys(muestras):
+        archivo = m.with_suffix(".txt")
+        if del_usuario(m) or not archivo.is_file():
+            continue
+        tiene = {clave(t) for t in archivo.read_text(encoding="utf-8-sig").replace("\n", ",").split(",")}
+        if tiene & CABEZONES:
+            fuera.add(m)
+        elif {"full_body", "standing"} <= tiene and not tiene & {"multiple_views", "from_above", "2girls"}:
+            medir.append(m)
+    try:
+        if medir and caras is None:
+            carpeta = herramientas(o)   # primero esto: suma sus librerías
+            from identificar_imagen import CarasYolo
+            caras = CarasYolo(carpeta / "modelos" / "caras_yolo")
+        for m in medir:
+            pixeles = np.array(imagen_rgb(m))
+            filas, cara = np.flatnonzero(figura_de(pixeles).any(1)), caja_cara(pixeles, caras)
+            if cara and len(filas) and (filas[-1] - filas[0]) / cara[2] < CABEZON:
+                fuera.add(m)
+    except Exception as error:  # noqa: BLE001 — sin el detector quedan fuera solo los que lo dicen en su etiqueta
+        print(f"Sin medir las proporciones de los dibujos: {error}", flush=True)
+    if not fuera or len(fuera) * 2 > len(set(muestras)):   # si son la mayoría, el personaje es así
+        return muestras
+    nota = f"Fuera {len(fuera)} dibujos de cabeza grande y cuerpo chico: {', '.join(sorted(m.name for m in fuera))}."
+    o.notas.append(nota)
+    print(nota, flush=True)
+    return [m for m in muestras if m not in fuera]
 
 
 def fan_art_parecido(muestras, o):
@@ -1744,6 +1782,25 @@ def _mayoria(textos, disparador):
             if n * 2 >= len(textos) and t != disparador.lower() and not circunstancial(t)]
 
 
+def con_color_de_pelo(etiquetas, textos):
+    """El color del pelo nunca falta. Uno muy claro se etiqueta de varias formas y ninguna llega a la mitad: el lila plateado
+    de Raphiel (26-12-2026) era «grey_hair» en 23 de 54 y «purple_hair» en 11, y la ficha quedaba sin color."""
+    def pelo(t):
+        return t.endswith("_hair") and bool(color_de(t) or color_prenda(t) or t in GRISES)
+    if any(pelo(clave(t)) for t in etiquetas):
+        return etiquetas
+    veces = Counter(t for texto in textos for t in {clave(x) for x in texto.split(",")} if pelo(t))
+    votos = [(t, n) for t, n in veces.most_common() if n * 7 >= len(textos)]
+    if not votos:
+        return etiquetas
+    gris = next((t for t, _ in votos if t in GRISES | {"white_hair"}), "")
+    tono = next((t for t, _ in votos if t not in GRISES | {"white_hair", "black_hair"}), "")
+    # gris o blanco y además un color: es ese color, muy claro
+    suyo = [f"(light {tono.replace('_', ' ')}:1.2)", gris] if gris and tono else [votos[0][0]]
+    donde = next((i for i, t in enumerate(etiquetas) if clave(t).endswith("_hair")), len(etiquetas))
+    return [*etiquetas[:donde], *suyo, *etiquetas[donde:]]
+
+
 def etiquetas_comunes(textos, disparador, oficiales=()):
     """Etiquetas en al menos la mitad de las descripciones: lo que define al personaje o su ropa.
 
@@ -2320,13 +2377,15 @@ def adornos_del_diseno(o, muestras):
 def traje_de_siempre(o, refs, fan):
     """Las prendas del traje de siempre cuando la única o las dos láminas oficiales muestran otro, o []. Vignette (26-12-2026):
     una lámina con campera verde y 35 de 60 imágenes con el uniforme del anime; la ficha quedaba con la campera y el uniforme
-    iba al negativo. Hace falta que la mitad del resto lleve el mismo conjunto, con sus colores."""
-    if not 1 <= len(refs) <= 2 or len(fan) < 10 or any(del_usuario(m) for m in refs):
+    iba al negativo. Hace falta que la mitad del resto lleve el mismo conjunto, con sus colores. Sin ninguna lámina alcanza con
+    dos de cada cinco: a Raphiel le quedaba «long_sleeves, white_shirt»."""
+    if len(refs) > 2 or len(fan) < 10 or any(del_usuario(m) for m in refs):
         return []
     textos = [descripcion(m, o.disparador, o.base_texto) for m in fan]
     # el conjunto se reconoce por su prenda más repetida; el resto sale de las imágenes que la llevan
-    ancla = next((t for t in _mayoria(textos, o.disparador) if es_prenda(t) and "sleeve" not in t
-                  and clave(t) not in GENERICAS_ROPA), "")
+    veces = Counter(t for x in textos for t in {y.strip().lower() for y in x.split(",")} if t)
+    ancla = next((t for t, n in veces.most_common() if n * (2 if refs else 2.5) >= len(textos) and not circunstancial(t)
+                  and es_prenda(t) and "sleeve" not in t and clave(t) not in GENERICAS_ROPA), "")
     con_ella = [x for x in textos if ancla and ancla in {t.strip().lower() for t in x.split(",")}]
     comunes = [t for t in _mayoria(con_ella, o.disparador) if es_prenda(t)] if con_ella else []
     # un busto no muestra la pollera: la prenda de color cuenta contra las imágenes donde se ve algo de esa zona
@@ -2339,6 +2398,8 @@ def traje_de_siempre(o, refs, fan):
     comunes = sin_genericas(comunes)[:MAXIMO_ROPA]
     if len(comunes) < 4 or sum(bool(color_prenda(clave(t))) for t in comunes) < 2:
         return []
+    if not refs:
+        return comunes
     suyas = {clave(t) for m in refs for t in descripcion(m, o.disparador, o.base_texto).split(",") if es_prenda(clave(t))}
     claves = {clave(t) for t in comunes}
     # una lámina de busto muestra poco, pero lo que muestra es del traje: eso no es otro traje
@@ -2365,14 +2426,17 @@ def ficha_fiel(o, muestras):
         print(nota, flush=True)
     refs = [m for m in muestras if referencia(m)]
     fan = [m for m in muestras if not fiel(m)]
-    if not refs or not fan:
+    if not fan:
         return
     siempre = [] if o.ropa_oficial else traje_de_siempre(o, refs, fan)
     if siempre:
         o.etiquetas = [t for t in o.etiquetas if not es_prenda(clave(t))] + siempre
-        nota = f"La lámina oficial muestra otro traje: el original es el que más lleva, {', '.join(siempre)}."
+        nota = (("La lámina oficial muestra otro traje: el" if refs else "Sin láminas oficiales, el traje")
+                + f" original es el que más lleva, {', '.join(siempre)}.")
         o.notas.append(nota)
         print(nota, flush=True)
+    if not refs:
+        return
     de_refs = [{clave(t) for t in descripcion(m, o.disparador, o.base_texto).split(",") if t.strip()} for m in refs]
     crudas = []
     for m in fan:
@@ -2580,6 +2644,7 @@ def entrenar(o):
         print(f"Adornos chicos vistos de cerca en el diseño original: {', '.join(o.adornos)}.", flush=True)
     o.etiquetas = etiquetas_comunes([descripcion(m, o.disparador, o.base_texto) for m in muestras], o.disparador,
                                     [descripcion(m, o.disparador, o.base_texto) for m in refs_del_traje(o, muestras)])
+    o.etiquetas = con_color_de_pelo(o.etiquetas, [descripcion(m, o.disparador, o.base_texto) for m in muestras])
     o.etiquetas = flor_con_color(o.etiquetas, [descripcion(m, o.disparador, o.base_texto) for m in muestras])
     ficha_fiel(o, muestras)
     oficiales = sum(map(referencia, muestras))

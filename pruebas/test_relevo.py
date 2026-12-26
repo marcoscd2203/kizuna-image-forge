@@ -103,6 +103,8 @@ class Velocidad(Base):
                     propia, todas = ctypes.c_size_t(), ctypes.c_size_t()
                     k.GetProcessAffinityMask(int(p._handle), ctypes.byref(propia), ctypes.byref(todas))
                     self.assertEqual(0 if activo else 15, propia.value & 15)   # los primeros cuatro hilos
+                    if activo:   # le queda un tercio del procesador
+                        self.assertEqual(max(2, os.cpu_count() // 3), bin(propia.value).count("1"))
                 finally:
                     p.kill()
                     p.wait()

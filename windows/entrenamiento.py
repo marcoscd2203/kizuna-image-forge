@@ -194,7 +194,10 @@ def escribir_json(path, datos):
 
 # Preparar al siguiente ocupaba casi los 6 núcleos y el entrenamiento, que depende de un solo hilo para darle trabajo a la
 # placa, pasaba de 0,77 a 1,0-1,4 s por paso con la placa al 45 % (Moona con Nene en la cola, 24-12-2026).
-HILOS_DEL_ENTRENAMIENTO = 4
+# Medido el 26-12-2026 con 12 hilos: preparar con 8 → 1,11 s por paso y 1,66 s por imagen; con 4 → 0,79 y 1,13; con 2 → 0,63 y
+# 2,02. Un tercio es más rápido para los dos: con más hilos se pelean por los mismos núcleos.
+def hilos_del_entrenamiento(hilos):
+    return hilos - max(2, hilos // 3)
 
 
 def en_segundo_plano():
@@ -214,7 +217,7 @@ def ceder_nucleos(proceso):
     from ctypes import wintypes
     poner = ctypes.WinDLL("kernel32", use_last_error=True).SetProcessAffinityMask
     poner.argtypes, poner.restype = (wintypes.HANDLE, ctypes.c_size_t), wintypes.BOOL
-    mascara = ((1 << hilos) - 1) & ~((1 << HILOS_DEL_ENTRENAMIENTO) - 1)
+    mascara = ((1 << hilos) - 1) & ~((1 << hilos_del_entrenamiento(hilos)) - 1)
     return bool(poner(int(proceso._handle), mascara))
 
 

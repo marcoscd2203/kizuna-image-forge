@@ -30,18 +30,24 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.259 (26-12-2026): sin dibujos cabezones y preparación más liviana; sin instalar
+- [x] `sin_cabezones` (pedido del usuario): fuera los dibujos de cabeza grande y cuerpo chico, por etiqueta o midiendo el alto en caras (menos de 4,5). El de Vignette medía 3,2; ningún otro de 19 bajaba de 4,9. Lo que pasa el usuario queda.
+- [x] Vignette: salía baja y cabezona. Ficha sin «petite», con cuerpo adulto alto y LoRA a 0,65; de 5,0 a 5,5 caras. Copia previa: `personajes.json.antes-vignette-altura-20261226`. Imágenes enviadas.
+- [x] `traje_de_siempre` también sin láminas oficiales, y `con_color_de_pelo`: a Raphiel le quedaba «long_sleeves, white_shirt» y sin color de pelo.
+- [x] Preparar al siguiente usa un tercio del procesador: con 4 hilos, 0,79 s por paso y 1,13 s por imagen; con 8, 1,11 y 1,66 (`build/carga_uno.py`).
+- [x] Raphiel: 700 pasos a 1,77 por segundo (6 min 41 s), fuerza 0,85. Ficha corregida con «Uniforme de ángel» y «Forma de ángel», imágenes enviadas. Copia previa: `personajes.json.antes-raphiel-20261226`.
+- [ ] Compilar e instalar con el OK del usuario y después entrenar a la amiga de Marin que elija (Sajuna Inui si no dice otra).
+
 ## 1.6.258 + APK 2.84 (26-12-2026): entrenamiento más rápido y trajes para cualquiera; instalada (17:03), sin publicar
 - [x] `entrenador/capa_directa.py`: la capa y su LoRA en una sola operación con derivada propia. Medido con la placa libre: 0,773 → 0,563 s por paso (24 bloques en memoria en vez de 13; pico 6,66 GB), misma pérdida. Con los 35 bloques no entra: 1,02 s. No volver a probarlo.
 - [x] `solo_falla_el_color`: sin segundo intento (8 min) si solo falla apenas el color del traje. Con las medidas de Ayame, Alina y Nao no servía; con Laila sí y se sigue haciendo.
 - [x] «Agregar un traje»: lee los adornos (pompones, hebillas, moños), pone color a cada prenda, no borra lo correcto si Gemini propone una etiqueta inexistente y también guarda en Vestimenta (`?destino=vestimenta`; botón «Para cualquier personaje» en la PC y la app). `gemini_vision.clave` rompía las etiquetas con paréntesis en el nombre.
-- [ ] La preparación del siguiente todavía frena al que entrena: Vignette a 1,02-1,15 s por paso con Raphiel preparándose (5,6 núcleos), aun con 4 hilos libres. Medir la capa directa con carga de 8 y de 4 hilos (`build/tanda.py`).
+- [x] (1.6.259) La preparación del siguiente todavía frena al que entrena: Vignette a 1,02-1,15 s por paso con Raphiel preparándose (5,6 núcleos), aun con 4 hilos libres. Medir la capa directa con carga de 8 y de 4 hilos (`build/tanda.py`).
 - [x] Nao Tomori: ficha corregida, con «Casual de verano» y «Disfraz de Navidad» pedidos por el usuario; el navideño también en Vestimenta. Copia previa: `personajes.json.antes-nao-20261226`.
 - [x] Nao: imágenes de los tres trajes probadas y enviadas.
 - [x] Nao y Vignette respaldadas en D: (LoRA, fichas y datasets).
 - [x] Vignette Tsukinose April entrenada (fidelidad 0,055, 800 pasos): ficha corregida, el original es el uniforme con cárdigan beige y no la campera verde. Copia previa: `personajes.json.antes-vignette-20261226`.
-- [ ] Vignette: generar `build/vig1.json` cuando termine Raphiel, revisar y enviar.
 - [x] Entrenador, para la próxima versión: `traje_de_siempre`, una o dos láminas oficiales con otra ropa ya no definen el traje original si la mayoría lleva otro conjunto.
-- [ ] Raphiel es la primera con el entrenador nuevo: anotar su velocidad, comparar el resultado y revisar la ficha.
 - [ ] Para la próxima versión, ya programado: las imágenes y descripciones repetidas se codifican una sola vez (`VaeUnaVez`, `ClipUnaVez`; con 150 entradas la codificación tardaba 48 s). Falta probarlo en la placa.
 
 ## 1.6.257 (26-12-2026): trajes oficiales sin mezclar; instalada y publicada
