@@ -86,7 +86,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Lector instalado (1.6.250) y leído por red local y por internet.
 - [x] El usuario actualizó a la 2.81 y su registro llegó solo (26-12, 04:17): sin cierres por error; se leyó por red local e internet.
 - [ ] `Registro.java`: ponerles nombre a los motivos de salida 13 (la cierra el limpiador del teléfono) y 16 (actualización), en la próxima APK.
-- [ ] Ver en el registro de la app un cambio de Wi-Fi a datos: todavía no hubo ninguno con la 2.81.
+- [x] Cambio de Wi-Fi a datos visto en el registro (2.81, 26-12 05:07): 3 segundos, sin errores ni pedidos perdidos, misma pantalla.
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [x] Trajes alternativos de Alisa revisados (26-12): uniforme, kimono, invierno y mucama bien; casual con chaqueta (salía el blazer) y delantal corregidos por código: `complete_outfit` y `otra_chaqueta` en `puente/escena.py`, prueba `pruebas/test_trajes_alternativos.py`. «Verano» y «Vestido» no se generaron.
