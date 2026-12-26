@@ -4,9 +4,9 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.248 instalada y publicada (APK sigue 2.80)
+## 0. ÚLTIMO (26/12/2026): 1.6.249 instalada, SIN publicar; 1.6.248 publicada (APK sigue 2.80)
 
-- Sin instalar (sería la 1.6.249): `magical mirai (vocaloid)` sale del prompt con otra ropa, porque le ponía una capa amarilla a la falda (`EVENT_OUTFIT` en `puente/escena.py`).
+- 1.6.249: `magical mirai (vocaloid)` sale del prompt con otra ropa, porque le ponía una capa amarilla a la falda (`EVENT_OUTFIT` en `puente/escena.py`).
 - 1.6.248: corbata negra en los uniformes militares de gala, para que no se cuele el moño del traje de siempre (Alisa); `GALA_NECK` en `puente/escena.py`. Solapa del blazer: `GALA_BLAZER` en `puente/comfy.py`. Quince casuales con minifalda nuevas (29). Tres LoRA de Miku con traje adentro a 0,16 con otra ropa (`ROPA_MEDIDA` en `puente/loras.py`).
 
 ## 0. Anterior (26/12/2026): 1.6.247 + APK 2.80 instaladas y publicadas
