@@ -6,7 +6,9 @@
 - **APK 2.90 entregada a los teléfonos (26-12, 20:15), probada en teléfono virtual.** Quieta en pantalla: 2.080 → 20 ms de procesador en 8 s (el logo se redibujaba siempre). Oculta: 60 → 51 MB. Bitmaps HARDWARE probados y descartados (52 contra 39 MB en Personajes). Medir: `build/emu_prep.sh`, `emu_medir.sh`, `emu_fino.sh`, con `-gpu guest` (con swiftshader se cae). El AVD `redsos` es de otro proyecto: no tocarlo.
 - **Karuizawa Kei lista** (CCIP 0,023; ropa 100 %; detalles 94 %; proporción +3 %). El color del traje dio 13,1 (límite 6,2) en los dos intentos: la muestra es a contraluz; revisar que la medida no castigue la luz de la escena, porque costó un segundo intento entero.
 - La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).
-- Cola: Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
+- **Osaka Shizuku (CCIP 0,018) y Ani (0,037) listas**, fichas corregidas a mano. Ani había tomado datos de Eren Yeager (AniList): arreglado en `es_el_mismo` (medidas.py). Sus descripciones decían `small_breasts` por eso; corregidas, sin reentrenar.
+- FALTA: al reentrenar, la ficha de Shizuku conservó un uniforme incompleto (sin saco ni moño) aunque el diseño aprendido los tenía: completar la ropa si no contradice.
+- Cola (vieja): Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
 
 ## Reglas de trabajo
 
