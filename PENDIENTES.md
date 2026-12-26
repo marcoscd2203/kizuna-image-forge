@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.248** instalada el 26-12 a las 02:40 (149 fichas intactas, Funnel propio 200, 29 casuales), SIN publicar. En GitHub la última es la 1.6.247, verificada |
+| PC | **1.6.248** instalada el 26-12 a las 02:40 (149 fichas intactas, Funnel propio 200, 29 casuales) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -81,7 +81,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Miku Magical Mirai 2025, Graceful SEKAI y Senbonzakura dibujaban su traje sobre la ropa pedida: fuerza medida 0,16 con otra ropa (`ROPA_MEDIDA` en `puente/loras.py`).
 - [ ] Miku Magical Mirai 2025 con «tul y campera»: queda una capa amarilla en la falda; viene de `magical mirai (vocaloid)` en su ficha, no de la LoRA.
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
-- [ ] Publicar la 1.6.248 en GitHub: falta el OK del usuario.
+- [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
 - [x] Compilada e instalada (07:08), commit 3a7d60c.
 - [x] Publicada en GitHub con el OK del usuario (main, rama y tag v1.6.241 en 9fdb370).
