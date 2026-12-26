@@ -11,7 +11,7 @@
 
 ## Vestimenta del 26 de diciembre
 - [x] 1.6.253 sobre 1.6.251. Se sumaron 12 casuales y 12 informales sensuales con minifalda, 16 bikinis y los sorteos informal, combinado y de colección. Los diseños también entran en los sorteos generales.
-- [x] 52 pruebas, 138 comprobaciones de prompts y verificación del catálogo y las medidas de 149 fichas en la PC actualizada. Sin renders nuevos.
+- [x] 52 pruebas, 138 comprobaciones de prompts y verificación del catálogo y las medidas de 149 fichas en la PC actualizada. Pruebas en PC con Anima Aesthetic (768 × 1024, semilla aleatoria). Miku con impermeable amarillo y minifalda de jean, Suou Yuki con suéter bordó y minifalda a cuadros. Ambas prendas se aplicaron. Yuki tuvo un fondo estampado en lugar de la cafetería. Las medidas guardadas de las 149 fichas quedaron intactas.
 - [ ] Publicación externa solo cuando se solicite.
 
 ## Estado (26 de diciembre de 2026)

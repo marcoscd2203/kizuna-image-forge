@@ -9,7 +9,8 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 Instalada a las 04:48 sin publicar. Rama `integracion/minifaldas-252`, carpeta `build/kif-minis`, código `e223c30` sobre la 1.6.251 de Claude (`2856316`). La 1.6.252 fue una compilación intermedia sin instalar. APK 2.81 sin cambios.
 
 - En Escena → Vestimenta, 41 casuales con minifalda (12 nuevos), 12 informales sensuales y un sorteo combinado de 53. Los 16 bikinis nuevos aparecen por nombre, en el sorteo de colección y en el de bikini según ficha.
-- Catálogo en `puente/escena_catalogo.py`, sorteos en `puente/escena.py` y pruebas en `pruebas/test_vestimenta_al_azar.py`. Pasaron 52 pruebas y 138 comprobaciones de prompts, sin generar imágenes.
+- Catálogo en `puente/escena_catalogo.py`, sorteos en `puente/escena.py` y pruebas en `pruebas/test_vestimenta_al_azar.py`. Pasaron 52 pruebas y 138 comprobaciones de prompts.
+- Pruebas en PC con Anima Aesthetic (768 × 1024, semilla aleatoria). Miku con impermeable amarillo y minifalda de jean, Suou Yuki con suéter bordó y minifalda a cuadros. Ambas prendas se aplicaron. Yuki tuvo un fondo estampado en lugar de la cafetería. Las medidas guardadas de las 149 fichas quedaron intactas.
 - Tras instalar se comprobaron las opciones en /api/escena y las medidas de las 149 fichas en /api/personajes. Para continuar en otra rama incorporar primero estos cambios y revisar el registro de versiones.
 
 ## 0. Anterior (26/12/2026): 1.6.251 + APK 2.81 instaladas, SIN publicar; 1.6.250 publicada
