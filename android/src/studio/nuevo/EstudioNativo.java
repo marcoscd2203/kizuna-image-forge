@@ -351,6 +351,7 @@ final class EstudioNativo extends FrameLayout {
         int nuevo = indiceVista(nombre);
         if (nuevo < 0) { nombre = "crear"; nuevo = 0; }
         int antes = indiceVista(vista);
+        if (!nombre.equals(vista)) Registro.anotar("pantalla", nombre);
         vista = nombre;
         for (int i = 0; i < vistasPagina.length; i++) {
             boolean activa = i == nuevo;
@@ -512,6 +513,7 @@ final class EstudioNativo extends FrameLayout {
         String m = e == null ? null : e.getMessage();
         if (e instanceof org.json.JSONException) m = "La PC respondió algo inesperado.";
         if (e instanceof Conexion.SinRed && Conexion.cambiando()) return;   // lo cuenta el estado de arriba
+        Registro.anotar("error a la vista", (m == null ? "" : m) + (e == null ? "" : " [" + e.getClass().getSimpleName() + "]"));
         capas.tostada(m == null || m.isEmpty() ? "No se pudo completar." : m, 4000);
         if (e instanceof Conexion.RespuestaError && ((Conexion.RespuestaError) e).estado == 401) sesionVencida();
     }

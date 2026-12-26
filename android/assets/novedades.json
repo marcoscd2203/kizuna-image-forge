@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.81",
+   "codigo": 281,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "El registro de la app va a tu PC",
+     "detalle": "La app anota pantallas, cambios de red, errores y cierres, y los manda solo a tu PC. No lleva prompts, imágenes ni tu código."
+    }
+   ]
+  },
+  {
    "version": "2.80",
    "codigo": 280,
    "fecha": "26-12-2026",

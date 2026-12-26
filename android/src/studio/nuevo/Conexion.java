@@ -230,6 +230,31 @@ final class Conexion {
 
     /** Igual, esperando la respuesta hasta «espera» ms (la búsqueda en otras fuentes etiqueta cada imagen). */
     byte[] pedir(String ruta, byte[] cuerpo, String tipo, int limite, int espera) throws IOException {
+        long inicio = ahora();
+        try {
+            byte[] datos = pedirAhora(ruta, cuerpo, tipo, limite, espera);
+            long ms = ahora() - inicio;
+            if (cuerpo != null || ms > 5000) anotar(ruta, cuerpo, "bien", ms);
+            return datos;
+        } catch (IOException | RuntimeException error) {
+            Throwable causa = error instanceof SinRed && error.getCause() != null ? error.getCause() : error;
+            anotar(ruta, cuerpo, "falló " + causa.getClass().getSimpleName()
+                    + (error instanceof RespuestaError ? " " + ((RespuestaError) error).estado + " " + error.getMessage() : ""), ahora() - inicio);
+            throw error;
+        }
+    }
+
+    /** Al registro: la ruta sin su consulta (puede llevar lo que se escribió) y por dónde fue. */
+    private void anotar(String ruta, byte[] cuerpo, String resultado, long ms) {
+        if (ruta.startsWith("/api/registro") || ruta.startsWith("/api/diag")) return;
+        int consulta = ruta.indexOf('?');
+        Registro.anotar("pedido", (cuerpo == null ? "GET " : "POST ") + (consulta < 0 ? ruta : ruta.substring(0, consulta)) + " "
+                + resultado + " por " + via(base()) + (ms > 1000 ? " en " + ms / 1000 + " s" : ""));
+    }
+
+    static String via(String base) { return base.startsWith("https://") ? "internet" : base.isEmpty() ? "ninguna" : "red local"; }
+
+    private byte[] pedirAhora(String ruta, byte[] cuerpo, String tipo, int limite, int espera) throws IOException {
         String base = base();
         if (base.isEmpty()) throw new IOException("Sin conexión con la PC.");
         HttpURLConnection conexion = (HttpURLConnection) new URL(base + ruta).openConnection();

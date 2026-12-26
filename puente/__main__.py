@@ -23,7 +23,7 @@ from puente.escena import (FORMATS, ICONS as SCENE_ICONS, LOCKED_OPTIONS, RANDOM
                            delete_option, option_kind, refresh_custom, restore_options, save_option, valid_scene)
 from puente.express import ExpressError
 from puente.express_movil import ExpressMovil
-from puente import danbooru, gemini_refinar, personaje_web
+from puente import danbooru, gemini_refinar, personaje_web, registro
 from puente.loras import family_of
 from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
 from puente.procesos import (relevo_activo, entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
@@ -112,6 +112,16 @@ class Handler(BaseHTTPRequestHandler):
                                **limpieza.ajustes(getattr(server.desktop, "preferences", None))})
         elif route == "/api/info":
             self.respond(200, self.info())
+        elif route == "/api/registro":
+            carpeta, fuente = library.data_dir, self.query.get("fuente", "")
+            if not fuente:
+                self.respond(200, {"fuentes": registro.lista(carpeta)})
+            elif fuente not in registro.FUENTES:
+                self.respond(404, {"error": "No existe ese registro."})
+            else:
+                self.respond(200, {"fuente": fuente, "lineas": registro.leer(
+                    carpeta, fuente, self.query.get("lineas", 200), self.query.get("buscar", ""),
+                    self.query.get("desde", ""), server.pairing_key or "")})
         elif route == "/api/modelos":
             models = engine.models()
             if server.desktop and getattr(server.desktop, "model_settings", None):
@@ -271,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             token = session_token(server.pairing_key)
             self.respond(200, {"ok": True, "pc": socket.gethostname()},
                          [("Set-Cookie", f"{COOKIE}={token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict")])
+        elif route == "/api/registro/app":
+            self.respond(200, {"ok": True, "lineas": registro.guardar_app(library.data_dir, self.read_settings())})
         elif route == "/api/generar":
             body = self.read_settings()
             if body.get("temporal") is True:

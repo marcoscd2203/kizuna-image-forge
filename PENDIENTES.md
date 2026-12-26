@@ -82,6 +82,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Miku Magical Mirai 2025 con «tul y campera»: la capa amarilla venía de `magical mirai (vocaloid)`; con otra ropa elegida esa etiqueta sale (`EVENT_OUTFIT` en `puente/escena.py`). Su traje propio sale idéntico.
 - [x] Instalado ese arreglo con la 1.6.249.
 - [ ] Publicar la 1.6.249 en GitHub: falta el OK del usuario.
+- [x] Lector de registros (pedido del usuario): la app manda el suyo a la PC (`Registro.java` → `POST /api/registro/app`) y todos se leen con `GET /api/registro` o `python -m puente.registro` (`puente/registro.py`), por Wi-Fi o internet, con el código y sin claves a la vista. Prueba: `pruebas/test_registro.py`.
+- [ ] Instalar el lector (1.6.250 + APK 2.81, sin compilar) y probarlo por internet con el celular del usuario.
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.

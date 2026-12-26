@@ -98,6 +98,7 @@ public final class Inicio extends Activity {
         private final Thread.UncaughtExceptionHandler previo;
         Cierre(android.content.SharedPreferences p, Thread.UncaughtExceptionHandler previo) { this.p = p; this.previo = previo; }
         @Override public void uncaughtException(Thread hilo, Throwable error) {
+            try { Registro.cierre(hilo, error); } catch (Throwable ignorada) { }
             try {
                 Throwable raiz = error;
                 while (raiz.getCause() != null && raiz.getCause() != raiz) raiz = raiz.getCause();
@@ -123,6 +124,7 @@ public final class Inicio extends Activity {
         }
         conexion = new Conexion(this);
         registrarCierres();
+        Registro.iniciar(this, conexion, version());
         apiNativa = new ApiNativa(conexion, trabajos);
         Avisos.crearCanales(this);
         destino = getIntent().getStringExtra("destino");
@@ -200,6 +202,7 @@ public final class Inicio extends Activity {
     @Override protected void onResume() {
         super.onResume();
         visible = true;
+        Registro.anotar("app", "a la vista");
         enPantalla = new java.lang.ref.WeakReference<>(this);
         Intent pendiente = Actualizador.confirmacionPendiente;
         if (pendiente != null) {
@@ -224,6 +227,7 @@ public final class Inicio extends Activity {
 
     @Override protected void onPause() {
         visible = false;
+        Registro.anotar("app", "en segundo plano");
         if (estudioNativo != null) estudioNativo.suspender();
         super.onPause();
     }
@@ -440,6 +444,8 @@ public final class Inicio extends Activity {
     private void cargar(String url) {
         principal.post(() -> {
             pagina = url;
+            Registro.anotar("pantalla", url.startsWith("http") ? "estudio por " + Conexion.via(url) : url);
+            if (url.startsWith("http")) Registro.conRed();
             if (url.startsWith(RUTA_VINCULAR)) {
                 if (estudioNativo != null) estudioNativo.cerrar();
                 estudioNativo = null;
@@ -539,11 +545,13 @@ public final class Inicio extends Activity {
                 boolean otra = redActual != null && !network.equals(redActual) || redPerdida;
                 redActual = network;
                 redPerdida = false;
+                Registro.anotar("red", "disponible" + (otra ? " (cambió)" : ""));
                 if (otra) avisarCambio();
                 programarRevision();
             }
             @Override public void onLost(Network network) {
                 redPerdida = true;
+                Registro.anotar("red", "perdida");
                 avisarCambio();
                 programarRevision();
             }
@@ -593,6 +601,8 @@ public final class Inicio extends Activity {
                 revisando = false;
                 if (revisarOtraVez) { revisarOtraVez = false; revisarRuta(); return; }
                 if (!redPerdida) Conexion.cambiando(false);
+                Registro.anotar("red", elegida != null && elegida.startsWith("http") ? "ruta elegida: " + Conexion.via(elegida) : "ninguna ruta responde");
+                if (elegida != null && elegida.startsWith("http")) Registro.conRed();
                 if (estudioNativo == null || !pagina.startsWith("http")) return;
                 if (elegida != null && elegida.startsWith("http")) {
                     pagina = elegida + "/movil/";

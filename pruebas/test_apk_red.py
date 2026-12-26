@@ -37,7 +37,7 @@ class Red(unittest.TestCase):
             opciones = dict(capture_output=True, text=True, encoding="utf-8", errors="replace",
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             r = subprocess.run([bin_ / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-nowarn", "-classpath", jar,
-                                "-d", d, FUENTES / f"{clase}.java", RAIZ / f"pruebas/apk/{prueba}.java"], **opciones)
+                                "-d", d, FUENTES / f"{clase}.java", FUENTES / "Conexion.java", FUENTES / "Registro.java", RAIZ / f"pruebas/apk/{prueba}.java"], **opciones)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([bin_ / "java.exe", "-cp", f"{d};{jar}", f"studio.nuevo.{prueba}"], timeout=60, **opciones)
             self.assertIn("BIEN", r.stdout, r.stderr)
