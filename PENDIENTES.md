@@ -3,9 +3,10 @@
 
 ## 26-12-2026, 19:55 · Preparación más rápida y APK 2.90 (sin instalar)
 - **Hecho, sin instalar (irá en la 1.6.261):** `entrenador/onnx_placa.py` corre CCIP, el etiquetador y el separador en la placa si está libre; con un entrenamiento, vuelve al procesador. Buscador de escenas con descargas adelantadas: 40 escenas en 15 s (la versión vieja no llegó en 80) y las 22 elegidas idénticas byte por byte. Suite: 317 pasaron.
-- **APK 2.90 compilada, sin entregar:** imágenes en memoria gráfica, se sueltan a los 30 s de ocultar la app, sin consultas ni animaciones con la app oculta. FALTA medirla contra la 2.89 y probarla en un teléfono virtual: `build/emu_prep.sh` y `build/emu_medir.sh` (AVD propio `kif` en el scratchpad, adb 5049). El AVD `redsos` es de otro proyecto: no tocarlo; no abrir los dos a la vez.
+- **APK 2.90 entregada a los teléfonos (26-12, 20:15), probada en teléfono virtual.** Quieta en pantalla: 2.080 → 20 ms de procesador en 8 s (el logo se redibujaba siempre). Oculta: 60 → 51 MB. Bitmaps HARDWARE probados y descartados (52 contra 39 MB en Personajes). Medir: `build/emu_prep.sh`, `emu_medir.sh`, `emu_fino.sh`, con `-gpu guest` (con swiftshader se cae). El AVD `redsos` es de otro proyecto: no tocarlo.
+- **Karuizawa Kei lista** (CCIP 0,023; ropa 100 %; detalles 94 %; proporción +3 %). El color del traje dio 13,1 (límite 6,2) en los dos intentos: la muestra es a contraluz; revisar que la medida no castigue la luz de la escena, porque costó un segundo intento entero.
 - La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).
-- Cola: Karuizawa Kei (entrenando), Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
+- Cola: Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
 
 ## Reglas de trabajo
 
