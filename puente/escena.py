@@ -412,6 +412,14 @@ OUTFIT_OVERRIDE_WEIGHT = 1.4
 NECK_PIECE = re.compile(r"(^|_)(bow_?tie|necktie|tie|neckerchief|neck_ribbon|neck_bow|ascot|cravat|jabot|scarf)($|_)")
 OWN_NECK = re.compile(NECK_PIECE.pattern + r"|^((red|blue|black|white|green|yellow|pink|purple|orange|brown|grey)_)?(bow|ribbon)$")
 GALA_NECK = "black necktie"
+
+
+def es_gala(name):
+    """Uniforme militar de gala: chaqueta militar con cordones."""
+    text = SCENE_OPTIONS["ropa"][1].get(name, "") if name else ""
+    return "military jacket" in text and "aiguillette" in text
+
+
 NUDE_BODY = ("nipples", "navel", "collarbone", "bare shoulders", "bare arms", "bare legs")
 NUDE_CLOTHES_NEGATIVE = ("(clothes:1.3)", "(dress:1.2)", "(skirt:1.2)", "(shirt:1.2)", "(detached sleeves:1.2)",
                          "(thighhighs:1.1)", "(gloves:1.1)", "(boots:1.1)", "(costume:1.2)")
@@ -1838,8 +1846,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         boosted = [f"({to_tag(part).replace('_', ' ')}:{OUTFIT_OVERRIDE_WEIGHT})"
                    if not part.startswith(("(", "[", "<")) and len(part.split()) <= 6 else part
                    for part in split(selected["ropa"])]
-        if (guidance is not None and guidance <= 1 and any("military_jacket" in tag for tag in outfit_tags)
-                and any("aiguillette" in tag for tag in outfit_tags)
+        if (guidance is not None and guidance <= 1 and es_gala(choices.get("ropa"))
                 and any(OWN_NECK.search(to_tag(part)) for part in split(original_outfit))
                 and not any(NECK_PIECE.search(tag) for tag in asked | outfit_tags)):
             boosted.append(f"({GALA_NECK}:{OUTFIT_OVERRIDE_WEIGHT})")

@@ -21,7 +21,7 @@ class VestimentaAlAzar(unittest.TestCase):
         self.assertTrue(set(salieron) <= set(lista))
 
     def test_casual_no_repite(self):
-        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 14)
+        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 29)
         self.assertEqual(len(set(self.sorteo(escena.CASUAL_RANDOM, 10))), 10)
 
     def test_general_cambia_siempre(self):

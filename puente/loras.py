@@ -76,6 +76,11 @@ PRESENTATION = {"simple background", "grey background", "gray background", "whit
 _counts = {}
 
 
+# LoRA bajadas de la web, con el traje adentro y sin medir: con más fuerza lo dibujan encima de la ropa pedida (26-12-2026).
+ROPA_MEDIDA = {"Anima-vs-MM2025Miku02.safetensors": 0.16, "Anima-vs-GracefulSEKAIMk01.safetensors": 0.16,
+               "Anima-vs-SenbonZakuraMiku03-000100.safetensors": 0.16}
+
+
 def fuerza_cambios(folder, name, que="ropa"):
     """Hasta qué fuerza la LoRA deja cambiarle la «ropa» o el «diseno» (pelo) al personaje, medido al entrenarla
     (entrenador/obediencia.py). None si no se midió o si no lo deja con ninguna."""
@@ -98,6 +103,8 @@ def fuerza_cambios(folder, name, que="ropa"):
                 value = number if 0.2 <= number <= 1.5 else None
     except (OSError, ValueError, TypeError, AttributeError):
         pass
+    if value is None and que == "ropa":
+        value = ROPA_MEDIDA.get(Path(name).name)
     _cache[key] = (stamp, value)
     return value
 

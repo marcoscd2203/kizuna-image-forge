@@ -18,7 +18,7 @@ from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, autocontrol, gemini, gemini_pulido
-from puente.escena import (FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
+from puente.escena import (es_gala, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
@@ -54,6 +54,7 @@ class EngineError(Exception):
 GALLERY = "AnimeStudioNuevo"
 # Trajes tan armados como el propio: con más fuerza la LoRA los mezcla con el suyo si comparten colores (Tenka, Yuki).
 TRAJE_ARMADO, TRAJE_ARMADO_STRENGTH = ("Idol · militar con minifalda", "Idol · estilo militar de gala", "Militar · "), 0.6
+GALA_BLAZER = 0.5
 BAKED_OUTFIT_STRENGTH = 0.7  # LoRA con el traje en el trigger cuando Escena pide otra vestimenta
 SPRITE_STRENGTH = 0.85  # LoRA de sprites (de pie, cuerpo entero, fondo gris) con pose / cámara / lugar de Escena
 SPRITE_KEYS = ("pose", "camara", "fondo", "contexto")
@@ -518,6 +519,10 @@ class Comfy:
                             strength = min(strength, hand_limit)
                         if mine and swapped and str(each_scene["ropa"]).startswith(TRAJE_ARMADO):
                             strength = min(strength, TRAJE_ARMADO_STRENGTH)
+                            # Uniforme de gala sobre una LoRA con blazer: dibujaba la solapa del suyo (marrón en Alisa
+                            # y Yuki). Nombrar el color no alcanza; a la mitad sale la del traje y la cara se mantiene.
+                            if es_gala(each_scene["ropa"]) and "blazer" in original_outfit:
+                                strength = round(strength * GALA_BLAZER, 2)
                         limited.append((lora_name, strength))
                     each_chain = limited
                 asked_tags = set()
