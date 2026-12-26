@@ -508,6 +508,7 @@ class SettingsPage(Page):
         layout.addWidget(self.build_gemini())
         layout.addWidget(self.build_updates())
         layout.addWidget(self.build_cleanup())
+        layout.addWidget(self.build_repair())
         layout.addWidget(self.build_about())
         layout.addStretch()
         self.tabs = QTabWidget()
@@ -1108,6 +1109,30 @@ class SettingsPage(Page):
         self.cleanup_found = []
         if limpieza.SERVICIO.limpiar(keys, self.data_dir, comfy):
             self.refresh_cleanup()
+
+    def build_repair(self):
+        card = Card("Reparación automática", "El programa se revisa solo y arregla lo que falla: datos dañados, motor caído, LoRA "
+                    "cortadas, firewall, inicio con Windows y poco espacio.", icon="check")
+        self.repair_button = button("Reparar todo", "check", "accent", "Revisa todas las funciones ahora y repara lo que haga falta")
+        self.repair_button.clicked.connect(self.repair_all)
+        self.repair_report = label("", "muted", True)
+        card.add(row(self.repair_button, None))
+        card.add(self.repair_report)
+        return card
+
+    def repair_all(self):
+        self.repair_button.setEnabled(False)
+        self.repair_report.setText("Revisando todo…")
+
+        def done(ok, data):
+            self.repair_button.setEnabled(True)
+            if not ok:
+                self.repair_report.setText(data.get("error") or "El puente no respondió: cerrá y abrí el programa.")
+                return
+            lines = ["✓ " + t for t in data.get("reparado") or []] + ["• " + t for t in data.get("pendiente") or []]
+            self.repair_report.setText("\n".join(lines) or "Todo está bien: no hizo falta reparar nada.")
+
+        self.studio.request("/api/reparar", done, {"a_fondo": True}, timeout=120_000)
 
     def build_about(self):
         card = Card("Acerca de", icon="info")

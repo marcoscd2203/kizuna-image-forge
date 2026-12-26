@@ -47,12 +47,29 @@ class DatosDelPersonaje(unittest.TestCase):
         self.assertEqual(medidas._subdominios(["Alya Sometimes Hides Her Feelings in Russian", "Roshidere"])[0], "roshidere")
 
     def test_un_numero_de_gemini_vale_solo_si_esta_en_una_pagina(self):
-        datos = {"medidas": {"altura": 160, "busto": 88}, "fuente_medidas": "https://w.org/m", "pagina_personaje": "", "wiki": "",
-                 "evidencia": []}
-        with patch.object(ficha_gemini, "_pagina", return_value="Mariya. Height 160 cm (5'3)"):
-            m = ficha_gemini.comprobar(datos)
-        self.assertEqual((m["altura"], m["busto"], m["estimadas"]), (160, 88, ["busto"]))
-        self.assertEqual(m["origen"]["altura"], "https://w.org/m")
+        datos = {"medidas": {"altura": 160, "busto": 88}}
+        m = ficha_gemini.comprobar(datos, [("https://x.fandom.com/wiki/Mariya", "Mariya. Height 160 cm (5'3)")])
+        self.assertEqual(m["altura"], 160)
+        self.assertNotIn("busto", m)            # ninguna página lo dice: se descarta
+        self.assertNotIn("estimadas", m)
+        otra = ficha_gemini.comprobar(datos, [("https://blog.example.org/m", "Mariya. Height 160 cm")])
+        self.assertEqual(otra["estimadas"], ["altura"])   # publicada, pero ni oficial ni wiki: aproximada
+
+    def test_lo_que_dice_gemini_se_compara_con_la_wiki(self):
+        respuesta = {"content": {"parts": [{"text": '{"nombres": ["Mariya Kujou"], "wiki": "https://x.fandom.com/wiki/Mariya", "altura": 160, '
+                     '"busto": 99, "personalidad": ["amable", "cruel"], "detalles": ["mole_under_eye", "fang"], "trajes_anime": '
+                     '["Kimono: pink_kimono, obi", "Pirata: eyepatch, tricorne"]}'}]}}
+        wiki = "Mariya Kujou. Height: 160 cm. She is kind. She has a mole under her eye and wears a pink kimono with an obi."
+        with patch.object(gemini, "resultados_web", return_value=[]), patch.object(gemini, "_pedir", return_value=respuesta), \
+                patch.object(ficha_gemini, "_pagina_fandom", return_value=(wiki, "https://x.fandom.com/wiki/Mariya")), \
+                patch.object(ficha_gemini, "_pagina", return_value=""):
+            h = ficha_gemini.completar({"oficial": "https://x.jp/"}, "Mariya Kujou", "Y")
+        self.assertEqual(h["medidas"]["altura"], 160)
+        self.assertNotIn("busto", h["medidas"])
+        self.assertEqual(h["detalles"], ["mole_under_eye"])
+        self.assertEqual(h["trajes_anime"], ["Kimono: pink_kimono, obi"])
+        self.assertNotIn("cruel", h["personalidad"].lower())
+        self.assertIn("amable", h["personalidad"].lower())
 
     def test_gemini_no_pisa_lo_publicado_ni_inventa_colores(self):
         respuesta = {"content": {"parts": [{"text": '{"nombres": [], "altura": 175, "personalidad": ["amable"], "sitio_oficial": '
@@ -61,8 +78,8 @@ class DatosDelPersonaje(unittest.TestCase):
         with patch.object(gemini, "resultados_web", return_value=[]), patch.object(gemini, "_pedir", return_value=respuesta):
             hecho = ficha_gemini.completar(previo, "X", "Y")
         self.assertEqual(hecho["medidas"]["altura"], 160)
-        self.assertEqual(hecho["detalles"], ["side_braid"])
-        self.assertIn("amable", hecho["personalidad"].lower())
+        self.assertNotIn("detalles", hecho)     # sin una página que lo diga, nada de Gemini entra
+        self.assertNotIn("amable", hecho["personalidad"].lower())
         self.assertTrue(hecho["personalidad"].startswith("Dulce"))
 
 

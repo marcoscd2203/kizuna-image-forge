@@ -25,6 +25,7 @@ from puente.etiquetas import split
 from puente import para_illustrious
 from puente.loras import baked_outfit, compatible, family_of, fuerza_cambios, training_bias
 from puente import personaje_web
+from puente.reparar import motivo_de
 from puente.refinador import character_prompt, needs_refining, refine
 from puente.etiquetas import for_model
 from puente.personalidad import apply as with_personality
@@ -250,6 +251,8 @@ class Comfy:
                               for image in output.get("images", []) if image.get("type") == "output"]
                     messages = record.get("status", {}).get("messages", [])
                     interrupted = any(message[0] == "execution_interrupted" for message in messages)
+                    if not images and not interrupted and not job["cancelado"] and self.otra_vez(job, index, record, messages):
+                        continue
                     if images and not interrupted and (job.get("retoque") or job.get("autocontrol")
                                                        or job.get("reescalar")) \
                             and not job["cancelado"] and not self.retoque_listo(identifier, images[0], job, index):
@@ -270,6 +273,33 @@ class Comfy:
                 job["estado"] = "generando" if running & set(job["ids"]) or set(self.retoques) & set(job["ids"]) \
                     else "en_cola"
             return self.public(job)
+
+    def otra_vez(self, job, index, record, messages):
+        """La imagen falló en el motor: se libera la memoria de la placa y se pide una vez más, igual. Si vuelve a
+        fallar, el lote dice por qué."""
+        error = next((m[1] for m in messages if m[0] == "execution_error" and len(m) > 1 and isinstance(m[1], dict)), {})
+        texto = f"{error.get('exception_type', '')} {error.get('exception_message', '')}".strip()
+        motivo = motivo_de(texto)
+        graph = record.get("prompt")
+        if index in job.setdefault("reintentadas", []) or motivo in ("disco", "modelo") or not error \
+                or not isinstance(graph, list) or len(graph) < 3:
+            job["motivo"] = {"memoria": "La placa se quedó sin memoria: probá con un tamaño menor.",
+                             "disco": "No queda espacio en el disco de la PC.",
+                             "modelo": "Falta un modelo o una LoRA, o está dañada: tocá «Reparar todo» en Ajustes."}.get(
+                                 motivo, f"El motor falló: {texto[:200]}" if texto else "El motor no devolvió la imagen.")
+            return False
+        try:
+            self.request("/free", {"unload_models": True, "free_memory": True})
+        except EngineError:
+            pass   # contesta sin cuerpo: igual libera
+        try:
+            nuevo = self.request("/prompt", {"prompt": graph[2], "client_id": str(uuid4())}, timeout=20)["prompt_id"]
+        except (EngineError, KeyError, TypeError):
+            return False
+        job["reintentadas"].append(index)
+        job["ids"][index] = str(UUID(nuevo))
+        self.save()
+        return True
 
     def pulir(self, job, index, image):
         """Gemini revisa una imagen de la tanda en segundo plano; la imagen ya se mostró y nadie lo espera."""

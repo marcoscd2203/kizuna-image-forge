@@ -107,6 +107,29 @@ final class PantallaAjustes {
         bc.addView(cambiar);
         t.addView(bc, Estilo.arriba(c, 10));
 
+        // Reparación ---------------------------------------------------------------------------------------
+        t = tarjeta(col, "Reparación automática");
+        t.addView(Estilo.nota(c, "La app y la PC se revisan solas y arreglan lo que falla: datos dañados, motor caído, LoRA cortadas, "
+                + "firewall y conexión. Acá podés pedir una revisión completa ahora."));
+        TextView reparar = Estilo.botonChico(c, "🛠 Reparar todo"), informe = Estilo.nota(c, "");
+        informe.setTextIsSelectable(true);
+        reparar.setOnClickListener(v -> {
+            reparar.setEnabled(false);
+            informe.setText("Revisando la app y la PC…");
+            int locales = Reparador.guardado(e.prefs);
+            e.img.vaciar();
+            e.api.postLargo(Reparador.RUTA, EstudioNativo.obj("a_fondo", true), 120_000, (r, b, x) -> {
+                reparar.setEnabled(true);
+                boolean vieja = x instanceof Conexion.RespuestaError && ((Conexion.RespuestaError) x).estado == 404;
+                informe.setText(x == null ? Reparador.enPalabras(r, locales) : vieja ? "Actualizá el programa de PC para que también se revise solo."
+                        : "La app quedó revisada. La PC no respondió: " + x.getMessage());
+                if (x == null) e.recargarTodo();
+                else if (!vieja) e.inicio.accionNativa("reintentar", null);
+            });
+        });
+        t.addView(reparar, Estilo.margen(c, -2, -2, 10, 0));
+        t.addView(informe, Estilo.arriba(c, 8));
+
         // Animaciones --------------------------------------------------------------------------------------
         t = tarjeta(col, "Animaciones");
         t.addView(Estilo.nota(c, "Cómo se ve la espera mientras se genera, cómo aparece cada imagen y el paso entre pestañas. Se guarda en este teléfono."), Estilo.arriba(c, 4));

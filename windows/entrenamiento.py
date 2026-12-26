@@ -1886,7 +1886,12 @@ class Entrenador:
             return hallado
         self._etapa(f"Gemini ayuda a buscar la web oficial, las medidas y los detalles de «{nombre}»…", nombre=nombre)
         try:
-            return ficha_gemini.completar(hallado, nombre, serie)
+            hallado = ficha_gemini.completar(hallado, nombre, serie)
+            cuenta = hallado.pop("gemini", None)
+            if cuenta:
+                self._etapa(f"Gemini dio {cuenta['dichos']} datos de «{nombre}»: {cuenta['confirmados']} figuran en la web oficial o la "
+                            "wiki y se usan; el resto se descarta.", nombre=nombre)
+            return hallado
         except Exception as error:  # noqa: BLE001 — es una ayuda: nunca frena la preparación
             self._etapa(f"Los datos de «{nombre}» siguen sin Gemini: {error}", nombre=nombre)
             return hallado

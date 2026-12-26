@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.83",
+   "codigo": 283,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "La app se repara sola",
+     "detalle": "Arregla los datos guardados que se dañan, se recupera si se cierra varias veces seguidas y reintenta lo que la PC no pudo contestar. En Ajustes, «🛠 Reparar todo» revisa la app y la PC."
+    }
+   ]
+  },
+  {
    "version": "2.82",
    "codigo": 282,
    "fecha": "26-12-2026",

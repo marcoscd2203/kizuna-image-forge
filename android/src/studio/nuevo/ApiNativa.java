@@ -54,9 +54,9 @@ final class ApiNativa {
         trabajos.execute(() -> {
             try {
                 byte[] bytes = conexion.pedirFirme(ruta, null, null, 60_000_000, 30000);
-                principal.post(() -> callback.terminar(null, bytes, null));
+                entregar(ruta, callback, null, bytes, null);
             } catch (Exception error) {
-                principal.post(() -> callback.terminar(null, null, error));
+                entregar(ruta, callback, null, null, error);
             }
         });
     }
@@ -73,11 +73,36 @@ final class ApiNativa {
     private void ejecutar(String ruta, byte[] cuerpo, String tipo, int espera, Respuesta callback) {
         trabajos.execute(() -> {
             try {
-                byte[] bytes = conexion.pedirFirme(ruta, cuerpo, tipo, 4_000_000, espera);
-                JSONObject json = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
-                principal.post(() -> callback.terminar(json, null, null));
+                entregar(ruta, callback, leer(ruta, cuerpo, tipo, espera), null, null);
             } catch (JSONException | IOException error) {
-                principal.post(() -> callback.terminar(null, null, error));
+                if (!Reparador.deLaPc(error) || ruta.startsWith(Reparador.RUTA)) { entregar(ruta, callback, null, null, error); return; }
+                Reparador.pedirALaPc(conexion);
+                // una lectura se prueba otra vez; un pedido que cambia algo no, porque pudo quedar hecho
+                if (cuerpo != null) { entregar(ruta, callback, null, null, error); return; }
+                try {
+                    JSONObject json = leer(ruta, null, null, espera);
+                    Registro.anotar("reparado", "al segundo intento");
+                    entregar(ruta, callback, json, null, null);
+                } catch (JSONException | IOException otro) {
+                    entregar(ruta, callback, null, null, otro);
+                }
+            }
+        });
+    }
+
+    private JSONObject leer(String ruta, byte[] cuerpo, String tipo, int espera) throws IOException, JSONException {
+        return new JSONObject(new String(conexion.pedirFirme(ruta, cuerpo, tipo, 4_000_000, espera), StandardCharsets.UTF_8));
+    }
+
+    /** Una respuesta que la pantalla no sabe mostrar se anota y no cierra la app. */
+    private void entregar(String ruta, Respuesta callback, JSONObject json, byte[] bytes, Exception error) {
+        principal.post(() -> {
+            try {
+                callback.terminar(json, bytes, error);
+            } catch (RuntimeException falla) {
+                StackTraceElement[] pila = falla.getStackTrace();
+                int corte = ruta.indexOf('?');
+                Registro.anotar("pantalla con error", (corte < 0 ? ruta : ruta.substring(0, corte)) + " " + falla + (pila.length > 0 ? " en " + pila[0] : ""));
             }
         });
     }

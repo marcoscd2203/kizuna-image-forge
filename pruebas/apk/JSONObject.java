@@ -4,7 +4,10 @@ package org.json;
 public class JSONObject {
     private final StringBuilder b = new StringBuilder();
     public JSONObject() { }
-    public JSONObject(String texto) throws JSONException { }
+    public JSONObject(String texto) throws JSONException {
+        if (!texto.startsWith("{") || !texto.endsWith("}")) throw new JSONException("roto");
+    }
+    public JSONArray optJSONArray(String clave) { return null; }
     public JSONObject put(String clave, Object valor) throws JSONException {
         b.append(b.length() == 0 ? "" : ",").append('"').append(clave).append("\":\"")
                 .append(String.valueOf(valor).replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")).append('"');

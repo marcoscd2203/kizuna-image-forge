@@ -29,6 +29,7 @@ from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES
 from puente.procesos import (relevo_activo, entrenamiento_activo, entrenamiento_terminado, entrenamientos_terminados,
                              fase_entrenamiento, progreso_entrenamiento)
 from puente.refinador import character_suggestions, ficha_named, plain, suggestion_detail
+from puente.reparar import Reparador
 from puente.refinador import _web_design as web_design
 from puente.imagenes_web import WebImagesError, base_description, reference_links, save_outfits, search_images
 mimetypes.add_type("image/webp", ".webp")
@@ -70,8 +71,33 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     # Rutas -------------------------------------------------------------------------
+    def send_response(self, *args, **kwargs):
+        self.contestado = True
+        super().send_response(*args, **kwargs)
+
+    def inesperado(self, error, otra_vez=None):
+        """Un error que nadie esperaba: antes la conexión se cortaba sin respuesta. Se anota, se repara y, si era una
+        lectura, se prueba una vez más."""
+        reparador = getattr(self.server, "reparador", None)
+        if reparador:
+            reparador.fallo(f"{self.command} {self.route}", error)
+        if self.contestado:
+            self.close_connection = True
+            return
+        if otra_vez:
+            try:
+                return otra_vez()
+            except (EngineError, LibraryError) as conocido:
+                return self.respond(conocido.status, {"error": str(conocido)})
+            except Exception:  # noqa: BLE001
+                if self.contestado:
+                    self.close_connection = True
+                    return
+        self.respond(500, {"error": "Algo falló en la PC. Ya quedó anotado y se revisó solo: probá de nuevo."})
+
     def parse(self):
         self.body_read = False
+        self.contestado = False
         parts = urlsplit(self.path)
         self.route = parts.path.rstrip("/") or "/"
         self.query = {key: values[-1] for key, values in parse_qs(parts.query).items()}
@@ -97,8 +123,15 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(400, {"error": str(error)})
         except ConnectionError:   # el celular cerró la conexión a mitad de la respuesta
             self.close_connection = True
-        except OSError:
+        except OSError as error:
+            if self.contestado:
+                self.close_connection = True
+                return
+            if getattr(self.server, "reparador", None):
+                self.server.reparador.fallo(f"GET {route}", error)
             self.respond(500, {"error": "No se pudo leer el archivo en la PC."})
+        except Exception as error:  # noqa: BLE001
+            self.inesperado(error, lambda: self.handle_get(route))
 
     def handle_get(self, route):
         server = self.server
@@ -267,10 +300,14 @@ class Handler(BaseHTTPRequestHandler):
             # hay a quién contestar. Antes se intentaba un 500 «No se pudo guardar» que quedaba en el registro
             # pegado al 200 del mismo pedido.
             self.close_connection = True
-        except OSError:
+        except OSError as error:
+            if getattr(self.server, "reparador", None):
+                self.server.reparador.fallo(f"POST {self.route}", error)
             self.respond(500, {"error": "No se pudo guardar en la PC."})
         except ValueError as error:  # opciones de Escena inválidas (nombre repetido, vacío…)
             self.respond(400, {"error": str(error)})
+        except Exception as error:  # noqa: BLE001 — sin repetir: el pedido pudo quedar hecho a medias
+            self.inesperado(error)
 
     def handle_post(self, route):
         server = self.server
@@ -281,13 +318,16 @@ class Handler(BaseHTTPRequestHandler):
             token = session_token(server.pairing_key)
             self.respond(200, {"ok": True, "pc": socket.gethostname()},
                          [("Set-Cookie", f"{COOKIE}={token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict")])
+        elif route == "/api/reparar":
+            a_fondo = self.read_settings(optional=True).get("a_fondo") is True
+            self.respond(200, server.reparador.reparar("pedido por el usuario" if a_fondo else "pedido por la app", a_fondo))
         elif route == "/api/registro/app":
             self.respond(200, {"ok": True, "lineas": registro.guardar_app(library.data_dir, self.read_settings())})
         elif route == "/api/generar":
             body = self.read_settings()
             if body.get("temporal") is True:
                 library.purge_unsaved()  # solo si el usuario activó el borrado automático
-            self.respond(202, engine.start(body))
+            self.respond(202, server.reparador.generar(body))
         elif route == "/api/prompt/refinar":
             body = self.read_settings()
             text = body.get("texto", "")
@@ -1290,6 +1330,7 @@ def bridge(port=8870, pairing_key=None, engine=None, motor=None, apk=None, disco
                                       lambda: desktop_value(desktop, "civitai_key") or "")
         server.retratos = TrabajoRetratos(server.library, lambda: server.engine,
                                           lambda: desktop_value(desktop, "loras_folder"))
+        server.reparador = Reparador(server.library, server.engine, motor, desktop)
         server.changes = 0
         server.guard = Lock()
         server.clients = {}
@@ -1306,6 +1347,8 @@ def bridge(port=8870, pairing_key=None, engine=None, motor=None, apk=None, disco
                                   daemon=True))
         for thread in threads:
             thread.start()
+        if log:   # el programa de verdad (las pruebas abren puentes sin registro)
+            server.reparador.vigilar(lambda: bool(stopped))
         try:
             yield server
         finally:

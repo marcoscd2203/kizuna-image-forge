@@ -372,8 +372,26 @@ class Library:
                     data = json.loads(self.characters_file.read_text(encoding="utf-8"))
                     self._characters = self._con_illustrious([normalize(entry) for entry in data if isinstance(entry, dict)])
                 except (OSError, ValueError, TypeError):
-                    self._characters = []
+                    self._characters = self._rescatadas()
             return [dict(entry, loras=[dict(item) for item in entry["loras"]]) for entry in self._characters]
+
+    def _rescatadas(self):
+        """personajes.json no se pudo leer: ocupado, se insiste; dañado, vuelve la última copia buena. Antes quedaba
+        la biblioteca vacía y el próximo guardado la pisaba."""
+        from puente.reparar import restaurar
+        for _ in range(5):
+            try:
+                if self.characters_file.is_file():
+                    restaurar(self.characters_file, self.data_dir)
+                data = json.loads(self.characters_file.read_text(encoding="utf-8"))
+                return self._con_illustrious([normalize(entry) for entry in data if isinstance(entry, dict)])
+            except FileNotFoundError:
+                return []   # PC nueva: todavía no hay fichas
+            except (OSError, ValueError, TypeError):
+                time.sleep(0.1)
+        if self.characters_file.stat().st_size > 2:
+            raise LibraryError("No se pueden leer las fichas ahora. Están guardadas: probá de nuevo en un momento.", 503)
+        return []
 
     def has_characters_file(self):
         return self.characters_file.is_file()

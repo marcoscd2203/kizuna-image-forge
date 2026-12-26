@@ -20,6 +20,7 @@ from puente.biblioteca import Library
 from puente.conector import PREFERENCIA as FUNNEL_PROPIO, Conector
 from puente.comfy import Comfy, EngineError
 from puente.motor import ManagedMotor
+from puente.reparar import antes_de_abrir
 from puente.procesos import PROTEGIDOS, cerrar_descendientes, con_nombre, relevo_activo, sin_sesion
 
 from windows import ayuda
@@ -1509,6 +1510,7 @@ def bridge_only(funnel="", port=BRIDGE_PORT, at_logon=False, at_boot=False):
     Windows; si también arranca el programa, le deja el puerto y solo entra si el programa no lo tomó. at_boot: arrancó
     con la PC, sin sesión iniciada; al iniciar sesión, el de at_logon lo releva."""
     record_errors()
+    antes_de_abrir(user_data())      # archivos que un corte de luz dejó dañados, antes de leerlos
     QCoreApplication(sys.argv[:1])   # para los complementos de imagen de Qt (miniaturas)
     motor_on = False
     if at_boot and con_nombre("explorer.exe"):
@@ -1646,6 +1648,7 @@ def main(start_in_tray=False, show_credentials=False, start_motor=False, without
     app.setApplicationVersion(VERSION)
     app.setQuitOnLastWindowClosed(False)
     apply_theme(app)
+    antes_de_abrir(user_data())   # archivos que un corte de luz dejó dañados, antes de leerlos
     relevo.recuperar()   # si el entrenador quedó solo, devuelve la cola antes de que el programa la lea
     window = build_window()
     window.instance_server = listen_for_copies(window)

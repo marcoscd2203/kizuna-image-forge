@@ -15,6 +15,7 @@ class ManagedMotor:
         self.log_path = log_path
         self.process = None
         self.closed = False
+        self.ultimo = None   # con qué se encendió: la reparación lo vuelve a abrir si se cae (puente/reparar.py)
 
     def owns_process(self):
         return self.process is not None and self.process.poll() is None
@@ -52,10 +53,12 @@ class ManagedMotor:
                     )
             except OSError as error:
                 raise EngineError(f"No se pudo iniciar ComfyUI. {error}") from error
+            self.ultimo = (interpreter, script)
             self.resolve_lost_job()
 
     def stop(self):
         with self.engine.lock:
+            self.ultimo = None
             if self.owns_process():
                 try:
                     self.process.terminate()

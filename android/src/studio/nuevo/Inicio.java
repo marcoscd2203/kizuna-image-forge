@@ -107,7 +107,8 @@ public final class Inicio extends Activity {
                     if (el.getClassName().startsWith("studio.nuevo")) { b.append('_').append(el.getFileName()).append('_').append(el.getLineNumber()); break; }
                 }
                 String texto = b.toString().replaceAll("[^A-Za-z0-9_.]", "");
-                p.edit().putString("ultimo", texto.length() > 150 ? texto.substring(0, 150) : texto).commit();
+                p.edit().putString("ultimo", texto.length() > 150 ? texto.substring(0, 150) : texto)
+                        .putString("veces", Reparador.sumar(p.getString("veces", ""), System.currentTimeMillis())).commit();
             } catch (Throwable ignorada) { }
             if (previo != null) previo.uncaughtException(hilo, error);
         }
@@ -125,6 +126,7 @@ public final class Inicio extends Activity {
         conexion = new Conexion(this);
         registrarCierres();
         Registro.iniciar(this, conexion, version());
+        Reparador.alAbrir(this);
         apiNativa = new ApiNativa(conexion, trabajos);
         Avisos.crearCanales(this);
         destino = getIntent().getStringExtra("destino");
