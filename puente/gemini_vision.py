@@ -188,8 +188,11 @@ def filtrar(carpeta, nombre, version=False, piso=12):
 
 
 def clave(tag):
-    """«(blue_eyes:1.2)» o «blue eyes» → blue_eyes."""
-    return re.sub(r":[\d.]+$", "", str(tag or "").strip().strip("()")).strip().lower().replace(" ", "_")
+    """«(blue_eyes:1.2)» o «blue eyes» → blue_eyes. El paréntesis que es parte del nombre queda («pom_pom_(clothes)»)."""
+    tag = str(tag or "").strip()
+    while tag.startswith("(") and tag.endswith(")"):
+        tag = tag[1:-1].strip()
+    return re.sub(r":[\d.]+$", "", tag).strip().lower().replace(" ", "_")
 
 
 def partir(texto):

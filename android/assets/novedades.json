@@ -1,6 +1,21 @@
 {
  "versiones": [
   {
+   "version": "2.84",
+   "codigo": 284,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Agregar un traje también a Vestimenta",
+     "detalle": "En «👗 Agregar un traje», «Para cualquier personaje» guarda el traje de la imagen en Vestimenta, para usarlo con todos."
+    },
+    {
+     "titulo": "Los trajes se leen completos",
+     "detalle": "Suma los adornos, como pompones, hebillas y moños, y el color de cada prenda."
+    }
+   ]
+  },
+  {
    "version": "2.83",
    "codigo": 283,
    "fecha": "26-12-2026",

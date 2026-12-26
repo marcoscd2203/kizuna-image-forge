@@ -197,7 +197,7 @@ final class PantallaEntrenar {
         reentrenar.setOnClickListener(v -> elegirReentreno());
         caminos.addView(reentrenar);
         TextView traje = Estilo.secundarioChico(c, "👗 Agregar un traje");
-        traje.setContentDescription("Sumar a la ficha de un personaje el traje de una imagen, sin reentrenar");
+        traje.setContentDescription("Sumar el traje de una imagen a la ficha de un personaje o a Vestimenta, sin reentrenar");
         traje.setOnClickListener(v -> elegirParaTraje());
         caminos.addView(traje);
         caminos.addView(etiquetarFoto);
@@ -1425,9 +1425,12 @@ final class PantallaEntrenar {
         });
     }
 
-    /** De quién es el traje: cualquier ficha, con buscador. Después se elige la imagen; la PC lee las prendas. */
+    private boolean trajeSinFichas;   // ya se pidieron las fichas y no hay: queda la opción de Vestimenta
+
+    /** De quién es el traje: cualquier ficha, con buscador, o Vestimenta para todos. Después, la imagen; la PC lee las prendas. */
     private void elegirParaTraje() {
-        if (e.fichas.isEmpty()) { e.cargarPersonajes(() -> { if (!e.fichas.isEmpty()) elegirParaTraje(); else e.tostada("Todavía no hay fichas."); }); return; }
+        if (e.fichas.isEmpty() && !trajeSinFichas) { trajeSinFichas = true; e.cargarPersonajes(this::elegirParaTraje); return; }
+        trajeSinFichas = false;
         LinearLayout lista = Estilo.columna(c);
         android.widget.EditText buscar = Estilo.campo(c, "Buscar personaje", InputType.TYPE_CLASS_TEXT);
         Runnable pintar = () -> {
@@ -1451,9 +1454,13 @@ final class PantallaEntrenar {
             @Override public void afterTextChanged(android.text.Editable t) { pintar.run(); }
         });
         pintar.run();
+        TextView general = Estilo.secundarioChico(c, "👗 Para cualquier personaje");
+        general.setContentDescription("Guardar el traje en Vestimenta, para usarlo con cualquier personaje");
+        general.setOnClickListener(v -> elegirFotoTraje(null));
         e.capas.hoja(Estilo.texto(c, "Agregar un traje", 18, Estilo.TEXTO, Estilo.NEGRITA),
-                Estilo.nota(c, "Tocá de quién es y elegí la imagen: de cuerpo entero y de frente sale mejor. Se suma a su ficha y "
-                        + "aparece en Vestimenta. No se reentrena nada."), e.capas.espacio(10), buscar, e.capas.espacio(10), lista);
+                Estilo.nota(c, "Tocá de quién es y elegí la imagen: de cuerpo entero y de frente sale mejor. Se suma a su ficha, "
+                        + "sin reentrenar. O guardalo en Vestimenta para usarlo con todos."), e.capas.espacio(10), general,
+                e.capas.espacio(10), buscar, e.capas.espacio(10), lista);
     }
 
     private View celdaTraje(JSONObject f) {
@@ -1470,13 +1477,16 @@ final class PantallaEntrenar {
         titulo.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         celda.addView(titulo, Estilo.arriba(c, 4));
         Estilo.presionable(celda, 0.96f);
-        celda.setOnClickListener(v -> {
-            e.capas.cerrarHoja();
-            e.inicio.elegirImagenesNativas(uris -> {
-                if (uris != null && !uris.isEmpty()) subirTraje(f, uris.get(0));
-            });
-        });
+        celda.setOnClickListener(v -> elegirFotoTraje(f));
         return celda;
+    }
+
+    /** f: la ficha que recibe el traje; null, Vestimenta. */
+    private void elegirFotoTraje(JSONObject f) {
+        e.capas.cerrarHoja();
+        e.inicio.elegirImagenesNativas(uris -> {
+            if (uris != null && !uris.isEmpty()) subirTraje(f, uris.get(0));
+        });
     }
 
     private void subirTraje(JSONObject f, Uri uri) {
@@ -1485,21 +1495,26 @@ final class PantallaEntrenar {
         ImageView vista = new ImageView(c);
         vista.setAdjustViewBounds(true);
         vista.setMaxHeight(dp(240));
-        e.capas.hoja(Estilo.texto(c, "Traje para " + f.optString("nombre"), 18, Estilo.TEXTO, Estilo.NEGRITA), e.capas.espacio(10),
+        e.capas.hoja(Estilo.texto(c, f == null ? "Traje para Vestimenta" : "Traje para " + f.optString("nombre"), 18, Estilo.TEXTO, Estilo.NEGRITA), e.capas.espacio(10),
                 vista, e.capas.espacio(8), estado, e.capas.espacio(6), prendas);
         e.inicio.fotoDataset(uri, crudo -> {
             byte[] jpeg = crudo == null ? null : PantallaCrear.reducir(crudo, 1280);
             if (jpeg == null) { estado.setText("No se pudo leer la foto."); return; }
             vista.setImageBitmap(Imagenes.decodificar(jpeg, 480));
             estado.setText("La PC está leyendo las prendas…");
-            e.api.postBytesLargo("/api/entrenar/traje?id=" + EstudioNativo.enc(f.optString("id")), jpeg, "image/jpeg", 900_000, (r, b, x) -> {
+            String destino = f == null ? "destino=vestimenta" : "id=" + EstudioNativo.enc(f.optString("id"));
+            e.api.postBytesLargo("/api/entrenar/traje?" + destino, jpeg, "image/jpeg", 900_000, (r, b, x) -> {
                 if (x != null || r == null || !r.optBoolean("ok")) {
                     estado.setText(x != null ? String.valueOf(x.getMessage()) : "No se pudo leer el traje.");
                     return;
                 }
-                estado.setText("«" + r.optString("traje") + "» ya está en su ficha y en Vestimenta. Si algo no coincide, corregilo en Personajes, en «Trajes».");
+                // una PC sin actualizar no conoce «destino» y contesta con error: nunca llega acá sin haberlo guardado
+                estado.setText("«" + r.optString("traje") + (f == null
+                        ? "» ya está en Vestimenta, para cualquier personaje. Si algo no coincide, corregilo en Escena."
+                        : "» ya está en su ficha y en Vestimenta. Si algo no coincide, corregilo en Personajes, en «Trajes»."));
                 prendas.setText(r.optString("prendas").replace('_', ' '));
-                e.cargarPersonajes(null);
+                if (f == null) e.cargarEscena(null);
+                else e.cargarPersonajes(null);
             });
         });
     }

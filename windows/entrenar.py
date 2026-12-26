@@ -207,8 +207,8 @@ class TrainPage(Page):
                                      "actual. La ficha se conserva y la LoRA anterior queda guardada")
         self.retrain_button.clicked.connect(self.pick_retrain)
         self.outfit_button = button("Agregar un traje", "image", None,
-                               "Suma a la ficha de un personaje el traje de una imagen (alternativo, oficial o de un fan art "
-                               "que te guste), sin reentrenar su LoRA")
+                               "Suma el traje de una imagen (alternativo, oficial o de un fan art que te guste) a la ficha de un "
+                               "personaje, sin reentrenar su LoRA, o a Vestimenta, para usarlo con cualquiera")
         self.outfit_button.clicked.connect(self.add_outfit)
         self.video_toggle = button("Desde un video", "play", None,
                                    "Arma el dataset con los fotogramas de un video donde aparece el personaje "
@@ -1037,7 +1037,7 @@ class TrainPage(Page):
         self.search_dataset(empezar, self.auto_name.text().strip())
 
     def add_outfit(self):
-        """«Agregar un traje»: elegir la ficha y la imagen; la PC lee las prendas y las suma (windows/traje_imagen.py)."""
+        """«Agregar un traje»: elegir la ficha (o Vestimenta, para cualquiera) y la imagen; la PC lee las prendas (windows/traje_imagen.py)."""
         from urllib.parse import urlencode
 
         from PySide6.QtWidgets import QMessageBox
@@ -1065,10 +1065,14 @@ class TrainPage(Page):
             if not ok or not r.get("ok"):
                 QMessageBox.warning(self, "Agregar un traje", r.get("error") or "No se pudo leer el traje.")
                 return
-            QMessageBox.information(self, "Agregar un traje", f"«{r['traje']}» ya está en la ficha de {r['nombre']}, y en Vestimenta "
-                                    f"dentro de Escena.\n\n{r['prendas'].replace('_', ' ')}\n\nSi algo no coincide, corregilo en "
-                                    "Personajes, en «Trajes».")
-        self.studio.request("/api/entrenar/traje?" + urlencode({"id": elegida[0]}), listo, raw=datos, timeout=900_000)
+            if r.get("nombre"):
+                donde, corregir = f"la ficha de {r['nombre']}, y en Vestimenta dentro de Escena", "Personajes, en «Trajes»"
+            else:
+                donde, corregir = "Vestimenta, dentro de Escena, para cualquier personaje", "Escena, en Vestimenta"
+            QMessageBox.information(self, "Agregar un traje", f"«{r['traje']}» ya está en {donde}.\n\n"
+                                    f"{r['prendas'].replace('_', ' ')}\n\nSi algo no coincide, corregilo en {corregir}.")
+        destino = {"id": elegida[0]} if elegida[0] else {"destino": "vestimenta"}
+        self.studio.request("/api/entrenar/traje?" + urlencode(destino), listo, raw=datos, timeout=900_000)
 
     def tag_image(self):
         """«Etiquetar imagen»: etiquetas Danbooru de cualquier imagen (windows/etiquetar_imagen.py)."""

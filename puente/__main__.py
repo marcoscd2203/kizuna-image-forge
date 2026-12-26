@@ -653,8 +653,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, {"ok": True, **trainer.etiquetar(self.read_body(IMAGE_LIMIT))})
                 return
             if action == "traje":
-                # un traje de una imagen a la lista de la ficha, sin reentrenar (windows/traje_imagen.py)
-                from windows.traje_imagen import agregar
+                # un traje de una imagen a la lista de la ficha, sin reentrenar, o con ?destino=vestimenta a Vestimenta,
+                # para cualquier personaje (windows/traje_imagen.py)
+                from windows.traje_imagen import agregar, agregar_a_vestimenta
+                if query.get("destino") == "vestimenta":
+                    self.respond(200, {"ok": True, **agregar_a_vestimenta(self.read_body(IMAGE_LIMIT), trainer.etiquetar,
+                                                                          str(query.get("titulo", "")))})
+                    return
                 self.respond(200, {"ok": True, **agregar(self.server.library, str(query.get("id", "")), self.read_body(IMAGE_LIMIT),
                                                          trainer.etiquetar, str(query.get("titulo", "")))})
                 return

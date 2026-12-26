@@ -724,8 +724,8 @@ ZONAS = (ENTERA, re.compile(r"(^|_)(jacket|coat|cardigan|hoodie|blazer|cape|cloa
 MAX_PRENDAS = 14
 
 
-def prendas_en_orden(tags, maximum=MAX_PRENDAS):
-    """Las prendas de un traje de afuera hacia adentro y de arriba abajo, hasta tres por zona; «jacket» a secas se va
+def prendas_en_orden(tags, maximum=MAX_PRENDAS, por_zona=3):
+    """Las prendas de un traje de afuera hacia adentro y de arriba abajo, hasta «por_zona» por zona; «jacket» a secas se va
     si está «white_jacket»."""
     tags = list(dict.fromkeys(tags))
     tags = [tag for tag in tags if "_" in tag or not any(other.endswith("_" + tag) and not other.startswith("open_") for other in tags)]
@@ -733,7 +733,7 @@ def prendas_en_orden(tags, maximum=MAX_PRENDAS):
     for tag in tags:
         plain = NOT_A_DRESS.sub("shirt" if "shirt" in tag else "", tag)
         zones[next((i for i, zone in enumerate(ZONAS) if zone.search(plain)), len(ZONAS))].append(tag)
-    first = [tag for zone in zones[:-1] for tag in zone[:3]]
+    first = [tag for zone in zones[:-1] for tag in zone[:por_zona]]
     return (first + zones[-1])[:maximum]
 
 

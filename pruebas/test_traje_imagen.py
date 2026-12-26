@@ -55,6 +55,54 @@ class TrajeDeImagen(unittest.TestCase):
         with patch.object(gemini, "ve_imagenes", return_value=True), patch.object(gemini, "ver", side_effect=gemini.GeminiError("x")):
             self.assertFalse(t.agregar(self.lib, self.ficha["id"], foto(), etiquetas("white_shirt", "blue_skirt"))["gemini"])
 
+    def test_adornos_del_traje_de_santa(self):
+        vistas = ("santa_dress", "red_dress", "fur-trimmed_dress", "red_capelet", "fur-trimmed_capelet", "white_socks", "boots",
+                  "black_footwear", "black_belt", "white_gloves", "santa_hat", "red_hat", "red_headwear", "fur-trimmed_headwear",
+                  "fur_trim", "santa_costume", "pom_pom_(clothes)", "ribbon", "aqua_nails", "aqua_hair", "standing_on_one_leg")
+        fila = {"titulo": "Navidad", "arriba": ["red_dress"], "adornos": ["belt_buckle", "wrist_bow", "red_ribbon", "pom_pom_(clothes)"]}
+        with patch.object(gemini, "ve_imagenes", return_value=True), patch.object(gemini, "ver", return_value=fila), \
+                patch.object(gemini_vision, "validas", side_effect=lambda z: {gemini_vision.clave(x) for l in z for x in l or []}):
+            prendas = t.leer(foto(), etiquetas(*vistas))["prendas"]
+        for esperada in ("pom_pom_(clothes)", "belt_buckle", "wrist_bow", "red_ribbon", "santa_costume", "white_gloves"):
+            self.assertIn(esperada, prendas)
+        for sobra in ("ribbon", "red_headwear", "fur_trim", "aqua_nails", "aqua_hair", "standing_on_one_leg"):
+            self.assertNotIn(sobra, prendas)
+
+    def test_gemini_no_borra_lo_correcto(self):
+        """El uniforme de Nao (26-12-2026): marcaba como equivocado casi todo y proponía etiquetas que no existen."""
+        existen = {"brown_boots", "brown_skirt", "pleated_skirt", "serafuku", "yellow_bowtie", "kneehighs", "black_socks", "skirt"}
+        fila = {"arriba": ["red_serafuku"], "abajo": ["brown_pleated_skirt"], "medias": ["black_kneehighs"], "calzado": ["brown_boots"],
+                "cuello": ["yellow_bowtie"], "colores": {"skirt": "brown_pleated_skirt"},
+                "equivocadas": ["black_socks", "serafuku", "red_shirt", "loafers", "pleated_skirt", "brown_skirt"]}
+        with patch.object(gemini, "ve_imagenes", return_value=True), patch.object(gemini, "ver", return_value=fila), \
+                patch.object(gemini_vision, "validas", side_effect=lambda z: {x for l in z for x in l} & existen):
+            prendas = t.leer(foto(), etiquetas("serafuku", "red_shirt", "loafers", "skirt", "pleated_skirt", "brown_skirt", "black_socks"))["prendas"]
+        self.assertEqual({"serafuku", "red_shirt", "pleated_skirt", "brown_skirt", "black_socks", "kneehighs", "brown_boots",
+                          "yellow_bowtie"}, set(prendas))
+
+    def test_clave_conserva_el_parentesis_del_nombre(self):
+        for texto, esperada in (("pom_pom_(clothes)", "pom_pom_(clothes)"), ("(pom pom (clothes):1.2)", "pom_pom_(clothes)"),
+                                ("(blue_eyes:1.2)", "blue_eyes"), ("blue eyes", "blue_eyes")):
+            self.assertEqual(gemini_vision.clave(texto), esperada)
+
+    def test_a_vestimenta_para_cualquiera(self):
+        from puente import escena
+        antes = escena.CUSTOM_STATE["path"]
+        escena.use_custom_file(Path(self.tmp.name) / "escena_personal.json")
+        try:
+            with patch.object(gemini, "ve_imagenes", return_value=False):
+                uno, dos = (t.agregar_a_vestimenta(foto(), etiquetas("white_shirt", "blue_skirt", "sandals"), "Prueba de playa")
+                            for _ in range(2))
+            self.assertEqual((uno["traje"], dos["traje"], uno["nombre"]), ("Prueba de playa", "Prueba de playa 2", ""))
+            self.assertEqual(escena.SCENE_OPTIONS["ropa"][1]["Prueba de playa"], "white shirt, blue skirt, sandals")
+            self.assertEqual(self.lib.character(self.ficha["id"])["trajes"], self.ficha["trajes"])
+        finally:
+            if antes:
+                escena.use_custom_file(antes)
+            else:
+                escena._apply_custom({})
+                escena.CUSTOM_STATE["path"] = None
+
     def test_nombre_repetido_y_sin_ropa(self):
         self.assertEqual(t.sumar("Kimono: a, b", "Kimono", ["c", "d"])[1], "Kimono 2")
         with patch.object(gemini, "ve_imagenes", return_value=False), self.assertRaises(ValueError):

@@ -30,6 +30,14 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
+## 1.6.258 + APK 2.84 (26-12-2026): entrenamiento más rápido y trajes para cualquiera; programada, falta instalar
+- [x] `entrenador/capa_directa.py`: la capa y su LoRA en una sola operación con derivada propia. Medido con la placa libre: 0,773 → 0,563 s por paso (24 bloques en memoria en vez de 13; pico 6,66 GB), misma pérdida. Con los 35 bloques no entra: 1,02 s. No volver a probarlo.
+- [x] `solo_falla_el_color`: sin segundo intento (8 min) si solo falla apenas el color del traje. Con las medidas de Ayame, Alina y Nao no servía; con Laila sí y se sigue haciendo.
+- [x] «Agregar un traje»: lee los adornos (pompones, hebillas, moños), pone color a cada prenda, no borra lo correcto si Gemini propone una etiqueta inexistente y también guarda en Vestimenta (`?destino=vestimenta`; botón «Para cualquier personaje» en la PC y la app). `gemini_vision.clave` rompía las etiquetas con paréntesis en el nombre.
+- [ ] La preparación del siguiente todavía frena al que entrena: Vignette a 1,02-1,15 s por paso con Raphiel preparándose (5,6 núcleos), aun con 4 hilos libres. Medir la capa directa con carga de 8 y de 4 hilos (`build/tanda.py`).
+- [x] Nao Tomori: ficha corregida, con «Casual de verano» y «Disfraz de Navidad» pedidos por el usuario; el navideño también en Vestimenta. Copia previa: `personajes.json.antes-nao-20261226`.
+- [ ] Nao: imágenes de prueba, enviarlas y respaldar en D:.
+
 ## 1.6.257 (26-12-2026): trajes oficiales sin mezclar; instalada y publicada
 - [x] Trajes oficiales: con `official_alternate_costume` en la línea del traje, el programa saca del prompt el nombre de Danbooru (traía el traje de siempre) y la etiqueta (traía el «© COVER»). `sin_nombre_en_traje_oficial` en `puente/escena.py`. Las cuatro fichas nuevas ya la llevan.
 - [x] `con_nombres`: los trajes se llaman por lo que se ve y su color, sin ropa interior mal leída, y suman esa etiqueta.

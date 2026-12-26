@@ -1057,6 +1057,7 @@ def firma_traje(pixeles):
 
 
 DETALLES_FIEL = 0.9       # de 0 a 1; el mismo personaje: 0,94 o más con su diseño, 0,89 o menos con otra ropa
+FIDELIDAD_ALTA, TRAJE_CASI_FIEL = 0.05, 8.0   # con esto y lo demás bien, no hace falta el segundo intento
 PROPORCION_FIEL = 0.15    # cuánto puede cambiar el alto del cuerpo medido en caras
 
 
@@ -1308,6 +1309,13 @@ def anotar_cuerpo(o, trabajo, resultado):
     resultado["negativo"] = ", ".join(negativo)
 
 
+def solo_falla_el_color(distancia, diseno):
+    """El segundo intento (unos 8 minutos) no corrige un color apenas corrido cuando todo lo demás ya es fiel: Ayame pasó de
+    7,8 a 8,0 y Alina Clover quedó como estaba. Ese color lo arregla la ficha (anotar_paleta), no más pasos."""
+    return bool(diseno and distancia <= FIDELIDAD_ALTA and diseno["detalles"] >= DETALLES_FIEL
+                and abs(diseno["proporcion"] or 0) <= PROPORCION_FIEL and TRAJE_FIEL < diseno["traje"] <= TRAJE_CASI_FIEL)
+
+
 def autocontrol(o, trabajo, resultado):
     """Si la LoRA no quedó fiel al diseño original, la reentrena una vez sola, con más pasos, las referencias con más
     peso y el fan art más estricto, y se queda con la mejor de las dos (la LoRA, la muestra y el retrato)."""
@@ -1328,6 +1336,11 @@ def autocontrol(o, trabajo, resultado):
     print(f"Fidelidad al diseño original: {primera} (fiel hasta {FIDELIDAD})"
           + (f", ropa del diseño en la muestra: {round(ropa1 * 100)} %." if ropa1 is not None else "."), flush=True)
     if alcanza(o, primera, ropa1, diseno1) or o.sin_muestra or o.pasos >= PASOS_TOPE:
+        return
+    if solo_falla_el_color(primera, diseno1):
+        o.notas.append(f"Sin segundo intento: solo el color del traje quedó apenas corrido ({diseno1['traje']}), y más pasos no lo "
+                       "corrigen; lo ajusta la ficha.")
+        print(o.notas[-1], flush=True)
         return
     import shutil
     respaldo = trabajo / "intento-1"
@@ -2640,6 +2653,15 @@ def entrenar(o):
             parches.append(patch.object(comfy.quant_ops.ck, "rms_rope_split_half", rms_rope_split_half))
     except ImportError:
         pass
+    if not es_wai(o) and not o.descarga and o.precision == "bf16" and torch.cuda.is_available():
+        try:
+            import capa_directa
+            import comfy.weight_adapter.bypass as bypass
+            parche, capas = capa_directa.activar(bypass, memoria.get_torch_device())
+            parches.append(parche)
+            o.capa_directa = True   # recalcular_menos cuenta con que cada bloque ocupa menos
+        except Exception as error:  # noqa: BLE001 — otra versión de ComfyUI: por el camino de siempre, más lento
+            print(f"Sin la capa directa: {error}", flush=True)
     for p in parches:
         p.start()
     fase("entrenar", 0, f"Entrenando la LoRA ({o.pasos} pasos)")
@@ -2692,11 +2714,15 @@ def entrenar(o):
 # (1,06 s por paso), 7,17 GB recalculando la mitad (0,72 a 0,78 s) y 11,6 GB sin recalcular ninguno, que no entra en 8 GB y va
 # cuatro veces más lento. El resultado es el mismo: solo cambia si se guarda lo ya calculado o se hace dos veces.
 VRAM_FIJA, VRAM_BLOQUES, VRAM_MARGEN = 3.1, 8.6, 0.5
+# Con la capa directa (capa_directa.py, 26-12-2026) ningún bloque guarda copias de sus pesos: con 13 de 35 el pico es de
+# 4,9 GB y con 24, de 6,66 (0,563 s por paso contra 0,773 de antes). Con los 35 no entra en 8 GB y tarda 1,02 s.
+VRAM_DIRECTA = (2.85, 5.6, 0.3)
 
 
-def bloques_guardados(libre, resolucion, cuantos):
+def bloques_guardados(libre, resolucion, cuantos, directa=False):
     """Cuántos de los bloques se guardan en la memoria de video en vez de recalcularlos, según los GB libres."""
-    parte = (libre - VRAM_MARGEN - VRAM_FIJA) / (VRAM_BLOQUES * (resolucion / 512) ** 2)
+    fija, bloques, margen = VRAM_DIRECTA if directa else (VRAM_FIJA, VRAM_BLOQUES, VRAM_MARGEN)
+    parte = (libre - margen - fija) / (bloques * (resolucion / 512) ** 2)
     return max(0, min(cuantos, int(parte * cuantos)))
 
 
@@ -2718,7 +2744,7 @@ def recalcular_menos(nodes_train, o):
             libre = (torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()) / 1024 ** 3
         except Exception:  # noqa: BLE001 — sin el dato, como siempre
             return modulos
-        n = bloques_guardados(libre, o.resolucion, len(modulos))
+        n = bloques_guardados(libre, o.resolucion, len(modulos), getattr(o, "capa_directa", False))
         guardados = {int(i * len(modulos) / n) for i in range(n)} if n else set()
         print(f"Velocidad: {n} de {len(modulos)} bloques en la memoria de video ({libre:.1f} GB libres).", flush=True)
         return [m for i, m in enumerate(modulos) if i not in guardados]

@@ -94,6 +94,17 @@ class ElegirFichaDialog(ReentrenarDialog):
     """Para «Agregar un traje»: una ficha cualquiera, tenga LoRA o no."""
     TITULO, ACCION, CONSEJO = "Agregar un traje", "Elegir la imagen", "Elegís la imagen del traje y se suma a su ficha"
     TEXTO = ("Elegí de quién es el traje y después su imagen: de cuerpo entero y de frente sale mejor. El traje se suma a su "
-             "ficha y aparece en Vestimenta. No se reentrena nada: la LoRA y el resto de la ficha quedan igual.")
+             "ficha, sin reentrenar nada. O tocá «Para cualquier personaje» y queda en Vestimenta, dentro de Escena.")
     VACIO = "Todavía no hay fichas."
     VARIAS = False
+
+    def __init__(self, parent, library, fichas, elegir):
+        super().__init__(parent, library, fichas, elegir)
+        general = button("Para cualquier personaje", "wardrobe", None, "Elegís la imagen y el traje queda en Vestimenta, dentro de Escena")
+        general.clicked.connect(self.para_cualquiera)
+        self.general = general
+        self.layout().insertWidget(1, general, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def para_cualquiera(self):
+        self.reentrenar("")   # sin ficha: va a Vestimenta
+        self.accept()
