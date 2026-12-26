@@ -4,7 +4,9 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última versión local del 26/12/2026 · 1.6.257 + APK 2.83 (instalada y publicada)
+## 0. Última versión local del 26/12/2026 · 1.6.258 + APK 2.84 (instalada 17:03, sin publicar)
+
+1.6.258: cada paso del entrenamiento cuesta un 27 % menos (`entrenador/capa_directa.py`), sin segundo intento cuando solo falla apenas el color, y «Agregar un traje» lee los adornos y guarda también en Vestimenta. GitHub sigue en la 1.6.257. Ya programado para la próxima: codificar una sola vez las imágenes repetidas y no tomar como traje original el de una única lámina oficial (`traje_de_siempre`). Detalle en PENDIENTES.
 
 La 1.6.256 trae la reparación automática (`puente/reparar.py`, `Reparador.java`, pruebas en `test_reparar.py`): una falla nueva que se arregle a mano se suma ahí como una revisión más, con su falla provocada en las pruebas.
 

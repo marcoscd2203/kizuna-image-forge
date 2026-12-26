@@ -21,8 +21,8 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.257 instalada (15:05) el 26-12**, verificada y publicada en GitHub (16:06) con el OK del usuario; huellas iguales. 154 fichas. |
-| APK | 2.83 en `datos\movil` y dentro del setup |
+| PC | **1.6.258 instalada (17:03) el 26-12**, sin publicar. En GitHub, la 1.6.257. 156 fichas. |
+| APK | 2.84 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
 | Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; sigue Nao Tomori [tomori_nao], solo Anima, con la imagen del usuario como diseño; detrás, Vignette Tsukinose April [vignette_tsukinose_april] y Raphiel Shiraha Ainsworth [raphiel_shiraha_ainsworth], solo Anima |
@@ -37,7 +37,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] La preparación del siguiente todavía frena al que entrena: Vignette a 1,02-1,15 s por paso con Raphiel preparándose (5,6 núcleos), aun con 4 hilos libres. Medir la capa directa con carga de 8 y de 4 hilos (`build/tanda.py`).
 - [x] Nao Tomori: ficha corregida, con «Casual de verano» y «Disfraz de Navidad» pedidos por el usuario; el navideño también en Vestimenta. Copia previa: `personajes.json.antes-nao-20261226`.
 - [x] Nao: imágenes de los tres trajes probadas y enviadas.
-- [ ] Nao: respaldar en D:.
+- [x] Nao y Vignette respaldadas en D: (LoRA, fichas y datasets).
+- [x] Vignette Tsukinose April entrenada (fidelidad 0,055, 800 pasos): ficha corregida, el original es el uniforme con cárdigan beige y no la campera verde. Copia previa: `personajes.json.antes-vignette-20261226`.
+- [ ] Vignette: generar `build/vig1.json` cuando termine Raphiel, revisar y enviar.
+- [x] Entrenador, para la próxima versión: `traje_de_siempre`, una o dos láminas oficiales con otra ropa ya no definen el traje original si la mayoría lleva otro conjunto.
 - [ ] Raphiel es la primera con el entrenador nuevo: anotar su velocidad, comparar el resultado y revisar la ficha.
 - [ ] Para la próxima versión, ya programado: las imágenes y descripciones repetidas se codifican una sola vez (`VaeUnaVez`, `ClipUnaVez`; con 150 entradas la codificación tardaba 48 s). Falta probarlo en la placa.
 
