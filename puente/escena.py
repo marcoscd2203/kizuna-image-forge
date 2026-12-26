@@ -792,6 +792,34 @@ RANDOM_POOL = {
 }
 
 
+# Trajes de la ficha sacados de un dataset: a veces nombran la chaqueta o la camisa y nada abajo.
+TOP_PIECE = re.compile(r"(^|_)(jacket|coat|shirt|t-shirt|blouse|sweater|hoodie|cardigan|vest|camisole|tank_top|spaghetti_strap)$")
+LOWER_PIECE = re.compile(r"skirt|miniskirt|dress|pants|jeans|shorts|trousers|leggings|kimono|yukata|hakama|robe|gown|bodysuit|"
+                         r"leotard|swimsuit|bikini|uniform|overalls|jumpsuit|costume|armor|pajamas|serafuku|suit|buruma|"
+                         r"underwear|panties|lingerie|nude|naked|bottomless|no_pants|towel|cheongsam|china|hanfu|hanbok|maid")
+MALE = re.compile(r"(^|[\s,(])(1boy|male_focus|male focus)\b")
+
+
+def complete_outfit(tags, entry=None):
+    """Un traje con prenda de arriba y nada abajo se completa: falda, o pantalón si la ficha es de un varón."""
+    names = [to_tag(part) for part in split(tags)]
+    if not any(TOP_PIECE.search(name) for name in names) or any(LOWER_PIECE.search(name) for name in names):
+        return tags
+    male = MALE.search(str((entry or {}).get("positivo", "")))
+    return tags + (", black_pants" if male else ", black_skirt, pleated_skirt")
+
+
+OUTER_JACKET = re.compile(r"(^|_)(jacket|coat|hoodie)$")
+
+
+def otra_chaqueta(choices, original):
+    """El traje pedido lleva otra chaqueta y el de siempre es un blazer: la LoRA le dibujaba el corte y los puños del suyo."""
+    if (choices or {}).get("ropa") != CUSTOM_OUTFIT or "blazer" not in str(original):
+        return False
+    names = [to_tag(part) for part in split(str(choices.get(CUSTOM_KEY, "")))]
+    return any(OUTER_JACKET.search(name) for name in names) and not any("blazer" in name or "uniform" in name for name in names)
+
+
 def outfit_list(entry):
     """Trajes alternativos de una ficha: [(nombre, etiquetas)], en el orden en que se escribieron."""
     out = []
@@ -921,6 +949,7 @@ def resolve_alternate(choices, entries, rng):
         else:
             index = ALTERNATE_OUTFITS.index(choice)
             outfit = outfits[min(index, len(outfits) - 1)][1]
+        outfit = complete_outfit(outfit, entry)
         picked.append(outfit if props_allowed(choices) else without_props(outfit))
     out = dict(choices)
     out.pop(CUSTOM_KEY, None)

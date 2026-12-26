@@ -89,7 +89,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Ver en el registro de la app un cambio de Wi-Fi a datos: todavía no hubo ninguno con la 2.81.
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
-- [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
+- [x] Trajes alternativos de Alisa revisados (26-12): uniforme, kimono, invierno y mucama bien; casual con chaqueta (salía el blazer) y delantal corregidos por código: `complete_outfit` y `otra_chaqueta` en `puente/escena.py`, prueba `pruebas/test_trajes_alternativos.py`. «Verano» y «Vestido» no se generaron.
+- [ ] Compilar e instalar lo de los trajes alternativos (1.6.251, sin APK nueva): falta el OK del usuario.
 - [x] Compilada e instalada (07:08), commit 3a7d60c.
 - [x] Publicada en GitHub con el OK del usuario (main, rama y tag v1.6.241 en 9fdb370).
 - [ ] Ver el prompt rehecho en un reentrenamiento real.

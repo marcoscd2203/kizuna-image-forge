@@ -18,7 +18,7 @@ from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, autocontrol, gemini, gemini_pulido
-from puente.escena import (es_gala, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
+from puente.escena import (es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
@@ -523,6 +523,8 @@ class Comfy:
                             # y Yuki). Nombrar el color no alcanza; a la mitad sale la del traje y la cara se mantiene.
                             if es_gala(each_scene["ropa"]) and "blazer" in original_outfit:
                                 strength = round(strength * GALA_BLAZER, 2)
+                        elif mine and swapped and otra_chaqueta(each_scene, original_outfit):
+                            strength = round(strength * GALA_BLAZER, 2)
                         limited.append((lora_name, strength))
                     each_chain = limited
                 asked_tags = set()
