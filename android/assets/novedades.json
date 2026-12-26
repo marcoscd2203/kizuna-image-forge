@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.87",
+   "codigo": 287,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Segunda prueba de actualización",
+     "detalle": "Si una versión nueva no se instala sola, la app deja anotado el motivo en los registros de la PC. En los Xiaomi, Redmi y POCO que bloquean la instalación silenciosa sigue pidiendo un toque."
+    }
+   ]
+  },
+  {
    "version": "2.86",
    "codigo": 286,
    "fecha": "26-12-2026",

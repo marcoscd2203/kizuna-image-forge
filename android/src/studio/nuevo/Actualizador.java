@@ -267,6 +267,7 @@ final class Actualizador {
                     return;
                 }
                 if (prefs.getLong("permiso_avisado", 0) != codigo) {
+                    registrar(context, "sin-permiso");
                     prefs.edit().putLong("permiso_avisado", codigo).apply();
                     avisarPermiso(context, estado.optString("version"));
                 }
@@ -274,13 +275,14 @@ final class Actualizador {
             }
             if (!forzar && prefs.getLong("actualizacion_avisada", 0) == codigo) return;
             prefs.edit().putLong("actualizacion_avisada", codigo).apply();
+            registrar(context, "automatica-apagada");
             if (Avisos.activo(context, "actualizaciones") && !Avisos.pausados(context)) {
                 Avisos.mostrar(context, Avisos.ID_ACTUALIZACION, Avisos.base(context, Avisos.CANAL_ACTUALIZACIONES,
                         "Nueva versión " + estado.optString("version"), "La PC publicó una actualización de la app. Tocá para instalarla.")
                         .setSmallIcon(Avisos.icono(context))
                         .setContentIntent(Avisos.abrir(context, "ajustes")).setAutoCancel(true).build());
             }
-        } catch (Exception ignorada) { }
+        } catch (Exception error) { registrar(context, "revision-error-" + error.getClass().getSimpleName()); }
     }
 
     /** Quien mira el progreso (la app abierta), aunque la instalación la haya empezado el segundo plano. */
