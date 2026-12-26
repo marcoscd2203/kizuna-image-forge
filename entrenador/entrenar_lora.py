@@ -77,6 +77,7 @@ ANCHOS_CARA = 2.0  # lado del recorte, en anchos de cara: el detector marca ojos
 PARTE_CARA = 0.75  # solo si el recorte ocupa menos que esto del lado mayor: en un retrato la cara ya se ve
 VRAM_ALTA_RESOLUCION = 12  # GiB: a 640 px, por debajo, «Ahorrar VRAM» se activa solo (con 8 GB se caía al entrenar)
 LADO_MINIMO = 192
+LADO_MINIMO_USUARIO = 128
 RESOLUCIONES = (384, 448, 512, 640, 768)
 VRAM_JUSTA = 7.5  # GiB: por debajo, «Ahorrar VRAM» se activa solo
 FUERZA_MINIMA = 0.4  # la calibración no baja de acá
@@ -108,7 +109,8 @@ FASES = (("preparar", "Revisando el dataset", 2), ("imagenes", "Preparando las i
          ("calibrar", "Calibrando la fuerza", 12), ("muestra", "Guardando la muestra", 1),
          ("retrato", "Pintando el retrato", 2))
 SIN_MUESTRA = ("calibrar", "muestra", "retrato")
-_fases = {"lista": [], "ultima": 0.0, "vuelta": 0, "vueltas": 1, "prefijo": ""}
+_fases = {"lista": [], "ultima": 0.0, "vuelta": 0, "vueltas": 1, "prefijo": "",
+          "clave": "", "desde": 0.0, "tiempos": {}}
 
 
 
@@ -145,9 +147,18 @@ def tramos(sin_muestra=False):
 _fases["lista"] = tramos()
 
 
+def contar_tiempo(ahora):
+    """Suma a «tiempos» lo que duró la fase que termina: muestra dónde se va el tiempo de cada entrenamiento."""
+    if _fases["clave"]:
+        _fases["tiempos"][_fases["clave"]] = round(_fases["tiempos"].get(_fases["clave"], 0) + ahora - _fases["desde"], 1)
+
+
 def fase(clave, fraccion=0.0, texto=""):
     """Anota en el registro en qué fase va y cuánto lleva (cada segundo como mucho, salvo inicio y fin)."""
     ahora = time.time()
+    if clave != _fases["clave"]:
+        contar_tiempo(ahora)
+        _fases.update(clave=clave, desde=ahora)
     if 0 < fraccion < 1 and ahora - _fases["ultima"] < 1.0:
         return
     _fases["ultima"] = ahora
@@ -446,7 +457,8 @@ def depurar(muestras):
         if huella in vistas:
             print(f"Salteada {imagen.name}: repetida.", flush=True)
             continue
-        if lado < LADO_MINIMO:
+        # el diseño que pasó el usuario queda aunque sea angosto: una figura entera recortada (Sajuna, 170 × 588) se descartaba
+        if lado < (LADO_MINIMO_USUARIO if del_usuario(imagen) else LADO_MINIMO):
             print(f"Salteada {imagen.name}: muy chica ({lado} px).", flush=True)
             continue
         vistas.add(huella)
@@ -1913,7 +1925,17 @@ def es_prenda(t):
     return bool(ROPA.search(t)) and "hair" not in t
 
 
+CONTENIDO = 0.75   # parte de las prendas de un busto que están en la lámina entera para que sean el mismo traje
 TRAJE_PARECIDO = 0.3   # parte de las prendas en común (Jaccard) para que dos imágenes oficiales sean el mismo traje
+
+
+def mismo_recortado(a, b):
+    """¿Es el mismo traje visto de cuerpo entero y de busto? El busto muestra pocas prendas, pero casi todas están en la
+    lámina entera y alguna tiene color. A Sajuna (26-12-2026) dos retratos le ganaban a la lámina con el uniforme completo."""
+    chico, grande = sorted((a, b), key=len)
+    comunes = chico & grande
+    return (len(chico) >= 3 and len(comunes) >= CONTENIDO * len(chico)
+            and any(color_prenda(t) not in ("", "white", "black") for t in comunes))
 
 
 def un_solo_traje(o, fuente, muestras=()):
@@ -1928,6 +1950,9 @@ def un_solo_traje(o, fuente, muestras=()):
 
     def parecido(a, b):
         return len(a & b) / max(1, len(a | b))
+
+    def mismo(a, b):
+        return parecido(a, b) >= TRAJE_PARECIDO or mismo_recortado(a, b)
     todas = {m: prendas(m) for m in fuente}
     suyas = [m for m in fuente if del_usuario(m)]
     propias = set().union(*(todas[m] for m in suyas)) if suyas else set()
@@ -1949,7 +1974,7 @@ def un_solo_traje(o, fuente, muestras=()):
         if max(map(iguales, fuente)) * 2 < len(fuente) and len(resto) >= 10:
             # ningún traje es mayoría: decide el que más lleva en el resto del dataset
             ancla = todas[max(fuente, key=lambda m: sum(parecido(todas[m], r) for r in resto))]
-    mismas = [m for m in fuente if m in suyas or parecido(todas[m], ancla) >= TRAJE_PARECIDO]
+    mismas = [m for m in fuente if m in suyas or mismo(todas[m], ancla)]
     otras = [m.name for m in fuente if m not in mismas]
     if otras and mismas:
         print(f"Con otro traje, no cuentan para la ropa de la ficha: {', '.join(otras)}.", flush=True)
@@ -1980,6 +2005,13 @@ def ropa_del_diseno(o, muestras):
     # lo que muestran las imágenes del diseño que pasó el usuario es del traje aunque el resto no lo vea (los zapatos
     # de Alina Clover, 22-12-2026, salían «fuera, por no estar en el diseño»)
     ropa += [t for t in propias if t not in ropa]
+    # un busto no muestra la falda ni las medias: si los demás son el mismo traje recortado, manda la lámina más completa
+    conjuntos = [{clave(t) for t in texto.split(",") if es_prenda(clave(t))} for texto in textos]
+    entera = max(range(len(textos)), key=lambda i: len(conjuntos[i]))
+    recortes = [c for i, c in enumerate(conjuntos) if i != entera and mismo_recortado(c, conjuntos[entera])
+                and len(c) * 3 <= len(conjuntos[entera]) * 2]
+    if recortes and len(recortes) * 2 >= len(textos) - 1:
+        ropa += [t for t in (clave(x) for x in textos[entera].split(",")) if es_prenda(t) and t not in ropa]
     # lo que el etiquetador pierde en algunas imágenes del diseño, pero ve en un tercio de ellas y en buena parte del
     # dataset, también es del traje: la diadema de Snow Miku 2027 estaba en 3 de 7 y en 15 de 18, y quedaba afuera
     veces = Counter(t for texto in textos for t in {x.strip().lower() for x in texto.split(",")} if t)
@@ -3344,19 +3376,19 @@ def pintar_rapido():
 
 def revisar_ropa(o, carpeta, pintar):
     """El personaje con tres conjuntos ajenos (prueba-*.png) y en o.refuerzo los rasgos que hay que pedir con más peso.
-    pintar(prompt, i) da los píxeles (entrenador/revision.py)."""
+    pintar(prompts) da los píxeles de todos, en orden (entrenador/revision.py)."""
     import revision
     from PIL import Image
     fase("retrato", 1, "Revisando al personaje con otra ropa")
     rasgos = con_refuerzo(rasgos_y_ropa(o.etiquetas)[0])
     sujeto = [t.strip() for t in o.base_texto.split(",") if t.strip().lower() in SUJETOS - {"solo"}]
 
-    def escena(con, i):
+    def prompt(con, i):
         partes = ["masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador, *con,
                   *getattr(o, "expresion", EXPRESION_POR_DEFECTO), revision.ESCENAS[i][1]]
-        return pintar(", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip())), i)
+        return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
 
-    imagenes_, o.refuerzo = revision.revisar(escena, etiquetador_wd(o), rasgos, lambda t: print(t, flush=True))
+    imagenes_, o.refuerzo = revision.revisar(lambda con: pintar([prompt(con, i) for i in range(len(revision.ESCENAS))]), etiquetador_wd(o), rasgos, lambda t: print(t, flush=True))
     for nombre, pixeles in imagenes_:
         Image.fromarray(pixeles).save(Path(carpeta) / f"prueba-{nombre}.png")
 
@@ -3433,24 +3465,43 @@ def _generar_muestra(o, destino):
         def textos():   # solo si hace falta: durante la calibración esa memoria es del modelo
             return nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
 
-        def pintar(fuerza, positivo, negativo_, semilla, ancho=832, alto=1216):
+        def latente_de(fuerza, positivo, negativo_, semilla, ancho=832, alto=1216):
             if fuerza not in cache:
                 cache.clear()
                 cache[fuerza] = comfy.sd.load_lora_for_models(base, None, lora, fuerza, 0)[0]
             latente = {"samples": torch.zeros([1, canales, alto // 8, ancho // 8], device=memoria.intermediate_device())}
-            latente = nodes.common_ksampler(cache[fuerza], semilla, pasos, cfg, muestreo, planificador,
-                                            positivo, negativo_, latente, denoise=1.0)[0]
-            salida = vae.decode(latente["samples"])
+            return nodes.common_ksampler(cache[fuerza], semilla, pasos, cfg, muestreo, planificador,
+                                         positivo, negativo_, latente, denoise=1.0)[0]["samples"]
+
+        def pixeles_de(latente):
+            salida = vae.decode(latente)
             while salida.ndim > 4:
                 salida = salida.reshape(-1, *salida.shape[-3:])
             return (salida[0].clamp(0, 1) * 255).round().to(torch.uint8).cpu().numpy()
 
-        def imagen(fuerza, escena):
-            pixeles = pintar(fuerza, positivos[escena], negativo, o.semilla + escena)
+        def pintar(*pedido, **medidas):
+            return pixeles_de(latente_de(*pedido, **medidas))
+
+        def pintar_juntas(pedidos):
+            """Las mismas imágenes que de a una, pero el modelo no sale de la placa entre ellas: primero se pintan
+            todas y después se decodifican (con 8 GB, cada decodificación sacaba 3 GB y había que volver a cargarlos)."""
+            return [pixeles_de(x) for x in [latente_de(*p) for p in pedidos]]
+
+        def anotar(fuerza):
             hechas[0] += 1
             fase("calibrar", hechas[0] / previstas,
                  f"Calibrando la fuerza: imagen {hechas[0]} de hasta {previstas} (fuerza {fuerza:.2f})")
+
+        def imagen(fuerza, escena):
+            pixeles = pintar(fuerza, positivos[escena], negativo, o.semilla + escena)
+            anotar(fuerza)
             return pixeles
+
+        def imagenes_juntas(fuerza, escenas):
+            salida = pintar_juntas([(fuerza, positivos[e], negativo, o.semilla + e) for e in escenas])
+            for _ in escenas:
+                anotar(fuerza)
+            return salida
 
         if getattr(o, "una_sola", None):   # solo la escena del traje propio, con una LoRA ya calibrada (contra_anterior)
             Image.fromarray(pintar(o.una_sola, positivos[0], negativo, o.semilla)).save(destino)
@@ -3459,12 +3510,12 @@ def _generar_muestra(o, destino):
             return o.una_sola, {}
 
         # el fondo sin LoRA: con ella, el aula y la calle no pueden salir como fondo liso (la LoRA lo impone)
-        libres = [plano(imagen(0.0, e))[0] if e else 0.0 for e in range(len(ESCENAS))]
+        libres = [0.0, *(plano(x)[0] for x in imagenes_juntas(0.0, range(1, len(ESCENAS))))]
 
         def fondo_impuesto(e, pixeles):
             return max(0.0, plano(pixeles)[0] - libres[e] - FONDO_IMPUESTO) if e else 0.0
 
-        minimas = [imagen(serie[-1], e) for e in range(len(ESCENAS))]
+        minimas = imagenes_juntas(serie[-1], range(len(ESCENAS)))
         if any(fondo_impuesto(e, m) for e, m in enumerate(minimas)):
             o.notas.append("Aun a la fuerza mínima la LoRA borra el fondo de algunas escenas: el dataset tiene casi "
                            "solo fondos lisos. Sumá imágenes con lugares (calle, aula, exterior) y reentrená.")
@@ -3542,8 +3593,11 @@ def _generar_muestra(o, destino):
                 logging.exception("No se pudo medir hasta qué fuerza se le puede cambiar el diseño")
             if not getattr(o, "sin_retrato", False):
                 try:
-                    revisar_ropa(o, Path(destino).parent, lambda texto, i: pintar(elegida, nodes.CLIPTextEncode().encode(
-                        textos(), para_modelo(o, texto, True))[0], negativo, o.semilla + 40 + i))
+                    def con_otra_ropa(prompts):   # todos los textos primero: así el codificador entra a la placa una sola vez
+                        listos = [nodes.CLIPTextEncode().encode(textos(), para_modelo(o, t, True))[0] for t in prompts]
+                        return pintar_juntas([(elegida, p, negativo, o.semilla + 40 + i) for i, p in enumerate(listos)])
+
+                    revisar_ropa(o, Path(destino).parent, con_otra_ropa)
                 except Exception:  # noqa: BLE001 — es una revisión extra: la LoRA y la muestra ya están
                     logging.exception("No se pudo revisar al personaje con otra ropa")
         cache.clear()
@@ -3728,6 +3782,8 @@ def main():
         resultado = {"ok": False, "error": mensaje[:400]}
     finally:
         resultado["segundos"] = round(time.time() - inicio)
+        contar_tiempo(time.time())
+        resultado["tiempos"] = _fases["tiempos"]
         if o.notas:
             resultado["notas"] = o.notas
         (trabajo / "resultado.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1), encoding="utf-8")

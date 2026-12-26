@@ -104,19 +104,19 @@ class Revision(unittest.TestCase):
         return revision.revisar(pintar, Etiquetador(), self.RASGOS, lambda t: None)
 
     def test_sin_perdidas_no_toca_nada(self):
-        imagenes, refuerzo = self.correr(lambda r, i: [.9, .9, .9])
+        imagenes, refuerzo = self.correr(lambda r: [[.9, .9, .9]] * 3)
         self.assertEqual((len(imagenes), refuerzo), (3, []))
 
     def test_refuerza_lo_que_se_pierde_y_mejora(self):
-        _, refuerzo = self.correr(lambda r, i: [.9, .8 if "(mouse_tail:1.2)" in r else .1, .9])
+        _, refuerzo = self.correr(lambda r: [[.9, .8 if "(mouse_tail:1.2)" in r else .1, .9]] * 3)
         self.assertEqual(refuerzo, ["mouse_tail"])
         con = revision.con_peso(self.RASGOS, refuerzo)
         self.assertIn("(mouse_tail:1.2)", con)
         self.assertEqual(revision.sin_peso(con, refuerzo), self.RASGOS)
 
     def test_si_no_mejora_o_pierde_otro_queda_como_estaba(self):
-        self.assertEqual(self.correr(lambda r, i: [.9, .1, .9])[1], [])
-        self.assertEqual(self.correr(lambda r, i: [.1, .8, .9] if "(mouse_tail:1.2)" in r else [.9, .1, .9])[1], [])
+        self.assertEqual(self.correr(lambda r: [[.9, .1, .9]] * 3)[1], [])
+        self.assertEqual(self.correr(lambda r: [[.1, .8, .9] if "(mouse_tail:1.2)" in r else [.9, .1, .9]] * 3)[1], [])
 
 
 class Listado(unittest.TestCase):

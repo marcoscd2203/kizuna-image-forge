@@ -45,7 +45,7 @@ def sin_peso(rasgos, refuerzo):
 
 
 def revisar(pintar, wd, rasgos, avisar=print):
-    """([(nombre, píxeles)], [claves a reforzar]). pintar(rasgos, i) da la imagen de la escena i con esos rasgos."""
+    """([(nombre, píxeles)], [claves a reforzar]). pintar(rasgos) da las imágenes de todas las ESCENAS, juntas, con esos rasgos."""
     indice = {n: i for i, n in enumerate(wd.nombres)}
     mirar = [_clave(t) for t in distintivos(rasgos, indice)]
 
@@ -53,7 +53,7 @@ def revisar(pintar, wd, rasgos, avisar=print):
         tabla = [wd.probabilidades(im) for im in imagenes]
         return {t: sum(float(p[indice[t]]) >= VISTO for p in tabla) for t in mirar}
 
-    primeras = [pintar(rasgos, i) for i in range(len(ESCENAS))]
+    primeras = pintar(rasgos)
     nombres = [n for n, _ in ESCENAS]
     antes = vistos(primeras)
     faltan = sorted((t for t in mirar if antes[t] * 2 < len(ESCENAS)), key=lambda t: antes[t])[:MAXIMO]
@@ -61,7 +61,7 @@ def revisar(pintar, wd, rasgos, avisar=print):
         avisar(f"Con otra ropa conserva sus {len(mirar)} rasgos distintivos.")
         return list(zip(nombres, primeras)), []
     avisar(f"Con otra ropa pierde {', '.join(faltan)}: se prueba con más peso.")
-    segundas = [pintar(con_peso(rasgos, faltan), i) for i in range(len(ESCENAS))]
+    segundas = pintar(con_peso(rasgos, faltan))
     despues = vistos(segundas)
     mejora = [t for t in faltan if despues[t] > antes[t]]
     if not mejora or sum(despues.values()) <= sum(antes.values()):
