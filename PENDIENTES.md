@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.250** + APK 2.81 instalada el 26-12 a las 04:14 (149 fichas intactas, Funnel propio 200, lector de registros por red local e internet), SIN publicar. En GitHub la última es la 1.6.248, verificada |
+| PC | **1.6.250** + APK 2.81 instalada el 26-12 a las 04:14 (149 fichas intactas, Funnel propio 200, lector de registros por red local e internet) y publicada en GitHub, verificada (huellas iguales, descargas 200) |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -81,7 +81,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Miku Magical Mirai 2025, Graceful SEKAI y Senbonzakura dibujaban su traje sobre la ropa pedida: fuerza medida 0,16 con otra ropa (`ROPA_MEDIDA` en `puente/loras.py`).
 - [x] Miku Magical Mirai 2025 con «tul y campera»: la capa amarilla venía de `magical mirai (vocaloid)`; con otra ropa elegida esa etiqueta sale (`EVENT_OUTFIT` en `puente/escena.py`). Su traje propio sale idéntico.
 - [x] Instalado ese arreglo con la 1.6.249.
-- [ ] Publicar la 1.6.250 en GitHub (incluye la 1.6.249): falta el OK del usuario.
+- [x] 1.6.250 publicada en GitHub con el OK del usuario (incluye la 1.6.249, que no se publicó aparte).
 - [x] Lector de registros (pedido del usuario): la app manda el suyo a la PC (`Registro.java` → `POST /api/registro/app`) y todos se leen con `GET /api/registro` o `python -m puente.registro` (`puente/registro.py`), por Wi-Fi o internet, con el código y sin claves a la vista. Prueba: `pruebas/test_registro.py`.
 - [x] Lector instalado (1.6.250) y leído por red local y por internet.
 - [x] El usuario actualizó a la 2.81 y su registro llegó solo (26-12, 04:17): sin cierres por error; se leyó por red local e internet.
