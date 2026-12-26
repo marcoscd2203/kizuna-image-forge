@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.86",
+   "codigo": 286,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "Prueba de la actualización automática",
+     "detalle": "No cambia nada más. Si llegó sin que tocaras nada, la actualización silenciosa funciona en tu teléfono."
+    }
+   ]
+  },
+  {
    "version": "2.85",
    "codigo": 285,
    "fecha": "26-12-2026",
