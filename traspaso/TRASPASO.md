@@ -4,11 +4,11 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última versión local del 26/12/2026 · 1.6.255 + APK 2.82 (instalada); 1.6.256 + APK 2.83 en el código, sin instalar
+## 0. Última versión local del 26/12/2026 · 1.6.256 + APK 2.83 (instalada, sin publicar)
 
 La 1.6.256 trae la reparación automática (`puente/reparar.py`, `Reparador.java`, pruebas en `test_reparar.py`): una falla nueva que se arregle a mano se suma ahí como una revisión más, con su falla provocada en las pruebas.
 
-Instalada y verificada a las 06:00, sin publicar (en GitHub, la 1.6.251). Rama `claude/version-1.6.223`, carpeta `build/kif221`; incluye lo de Codex. El detalle y lo que falta, en PENDIENTES («1.6.255»). Para entrenar desde una sesión: `windows.entrenamiento.pedir(datos, "Nombre [etiqueta]", "anima")` y abrir el programa con `POST /api/movil/pc {"accion":"abrir"}` (queda en la bandeja); la tarea «Kizuna Image Forge» a secas no existe.
+Instalada y verificada a las 11:49, sin publicar (en GitHub, la 1.6.251). Rama `claude/version-1.6.223`, carpeta `build/kif221`; incluye lo de Codex. El detalle y lo que falta, en PENDIENTES («1.6.256» y «1.6.255»). Para entrenar desde una sesión: `windows.entrenamiento.pedir(datos, "Nombre [etiqueta]", "anima")` y abrir el programa con `POST /api/movil/pc {"accion":"abrir"}` (queda en la bandeja); la tarea «Kizuna Image Forge» a secas no existe.
 
 ## 0. Anterior · 1.6.254
 

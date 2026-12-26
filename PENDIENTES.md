@@ -21,7 +21,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.255 instalada y verificada** el 26-12 a las 06:00, 149 fichas intactas, sin publicar. En GitHub la última es la 1.6.251, verificada. |
+| PC | **1.6.256 instalada y verificada** el 26-12 a las 11:49, 150 fichas, sin publicar. En GitHub la última es la 1.6.251, verificada. |
 | APK | 2.82 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -30,17 +30,19 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; programada y probada, SIN instalar ni publicar
+## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y verificada, sin publicar
 - [x] `puente/reparar.py`: revisa al abrir, cada 5 minutos, apenas algo falla y con «Reparar todo» (Ajustes, PC y app). Datos dañados, retratos, miniaturas, motor (lee su registro, escala, aparta el complemento culpable), generación (libera memoria y repite), LoRA, modelos, entrenamiento trabado, puente móvil, detección en la red, conexión por internet, firewall, inicio con Windows y disco. Recuerda lo que se repite en `datos/respaldo-auto/memoria.txt`.
 - [x] App: `Reparador.java` (cierres en cadena, datos guardados dañados, reintento de lecturas, memoria justa).
 - [x] Guardián también para el puente solo; arranque seguro si la ventana no abre (el 9-12 falló 411 veces).
 - [x] Gemini: cada dato se compara con la web oficial y la wiki; lo que no figura se descarta (`ficha_gemini.py`).
 - [x] Entrenador: la flor del pelo lleva su color. `compilar.py android` ya no le ofrece la APK al celular: lo hace la instalación.
 - [x] Mariya Mikhailovna Kujou entrenada (fidelidad 0,04), ficha y retrato corregidos, respaldada en D:.
-- [ ] Instalar la 1.6.256 (espera el OK) y comprobar «Reparar todo» en la PC y en el celular. El 26-12 a las 06:23 el celular bajó la 2.83 por error mío; se repuso la 2.82.
+- [x] 1.6.256 instalada: Funnel activo, APK 2.83 ofrecida, «Reparar todo» a fondo en la PC en 6 s sin fallas.
+- [ ] Probar «Reparar todo» en el celular con la 2.83 y ver una reparación real en la PC instalada (hasta ahora, solo fallas provocadas en las pruebas).
+- [ ] Publicar la 1.6.256 (incluye la 1.6.255; espera el OK).
 - [x] Usada Pekora reentrenada (364 imágenes, LoRA `Usada-Pekora.safetensors`), ficha corregida (ojos rojos y dorados, pelo blanco, trajes con su nombre) y respaldada en D:.
 - [x] Entrenador: reentrenar conserva los trajes de la ficha y sus nombres; el color vecino de un ojo degradé no va al negativo; 15 trajes alternativos elegibles (eran 10).
-- [ ] El usuario decide si queda la comprobación de los datos de Gemini (otra sesión pasó «Lo de Gemini ignoralo»).
+- [x] La comprobación de los datos de Gemini queda: lo aprobó el usuario el 26-12.
 - [ ] El kimono de Año Nuevo de Pekora puede salir con el texto «COVER corp.» en una esquina, copiado del arte oficial.
 
 ## 1.6.255 + APK 2.82 (26-12-2026): fondos, entrenador con Gemini y «Agregar un traje»; instalada sin publicar
@@ -53,7 +55,7 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] «Agregar un traje» desde una imagen, sin reentrenar: PC, puente (`/api/entrenar/traje`) y APK (`windows/traje_imagen.py`). Probado con una imagen real, con Gemini y sin él.
 - [ ] Probar «👗 Agregar un traje» en el celular con la 2.82.
 - [ ] Volver a desplegar `nube/kizuna-ia/worker.js` en Cloudflare (lo hace el usuario): solo hace falta para quien no tiene clave propia de Gemini.
-- [ ] Publicar la 1.6.255 (espera el OK del usuario).
+- [x] La 1.6.255 no se publica aparte: va dentro de la 1.6.256.
 
 ## 1.6.247 + APK 2.80 (26-12-2026): el estado al lado del ícono se lee entero; instalada
 
