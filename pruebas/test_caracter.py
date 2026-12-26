@@ -1,0 +1,69 @@
+"""Carácter y rutina de la ficha al crear o reentrenar (pedido del 26-12-2026): Gabriel, Raphiel y las hololive quedaban sin
+nada, y a Sajuna le tocaba «jardinería» por la serie que le gusta, «Flower Princess»."""
+import unittest
+from unittest import mock
+
+from puente import medidas, perfil_web as w
+from puente.personalidad import profile
+
+GABRIEL = """== Personality ==
+Originally, Gabriel was a prodigy angel. She had a polite and diligent personality. When she discovered an online MMORPG, her behavior changed. As a Fallen Angel, Gabriel became sarcastic, uncaring, and lazy.
+
+During cooking class, she buys food she wants to eat."""
+
+
+class Caracter(unittest.TestCase):
+    def test_como_era_antes_no_cuenta(self):
+        self.assertEqual(set(w.rasgos(GABRIEL)), {"sarcástica", "perezosa"})
+
+    def test_el_antes_pegado_a_la_ficha_tampoco(self):
+        self.assertEqual(set(w.rasgos("occupation: Student Originally, she was polite. Now she is lazy.")), {"perezosa"})
+
+    def test_lo_que_la_distingue_va_primero(self):
+        self.assertEqual(w.rasgos("She is kind, polite and loyal, but sadistic.")[0], "burlona")
+
+    def test_sin_antes_no_se_pierde_nada(self):
+        self.assertEqual(set(w.rasgos("She is kind and shy. She is loyal.")), {"amable", "tímida", "leal"})
+
+    def test_la_rutina_es_lo_que_hace(self):
+        self.assertEqual(w.rutina(GABRIEL), ["playing games, handheld game console"])
+        self.assertEqual(w.rutina("She loves the Flower Princess Blaze series."), [])
+        self.assertIn("cooking, holding ladle, apron", w.rutina("She enjoys cooking for her friends."))
+
+    def test_los_rasgos_nuevos_se_ven_en_la_cara(self):
+        for rasgo in ("Perezosa.", "Burlona."):
+            self.assertTrue(profile({"notas": "Personalidad — " + rasgo})[3], rasgo)
+        self.assertFalse(profile({"notas": "Personalidad — Extravagante."})[3])
+
+    def test_adivina_la_wiki_abreviada(self):
+        self.assertIn("gabdro", medidas._subdominios(["Gabriel DropOut"]))
+
+    def leer(self, paginas, serie, titulo=""):
+        usadas = []
+
+        def pagina(base, nombre):
+            sub = base.split("//")[1].split(".")[0]
+            if base.count("/") > 3:
+                return "", ""
+            usadas.append(sub)
+            return paginas.get(sub, ""), base
+        with mock.patch.object(w, "_pedir", side_effect=OSError), mock.patch.object(w, "_baike", return_value=("", "")), \
+                mock.patch("puente.fuentes_extra.resolve", side_effect=OSError), mock.patch.object(w, "_pagina_fandom", pagina), \
+                mock.patch.object(w, "_wikis_fandom", lambda t: (s for s in medidas._subdominios(t) if s in paginas)):
+            return w.textos("X Y", serie), usadas
+
+    def test_si_una_wiki_esta_vacia_lee_la_otra(self):
+        salida, _ = self.leer({"gabriel": "== Personality ==\nTBA", "gabdro": GABRIEL}, "gabriel_dropout")
+        self.assertEqual(set(w.rasgos("\n".join(p for _, _, p in salida))), {"sarcástica", "perezosa"})
+
+    def test_con_la_primera_alcanza_si_dice_su_caracter(self):
+        _, usadas = self.leer({"gabriel": GABRIEL, "gabdro": GABRIEL}, "gabriel_dropout")
+        self.assertEqual(usadas, ["gabriel"])
+
+    def test_las_vtubers_tienen_su_wiki(self):
+        salida, _ = self.leer({"virtualyoutuber": "== Personality ==\nShe is playful."}, "hololive")
+        self.assertEqual(w.rasgos(salida[0][2]), ["juguetona"])
+
+
+if __name__ == "__main__":
+    unittest.main()

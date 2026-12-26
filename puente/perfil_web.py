@@ -33,21 +33,21 @@ RASGOS = [
     (r"disciplined|disciplinad[ao]", ("disciplinada", "disciplinado")),
     (r"responsible|responsable", ("responsable", "responsable")),
     (r"proud|prideful|arrogant|haughty|conceited|orgullos[ao]|arrogante|soberbi[ao]", ("orgullosa", "orgulloso")),
-    (r"confident|self-assured|segur[ao] de s[ií]", ("segura", "seguro")),
+    (r"confident|self-assured|bold|segur[ao] de s[ií]", ("segura", "seguro")),
     (r"competitive|competitiv[ao]", ("competitiva", "competitivo")),
     (r"ambitious|ambicios[ao]", ("ambiciosa", "ambicioso")),
     (r"charismatic|carism[aá]tic[ao]", ("carismática", "carismático")),
     (r"aloof|reserved|introvert(?:ed)?|distant|reservad[ao]|distante", ("reservada", "reservado")),
     (r"distrustful|suspicious|wary|desconfiad[ao]", ("desconfiada", "desconfiado")),
-    (r"short[- ]tempered|hot[- ]headed|quick to anger|angry|irritable|tsundere|temperamental|gets angry|"
+    (r"short[- ]tempered|hot[- ]headed|quick to anger|quick to lose (?:her|his) temper|angry|irritable|tsundere|temperamental|gets angry|"
      r"se enoja|irascible", ("temperamental", "temperamental")),
     (r"impulsive|reckless|impulsiv[ao]", ("impulsiva", "impulsivo")),
-    (r"stubborn|obstinate|obstinad[ao]|terc[ao]", ("obstinada", "obstinado")),
+    (r"stubborn|headstrong|obstinate|obstinad[ao]|terc[ao]", ("obstinada", "obstinado")),
     (r"determined|resolute|determinad[ao]", ("determinada", "determinado")),
     (r"loyal|leal", ("leal", "leal")),
     (r"protective|protector[a]?", ("protectora", "protector")),
-    (r"cheerful|bubbly|upbeat|alegre", ("alegre", "alegre")),
-    (r"energetic|lively|en[eé]rgic[ao]", ("enérgica", "enérgico")),
+    (r"cheerful|bubbly|upbeat|fun-loving|alegre", ("alegre", "alegre")),
+    (r"energetic|lively|enthusiastic|entusiasta|en[eé]rgic[ao]", ("enérgica", "enérgico")),
     (r"optimistic|optimista", ("optimista", "optimista")),
     (r"outgoing|extroverted|sociable|friendly|amigable", ("sociable", "sociable")),
     (r"shy|timid|bashful|t[ií]mid[ao]", ("tímida", "tímido")),
@@ -68,6 +68,8 @@ RASGOS = [
     (r"dramatic|theatrical|dram[aá]tic[ao]|teatral", ("teatral", "teatral")),
     (r"imaginative|dreamy|imaginativ[ao]|so[ñn]ador[a]?", ("imaginativa", "imaginativo")),
     (r"brave|courageous|valiente", ("valiente", "valiente")),
+    (r"lazy|slothful|slacker|perezos[ao]|holgazana?", ("perezosa", "perezoso")),
+    (r"sadistic|mocking|s[aá]dic[ao]|burl[oó]na?", ("burlona", "burlón")),
     (r"romantic|rom[aá]ntic[ao]", ("romántica", "romántico")),
 ]
 RASGOS = [(re.compile(rf"\b(?:{patron})\b", re.IGNORECASE), palabras) for patron, palabras in RASGOS]
@@ -91,7 +93,7 @@ NEGACION = re.compile(r"(?:\bnot|n't|\bnever|\bno\b|dislikes?|hates?|despises?|c
 
 # Actividad del texto → etiquetas Danbooru de su rutina (las de la línea «Rutina · … | …» de la ficha)
 ACTIVIDADES = [
-    (r"cook(?:s|ing)?|chef|cocin", "cooking, holding ladle, apron"),
+    (r"\bcook(?:s|ing)?\b(?! class)|\bchef\b|\bcocin(?!a\b)", "cooking, holding ladle, apron"),
     (r"read(?:s|ing)? (?:books?|novels?|manga)|bookworm|\bnovels?\b|lectura|\bleer\b", "reading, holding book"),
     (r"stud(?:y|ies|ying)|class representative|student council|delegad|\bestudia(?:r|ndo)?\b|sus estudios", "studying, holding pencil, notebook"),
     (r"train(?:s|ing)\b|work(?:s|ing)? out|exercis|entren", "exercising, sportswear, sweat"),
@@ -100,7 +102,7 @@ ACTIVIDADES = [
     (r"cheerlead|porrist", "cheerleader, holding pom poms"),
     (r"\bsing(?:s|ing|er)?\b|\bidol\b|karaoke|cantant|\bcanta", "singing, holding microphone"),
     (r"guitar", "playing guitar, holding guitar"),
-    (r"video ?games?|gamer|gaming|videojueg", "playing games, handheld game console"),
+    (r"video ?games?|mmorpg|online games?|gamer|gaming|videojueg", "playing games, handheld game console"),
     (r"sweets|cakes?|desserts?|dulces|postres?|pasteles?", "eating, holding food, cake"),
     # «te» suelto es un pronombre en castellano: solo «té verde», «tomar el té»…
     (r"\btea\b|\bt[eé] (?:verde|negro|ingl[eé]s)\b|\btomar (?:el )?t[eé]\b", "drinking, holding cup, teacup"),
@@ -113,7 +115,7 @@ ACTIVIDADES = [
     # sin «nada»: en las wikis en castellano casi siempre es «nada» de «nada que ver» (a Rem le ponía a nadar)
     (r"\bswim(?:s|ming)?\b|\bnadar\b|nataci[oó]n", "swimming"),
     (r"draw(?:s|ing)\b|paint(?:s|ing)\b|artist|dibuj|pint(?:a|ar)\b", "drawing, holding pencil, sketchbook"),
-    (r"garden|flowers?|jard[ií]n|flores", "gardening, holding flower"),
+    (r"\bgardening\b|flower arrang\w+|(?:likes?|loves?|grows?) flowers|jardiner[ií]a|cuidar (?:las )?flores", "gardening, holding flower"),
     (r"\bcats?\b|\bgat[oa]s?\b", "petting, cat"),
     (r"smartphone|\bphone\b|celular|m[oó]vil", "holding phone, looking at phone"),
     (r"\bsleep(?:s|ing|y)?\b|\bnaps?\b|dormir", "sleeping"),
@@ -197,6 +199,10 @@ def _texto_baike(lema):
     return ficha + "\n" + diseño
 
 
+MAXIMO_WIKIS = 3
+VTUBER = re.compile(r"\b(?:hololive|holostars|nijisanji|vshojo|phase connect|indie virtual youtuber|virtual youtuber|vtuber)\b", re.IGNORECASE)
+
+
 def textos(nombre, serie="", etiqueta="", contexto=None):
     """[(fuente, texto completo, texto de perfil)] de AniList, Fandom, Baike y Danbooru, en ese orden."""
     salida, titulos = [], [serie.replace("_", " ")] if serie else []
@@ -216,6 +222,10 @@ def textos(nombre, serie="", etiqueta="", contexto=None):
         nombre = (personaje.get("name") or {}).get("full") or nombre
     except ERRORES:
         pass
+    # las VTubers no tienen anime: su wiki es la de todas ellas
+    if VTUBER.search(" ".join((str(serie), *titulos)).replace("_", " ")):
+        titulos = ["Virtual Youtuber"] + titulos
+    wikis = 0
     try:
         for sub in _wikis_fandom(titulos):
             halladas = []
@@ -227,8 +237,13 @@ def textos(nombre, serie="", etiqueta="", contexto=None):
                 if texto:
                     halladas.append((pagina, _limpio(texto), secciones(texto)))
             if halladas:
-                salida += halladas
-                break
+                # la misma wiki contesta por varios nombres («mydressupdarling», «my-dress-up-darling»): una vez alcanza
+                vistos = {completo for _, completo, _ in salida}
+                salida += [h for h in halladas if h[1] not in vistos]
+                wikis += 1
+                # hay series con dos wikis y una casi vacía: la de Raphiel decía 25 letras y la otra, 3.180
+                if wikis >= MAXIMO_WIKIS or any(rasgos(suyo) for _, _, suyo in halladas):
+                    break
     except ERRORES:
         pass
     try:
@@ -267,14 +282,38 @@ def _negado(texto, inicio):
     return bool(NEGACION.search(re.split(r"[.;!?\n]", antes)[-1]))
 
 
+COMUNES = {"aplicada", "aplicado", "amable", "formal", "ingeniosa", "ingenioso", "leal", "sociable", "seria", "serio", "sensata", "sensato"}
+ANTES = re.compile(r"^\W*(?:originally|formerly|initially|at first|previously|in the past|originalmente|al principio|antes era)\b|"
+                   r"\bused to be\b|\b(?i:originally|formerly|initially), |\bsol[ií]a ser\b", re.IGNORECASE)
+AHORA = re.compile(r"\b(?:became|becomes|changed|now|currently|over time|eventually|when she|when he|se volvi[oó]|ahora|cambi[oó])\b", re.IGNORECASE)
+
+
+def presente(texto):
+    """El texto sin cómo era antes. La wiki de Gabriel empieza «Originally… polite and diligent» y recién después cuenta que
+    se volvió vaga y sarcástica: la ficha salía «aplicada, formal» (26-12-2026)."""
+    parrafos = []
+    for parrafo in str(texto or "").split("\n"):
+        quedan, pasado = [], False
+        for oracion in re.split(r"(?<=[.!?])\s+", parrafo):
+            if ANTES.search(oracion):
+                pasado = True
+            elif pasado and AHORA.search(oracion):
+                pasado = False
+            if not pasado:
+                quedan.append(oracion)
+        parrafos.append(" ".join(quedan))
+    return "\n".join(parrafos)
+
+
 def rasgos(texto, masculino=False):
     """Los adjetivos de personalidad del texto, en castellano, del más nombrado al menos (sin los negados)."""
-    cuenta = Counter()
+    texto, cuenta = presente(texto), Counter()
     for patron, palabras in RASGOS:
         for m in patron.finditer(texto):
             if not _negado(texto, m.start()):
                 cuenta[palabras[1 if masculino else 0]] += 1
-    return [palabra for palabra, _ in cuenta.most_common()]
+    # a igual número de menciones, primero lo que la distingue: «sádica» dice más de Raphiel que «amable»
+    return sorted(cuenta, key=lambda p: (-cuenta[p], p in COMUNES))
 
 
 def rutina(texto):

@@ -127,7 +127,8 @@ def _subdominios(titulos):
         palabras = [p for p in re.findall(r"[a-z0-9]+", titulo.lower())]
         utiles = [p for p in palabras if len(p) >= 4 and p not in PALABRAS_VACIAS]
         for candidato in (*utiles[:3], "".join(palabras[:2]), "".join(palabras), "-".join(palabras),
-                          "".join(utiles[:2])):
+                          "".join(utiles[:2]),
+                          "".join(p[:3] for p in utiles[:2]) if len(utiles) == 2 else ""):   # «Gabriel DropOut» es gabdro
             if candidato and len(candidato) >= 3 and candidato not in vistos:
                 vistos.append(candidato)
     return vistos[:12]
