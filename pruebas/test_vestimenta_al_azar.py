@@ -21,8 +21,26 @@ class VestimentaAlAzar(unittest.TestCase):
         self.assertTrue(set(salieron) <= set(lista))
 
     def test_casual_no_repite(self):
-        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 29)
+        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 41)
         self.assertEqual(len(set(self.sorteo(escena.CASUAL_RANDOM, 10))), 10)
+
+    def test_minifaldas_informales_y_combinadas(self):
+        casual = set(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM])
+        informal = set(escena.RANDOM_CHOICES[escena.INFORMAL_RANDOM])
+        self.assertEqual(len(informal), 12)
+        self.assertFalse(casual & informal)
+        for opcion, grupo in [(escena.INFORMAL_RANDOM, informal), (escena.MINIFALDA_RANDOM, casual | informal)]:
+            self.assertIn(opcion, escena.BASE_OPTIONS["ropa"])
+            self.assertEqual(set(escena.RANDOM_CHOICES[opcion]), grupo)
+            self.assertTrue(grupo <= set(escena.RANDOM_POOL["ropa"]))
+            self.assertNotIn(opcion, escena.RANDOM_POOL["ropa"])
+            elegidas = self.sorteo(opcion, len(grupo)*3//4)
+            self.assertTrue(set(elegidas) <= grupo)
+            self.assertEqual(len(elegidas),len(set(elegidas)))
+            for nombre in grupo:
+                tags = escena.BASE_OPTIONS["ropa"][nombre]
+                self.assertIn("miniskirt",tags,nombre)
+                self.assertFalse(any(escena.FIGURE_TAG.fullmatch(escena.to_tag(t)) for t in escena.split(tags)),nombre)
 
     def test_general_cambia_siempre(self):
         salieron = self.sorteo(escena.RANDOM_ANY, 60)
