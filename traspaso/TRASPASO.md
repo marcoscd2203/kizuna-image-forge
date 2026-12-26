@@ -4,7 +4,11 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última versión local del 26/12/2026 · 1.6.253
+## 0. Última versión local del 26/12/2026 · 1.6.254
+
+1.6.254 instalada y verificada el 26/12, sin publicar. Cafetería ahora describe el interior y evita fondos planos y estampados. Suou Yuki con la misma semilla 789099840 y el mismo conjunto pasó del fondo verde a la cafetería (00025 → 00026). Pasaron 54 pruebas y se conservaron las medidas de las 149 fichas. Código `2a96502` en `build/kif-minis`. Se modificó el fondo de fábrica en `puente/escena_catalogo.py` y su negativo en `puente/escena.py`. Prueba en `pruebas/test_cafeteria.py`.
+
+## 0. Anterior · 1.6.253
 
 Instalada a las 04:48 sin publicar. Rama `integracion/minifaldas-252`, carpeta `build/kif-minis`, código `e223c30` sobre la 1.6.251 de Claude (`2856316`). La 1.6.252 fue una compilación intermedia sin instalar. APK 2.81 sin cambios.
 

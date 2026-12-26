@@ -9,6 +9,9 @@
 - Antes de compilar o instalar: revisar este archivo y el registro de versiones (`compilar.py` lo controla), y no actualizar con la GPU ocupada.
 - `traspaso/TRASPASO.md`, este archivo y la memoria del proyecto se actualizan siempre, sobre la marcha y sin que el usuario lo pida (pedido del 18-12-2026).
 
+## Fondo de cafetería
+- [x] 1.6.254 instalada y verificada el 26/12, sin publicar. Cafetería ahora describe el interior y evita fondos planos y estampados. Suou Yuki con la misma semilla 789099840 y el mismo conjunto pasó del fondo verde a la cafetería (00025 → 00026). Pasaron 54 pruebas y se conservaron las medidas de las 149 fichas.
+
 ## Vestimenta del 26 de diciembre
 - [x] 1.6.253 sobre 1.6.251. Se sumaron 12 casuales y 12 informales sensuales con minifalda, 16 bikinis y los sorteos informal, combinado y de colección. Los diseños también entran en los sorteos generales.
 - [x] 52 pruebas, 138 comprobaciones de prompts y verificación del catálogo y las medidas de 149 fichas en la PC actualizada. Pruebas en PC con Anima Aesthetic (768 × 1024, semilla aleatoria). Miku con impermeable amarillo y minifalda de jean, Suou Yuki con suéter bordó y minifalda a cuadros. Ambas prendas se aplicaron. Yuki tuvo un fondo estampado en lugar de la cafetería. Las medidas guardadas de las 149 fichas quedaron intactas.
@@ -18,7 +21,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.253 instalada y verificada** el 26-12 a las 04:48, 149 fichas intactas. Actualización local sin publicar. |
+| PC | **1.6.254 instalada y verificada** el 26-12 a las 05:00, 149 fichas intactas. Actualización local sin publicar. |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
