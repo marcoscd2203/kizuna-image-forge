@@ -138,10 +138,38 @@ def _codigo():
     return ""
 
 
-def _pedir(base, ruta, codigo):
+def _ip_publica(nombre):
+    """Con Tailscale instalado, la PC traduce su dirección a la red privada, donde el Funnel no atiende: se le pregunta a
+    un DNS público, como hace el celular."""
     from urllib.request import Request, urlopen
-    with urlopen(Request(base + ruta, headers={"X-Studio-Key": codigo}), timeout=25) as respuesta:
-        return json.loads(respuesta.read())
+    with urlopen(Request(f"https://8.8.8.8/resolve?name={nombre}&type=A", headers={"accept": "application/dns-json"}), timeout=10) as r:
+        return next((x["data"] for x in json.loads(r.read()).get("Answer", ()) if x.get("type") == 1), None)
+
+
+def _pedir(base, ruta, codigo):
+    import http.client
+    import socket
+    import ssl
+    from urllib.error import HTTPError
+    from urllib.parse import urlsplit
+    partes = urlsplit(base)
+    segura = partes.scheme == "https"
+    puerto = partes.port or (443 if segura else 80)
+    conexion = (http.client.HTTPSConnection if segura else http.client.HTTPConnection)(partes.hostname, puerto, timeout=25)
+    if segura and partes.hostname.endswith(".ts.net"):
+        ip = _ip_publica(partes.hostname)
+        if ip:   # el certificado se comprueba igual, contra el nombre
+            conexion.sock = ssl.create_default_context().wrap_socket(socket.create_connection((ip, puerto), 25),
+                                                                     server_hostname=partes.hostname)
+    try:
+        conexion.request("GET", ruta, headers={"X-Studio-Key": codigo})
+        respuesta = conexion.getresponse()
+        datos = respuesta.read()
+    finally:
+        conexion.close()
+    if respuesta.status != 200:
+        raise HTTPError(ruta, respuesta.status, "", respuesta.headers, None)
+    return json.loads(datos)
 
 
 def main(argumentos=None):

@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.249** instalada el 26-12 a las 03:41 (149 fichas intactas, Funnel propio 200), SIN publicar. En GitHub la última es la 1.6.248, verificada |
+| PC | **1.6.250** + APK 2.81 instalada el 26-12 a las 04:14 (149 fichas intactas, Funnel propio 200, lector de registros por red local e internet), SIN publicar. En GitHub la última es la 1.6.248, verificada |
 | APK | 2.80 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -81,9 +81,10 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Miku Magical Mirai 2025, Graceful SEKAI y Senbonzakura dibujaban su traje sobre la ropa pedida: fuerza medida 0,16 con otra ropa (`ROPA_MEDIDA` en `puente/loras.py`).
 - [x] Miku Magical Mirai 2025 con «tul y campera»: la capa amarilla venía de `magical mirai (vocaloid)`; con otra ropa elegida esa etiqueta sale (`EVENT_OUTFIT` en `puente/escena.py`). Su traje propio sale idéntico.
 - [x] Instalado ese arreglo con la 1.6.249.
-- [ ] Publicar la 1.6.249 en GitHub: falta el OK del usuario.
+- [ ] Publicar la 1.6.250 en GitHub (incluye la 1.6.249): falta el OK del usuario.
 - [x] Lector de registros (pedido del usuario): la app manda el suyo a la PC (`Registro.java` → `POST /api/registro/app`) y todos se leen con `GET /api/registro` o `python -m puente.registro` (`puente/registro.py`), por Wi-Fi o internet, con el código y sin claves a la vista. Prueba: `pruebas/test_registro.py`.
-- [ ] Instalar el lector (1.6.250 + APK 2.81, sin compilar) y probarlo por internet con el celular del usuario.
+- [x] Lector instalado (1.6.250) y leído por red local y por internet.
+- [ ] Que el usuario actualice a la APK 2.81 y comprobar que llega su registro (`python -m puente.registro app`).
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
