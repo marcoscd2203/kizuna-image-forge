@@ -21,8 +21,8 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.259 instalada (17:55) el 26-12**, sin publicar. En GitHub, la 1.6.257. 157 fichas. |
-| APK | 2.85 en `datos\movil` y dentro del setup |
+| PC | **1.6.260 instalada (19:05) el 26-12**, sin publicar. En GitHub, la 1.6.257. 159 fichas. |
+| APK | 2.88 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
 | Entrenamientos | 26-12: Mariya, Pekora, Ayame, Shion, Chloe, Kanata y Gabriel Tenma White terminadas y revisadas; sigue Nao Tomori [tomori_nao], solo Anima, con la imagen del usuario como diseño; detrás, Vignette Tsukinose April [vignette_tsukinose_april] y Raphiel Shiraha Ainsworth [raphiel_shiraha_ainsworth], solo Anima |
@@ -30,14 +30,16 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.260 + APK 2.88 (26-12-2026): la PC instala la app en los Xiaomi, opcional; sin instalar
+## 1.6.260 + APK 2.88 (26-12-2026): la PC instala la app en los Xiaomi, opcional; instalada (19:05), sin publicar
 - [x] Pedido del usuario, que cambia lo decidido antes: ADB inalámbrico, **opcional y apagado por defecto**. `puente/instalar_adb.py` (ADB del SDK, servidor propio en el puerto 5048), ruta `/api/movil/instalar`, `PorPC.java`. Probado con un puente real y ADB de verdad, sin teléfono vinculado.
-- [ ] Instalarla cuando termine Yuki (Animates), que el usuario mandó a reentrenar a las 18:43, y no quede cola. Avisar al usuario.
+- [x] Instalada el 26-12 a las 19:05, sin publicar; 159 fichas intactas. **Error mío:** Karuizawa Kei se estaba preparando (pedida desde el celular a las 18:52) y el control de la cola no lo mostraba; el programa la retomó. `build/cola.py` ya mira `automatico.actual` y `automatico.cola`.
+- [x] Pedido del usuario: al reentrenar manda la ficha que ya existe (`puente/mismo_personaje.py`, `_apartar_ajenas`, `--retrato-ficha`). Yuki (Animates) se había reentrenado con un chico de pelo gris que se llama igual: LoRA y ficha anteriores repuestas; la equivocada quedó en `datos/entrenamientos/20261226-184339-Yuki-Animates/OTRO-YUKI-…`.
+- [ ] En cola, en este orden: Karuizawa Kei, Osaka Shizuku (los pidió el usuario), Ani [ani_(animation_inc.)] y Yuki (Animates), las dos últimas con imágenes de sus cuentas oficiales de X (@AniAnimates, @YukiAnimates). Revisar fidelidad, ropa y ficha de cada una; Yuki tiene además un traje oficial de playa.
 - [x] Pedido del usuario: cada personaje nuevo o reentrenado lleva su personalidad, su rutina y sus proporciones; lo hace el entrenador (`puente/perfil_web.py`). Lee todas las wikis de la serie, no cuenta cómo era antes (`presente`), pone primero lo que lo distingue, no toma datos de un tocayo, reintenta si no contesta nadie o si lo frenan (429, `medidas.FRENOS`) y avisa si no hay nada publicado.
 - [x] Pedido del usuario: si una wiki o la web oficial no responde, busca otra (`medidas._otras_wikis`, `_de_wikipedia`): hololive.wiki, Miraheze, wiki.gg y el artículo de la serie en Wikipedia.
 - [x] Sajuna y Nowa: `un_solo_traje` / `mismo_recortado` (la lámina entera completa a los retratos), `parte_de_abajo`, `sin_color_del_usuario` y `LADO_MINIMO_USUARIO`.
 - [x] Pedido del usuario: no perder ni el personaje ni la vestimenta. `que_pierde`: al reentrenar, la nueva no se queda si empeora el parecido, las prendas, los colores, los detalles o las proporciones, aunque el puntaje junto sea mejor.
-- [ ] Medir en la placa la calibración agrupada entera (`build/calib.py`, versión vieja en `build/viejo`): la prueba parcial dio píxeles idénticos y 23,0 → 19,5 s cada 3 imágenes. **Mirar `entrenando.json` durante toda la medición**: el 26-12 chocó con el arranque de Yuki y lo demoró unos dos minutos.
+- [x] Calibración agrupada medida entera: muestra y retrato idénticos, 77 → 72 s. **Mirar `entrenando.json` durante toda la medición**: el 26-12 chocó con el arranque de Yuki y lo demoró unos dos minutos.
 - [ ] Completar las fichas viejas sin personalidad o rutina (`build/perf3.py`, de a una: Fandom frena si se pide mucho seguido). Yuki (Animates) no: «Yuki» trae a otra.
 - [ ] El usuario vincula los dos Xiaomi; después mandar una 2.89 de prueba y leer `act_por-pc…` en `datos\\puente.log`. Sin confirmar: que HyperOS no pida confirmar la instalación por ADB.
 - [x] `act_actualizada` funciona: el 24116RACCG lo mandó con la 2.87 (18:01:35).
