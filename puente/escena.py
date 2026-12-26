@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 from puente.danbooru import AGE_ANCHORS, name_guesses, to_tag
 from puente.escena_catalogo import CATALOG, MOVED_CAMERA, OPTION_NEGATIVE, VERBATIM, VERBATIM_ROLES
 from puente.escena_danbooru import TAGS as DANBOORU
+from puente.fondos import DETALLES as DETALLES_FONDO
 from puente.frases import to_tags as to_phrase_tags
 from puente.a_mano import lugar
 from puente.etiquetas import EXPLICIT, split
@@ -72,6 +73,12 @@ SCENE_OPTIONS = {
                               if name not in options}})
     for key, (title, options) in CATALOG.items()
 }
+
+# Mantener el nombre y el texto original para los presets guardados y la traducción Danbooru.
+for _nombre, _detalle in DETALLES_FONDO.items():
+    SCENE_OPTIONS["fondo"][1][_nombre] += ", " + _detalle
+
+FONDOS_CON_ENTORNO = frozenset(DETALLES_FONDO) | {"Cafetería"}
 
 FORMATS = {
     "cuadrado": "Cuadrado",
@@ -1061,6 +1068,10 @@ def _scene_text(key, name):
 def indoor_scene(choices):
     """¿El fondo elegido es un interior? (estudio, aula, habitación, cafetería…)."""
     text = _scene_text("fondo", choices.get("fondo"))
+    # La puesta de sol o la nieve tras la ventana no convierten un interior en exterior.
+    if choices.get("fondo") in FONDOS_CON_ENTORNO and choices["fondo"] not in CUSTOM_STATE["data"].get("fondo", {}):
+        if re.search(r"\b(?:indoors|interior)\b", text, re.I):
+            return True
     return bool(text and INDOOR.search(text) and not OUTDOOR.search(text))
 
 
@@ -1076,6 +1087,13 @@ def resolve_random(choices, rng):
     out = dict(choices)
     if out.get("fondo") == RANDOM_ANY and RANDOM_POOL.get("fondo"):
         out["fondo"] = rng.choice(RANDOM_POOL["fondo"])
+    # Resolver el grupo antes del clima y la luz para evaluar el lugar concreto una sola vez.
+    grupo = out.get("fondo")
+    disponibles = SCENE_OPTIONS["fondo"][1]
+    if grupo in disponibles and grupo not in CUSTOM_STATE["data"].get("fondo", {}):
+        lugares = [n for n in RANDOM_CHOICES.get(grupo, ()) if n in disponibles]
+        if lugares:
+            out["fondo"] = rng.choice(lugares)
     indoor = indoor_scene(out)
     # La cámara va al final: depende de la pose y el contexto ya sorteados
     for key in sorted(choices, key=lambda k: k == "camara"):
@@ -1816,8 +1834,9 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if replace_outfit:
         loose |= {to_tag(part).replace("_", "") for part in split(original_outfit_negative)}
     negative_tags = [part for part in split(negative) if to_tag(part).replace("_", "") not in loose]
-    # Solo el interior de cafetería de fábrica. No intervenir en fondos personalizados.
-    if raw.get("fondo") == CATALOG["fondo"][1]["Cafetería"]:
+    # No imponer un entorno al estudio, los fondos planos ni las ediciones locales.
+    fondo = choices.get("fondo")
+    if fondo in FONDOS_CON_ENTORNO and fondo not in CUSTOM_STATE["data"].get("fondo", {}):
         have = {to_tag(tag) for tag in negative_tags} | asked
         negative_tags += [tag for tag in ("patterned background", "simple background", "abstract background")
                           if to_tag(tag) not in have]

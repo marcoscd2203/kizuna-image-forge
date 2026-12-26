@@ -18,4 +18,8 @@ class Cafeteria(unittest.TestCase):
         for op in ({}, {"fondo":"Fondo simple"}, {"fondo":"Habitación"}):
             p,n = escena.condition_scene("1girl, solo","",op,42)
             self.assertNotIn("espresso machine",p)
-            self.assertNotIn("patterned background",n)
+            if op.get("fondo") == "Habitación":
+                self.assertIn("patterned background", n)
+                self.assertIn("nightstand", p)
+            else:
+                self.assertNotIn("patterned background",n)
