@@ -17,6 +17,11 @@ class MismoPersonaje(unittest.TestCase):
         self.assertTrue(es_otro(YUKI, "1girl, black_hair"))
         self.assertFalse(es_otro(YUKI, ELLA))
 
+    def test_asami_pelirroja_no_entra_en_yuki(self):
+        # aparece en la cuenta oficial de Yuki, pero es otra (pedido del 26-12-2026)
+        asami = "1girl, solo, red_hair, long_hair, yellow_eyes, blue_flower"
+        self.assertEqual(ajenas(YUKI, {"asami": asami, **{str(i): ELLA for i in range(9)}}), ["asami"])
+
     def test_un_color_vecino_no_es_otro(self):
         self.assertFalse(es_otro(YUKI, "1girl, light_brown_hair"))
         self.assertFalse(es_otro("1girl, (dark purple hair:1.1)", "1girl, black_hair"))
