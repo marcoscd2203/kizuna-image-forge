@@ -1,4 +1,5 @@
-"""La APK pasa de Wi-Fi a datos (y al revés) sin error: corre su Conexion.java en la PC con una red simulada."""
+"""La APK pasa de Wi-Fi a datos (y al revés) sin error, y el estado al lado del ícono se lee entero: corre en la PC sus
+propias clases Conexion.java y LineaEstado.java."""
 import subprocess
 import sys
 import tempfile
@@ -22,14 +23,23 @@ def herramientas():
 class Red(unittest.TestCase):
     @unittest.skipUnless(herramientas(), "sin SDK de Android o JDK")
     def test_cambio_de_red(self):
+        self.correr("Conexion", "PruebaRed")
+
+    @unittest.skipUnless(herramientas(), "sin SDK de Android o JDK")
+    def test_el_estado_se_lee_entero(self):
+        self.correr("LineaEstado", "PruebaEstado")
+        texto = (FUENTES / "EstudioNativo.java").read_text(encoding="utf-8")
+        self.assertIn("estadoTexto = Estilo.texto(", texto)       # sin «una sola línea» ni puntos suspensivos
+
+    def correr(self, clase, prueba):
         bin_, jar = herramientas()
         with tempfile.TemporaryDirectory() as d:
             opciones = dict(capture_output=True, text=True, encoding="utf-8", errors="replace",
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             r = subprocess.run([bin_ / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-nowarn", "-classpath", jar,
-                                "-d", d, FUENTES / "Conexion.java", RAIZ / "pruebas/apk/PruebaRed.java"], **opciones)
+                                "-d", d, FUENTES / f"{clase}.java", RAIZ / f"pruebas/apk/{prueba}.java"], **opciones)
             self.assertEqual(r.returncode, 0, r.stderr)
-            r = subprocess.run([bin_ / "java.exe", "-cp", f"{d};{jar}", "studio.nuevo.PruebaRed"], timeout=60, **opciones)
+            r = subprocess.run([bin_ / "java.exe", "-cp", f"{d};{jar}", f"studio.nuevo.{prueba}"], timeout=60, **opciones)
             self.assertIn("BIEN", r.stdout, r.stderr)
 
     def test_lo_que_llega_tarde_no_cierra_la_app(self):

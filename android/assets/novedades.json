@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.80",
+   "codigo": 280,
+   "fecha": "26-12-2026",
+   "cambios": [
+    {
+     "titulo": "El estado se lee entero",
+     "detalle": "El texto al lado del ícono ya no se corta con puntos suspensivos. El nombre de la PC aparece solo si entra, y un estado largo sigue en el renglón de abajo."
+    }
+   ]
+  },
+  {
    "version": "2.79",
    "codigo": 279,
    "fecha": "26-12-2026",

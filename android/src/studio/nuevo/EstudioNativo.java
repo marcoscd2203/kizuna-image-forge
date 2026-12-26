@@ -89,6 +89,7 @@ final class EstudioNativo extends FrameLayout {
     private final TextView[] pestanaNombre = new TextView[5];
     private final View punto;
     private final TextView estadoTexto;
+    private String estadoActual;
     private final ImageView encendido;
     private final Iconos iconoEncendido;
     private final LinearLayout barraGenerar;
@@ -147,7 +148,11 @@ final class EstudioNativo extends FrameLayout {
         punto.setBackground(Estilo.redondo(Estilo.ORO, dp(5)));
         linea.addView(punto, new LinearLayout.LayoutParams(dp(9), dp(9)));
         // Más grande, más claro y con cifras de ancho fijo: el porcentaje no baila al avanzar.
-        estadoTexto = Estilo.unaLinea(Estilo.texto(inicio, "Conectando…", 14, Estilo.ESTADO, Estilo.MEDIA));
+        // Sin tope de renglones ni puntos suspensivos: si no entra en uno, sigue en el de abajo y el encabezado crece.
+        estadoTexto = Estilo.texto(inicio, "Conectando…", 14, Estilo.ESTADO, Estilo.MEDIA);
+        estadoTexto.addOnLayoutChangeListener((v, a, b, c, d, a0, b0, c0, d0) -> {
+            if (c - a != c0 - a0) v.post(this::escribirEstado);   // primer dibujo, giro o pantalla partida
+        });
         estadoTexto.setFontFeatureSettings("tnum");
         linea.addView(estadoTexto, Estilo.peso(inicio, 7));
         titulo.addView(linea, Estilo.arriba(inicio, 4));
@@ -546,7 +551,7 @@ final class EstudioNativo extends FrameLayout {
             });
         });
         api.get("/api/perfiles", (r, b, e) -> {
-            if (e != null) { estadoTexto.setText(e.getMessage()); espera.listo(); return; }
+            if (e != null) { estadoActual = e.getMessage(); escribirEstado(); espera.listo(); return; }
             perfiles = r.optJSONObject("perfiles") == null ? new JSONObject() : r.optJSONObject("perfiles");
             llenar(samplers, r.optJSONArray("samplers"));
             llenar(schedulers, r.optJSONArray("schedulers"));
@@ -770,15 +775,22 @@ final class EstudioNativo extends FrameLayout {
         // Avisos (entrenando, motor apagado, error) en su color; el estado normal en gris claro.
         int tinta = color == Estilo.OK ? Estilo.ESTADO : color;
         if (estadoTexto.getCurrentTextColor() != tinta) estadoTexto.setTextColor(tinta);
-        // La línea es una sola y se corta al final: con el entrenamiento o el estado azul no va el nombre de la PC.
-        String pc = aviso || abierto ? "" : info.optString("pc", "");
-        Estilo.fijarTexto(estadoTexto, (pc.isEmpty() ? "" : pc + " · ") + texto);
+        estadoActual = texto;
+        escribirEstado();
         boolean motor = e != null && e.optBoolean("motor");
         if (!ocupado) Estilo.habilitarGenerar(generar, motor && entreno == null);
         if (motorConocido && !motorAntes && motor) cargarModelos(sesionLocal(), null);
         if (e != null) { motorAntes = motor; motorConocido = true; }
         pintarEncendido(trans != null ? trans : e == null ? "" : motor ? "on" : abierto ? "abierto" : "off");
         ajustes.estadoMotor(e == null ? "Sin conexión" : motor ? "Encendido" : texto, e != null, motor);
+    }
+
+    /** Escribe el estado entero; el nombre de la PC solo si entra en el mismo renglón. */
+    private void escribirEstado() {
+        if (estadoActual == null) return;
+        int ancho = estadoTexto.getWidth() - estadoTexto.getPaddingLeft() - estadoTexto.getPaddingRight();
+        Estilo.fijarTexto(estadoTexto, LineaEstado.armar(info.optString("pc", ""), estadoActual, ancho,
+                t -> estadoTexto.getPaint().measureText(t)));
     }
 
     /** El programa está abierto en la PC y el motor, apagado (ni arrancando ni con una falla). */

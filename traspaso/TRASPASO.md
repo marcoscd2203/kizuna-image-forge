@@ -4,7 +4,11 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.246 + APK 2.79 instaladas y mandadas a publicar
+## 0. ÚLTIMO (26/12/2026): 1.6.247 + APK 2.80 compiladas, SIN instalar
+
+- El estado del encabezado de la APK ya no se corta (`LineaEstado.java`). Falta el OK para instalar.
+
+## 0. Anterior (26/12/2026): 1.6.246 + APK 2.79 instaladas y publicadas
 
 - La APK cambia de red sin rearmar la pantalla ni cerrarse (`Inicio.revisarRuta`, `Conexion.pedirFirme`, `pruebas/test_apk_red.py`). Falta la prueba del usuario en el celular.
 
