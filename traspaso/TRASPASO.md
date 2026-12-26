@@ -4,7 +4,7 @@ Estado al **24/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO (26/12/2026): 1.6.251 + APK 2.81 instaladas, SIN publicar; 1.6.250 publicada
+## 0. ÚLTIMO (26/12/2026): 1.6.251 + APK 2.81 instaladas y publicadas
 
 - 1.6.251: trajes alternativos completos (falda o pantalón si la ficha no nombra nada abajo) y LoRA a la mitad cuando el traje lleva otra chaqueta y el propio es un blazer.
 - 1.6.250 + APK 2.81: lector de registros (`puente/registro.py`, `Registro.java`). Leer: `python -m puente.registro app -n 100` (o `puente`, `errores`, `graves`, `motor`, `entrenamiento`; `--buscar`, `--desde`, `--internet`). Desde otra máquina: `KIF_URL` y `KIF_CODIGO`; nunca escribirlos en el repo.
