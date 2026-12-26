@@ -84,7 +84,9 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [ ] Publicar la 1.6.250 en GitHub (incluye la 1.6.249): falta el OK del usuario.
 - [x] Lector de registros (pedido del usuario): la app manda el suyo a la PC (`Registro.java` → `POST /api/registro/app`) y todos se leen con `GET /api/registro` o `python -m puente.registro` (`puente/registro.py`), por Wi-Fi o internet, con el código y sin claves a la vista. Prueba: `pruebas/test_registro.py`.
 - [x] Lector instalado (1.6.250) y leído por red local y por internet.
-- [ ] Que el usuario actualice a la APK 2.81 y comprobar que llega su registro (`python -m puente.registro app`).
+- [x] El usuario actualizó a la 2.81 y su registro llegó solo (26-12, 04:17): sin cierres por error; se leyó por red local e internet.
+- [ ] `Registro.java`: ponerles nombre a los motivos de salida 13 (la cierra el limpiador del teléfono) y 16 (actualización), en la próxima APK.
+- [ ] Ver en el registro de la app un cambio de Wi-Fi a datos: todavía no hubo ninguno con la 2.81.
 - [x] Instalado lo anterior (corbata, solapa, casuales, Miku) con la 1.6.248.
 - [x] 1.6.248 publicada en GitHub con el OK del usuario.
 - [ ] Los otros trajes alternativos de Alisa, sin revisar a la vista.
