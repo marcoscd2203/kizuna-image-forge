@@ -21,7 +21,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.256 instalada y verificada** el 26-12 a las 11:49, 150 fichas, sin publicar. En GitHub la última es la 1.6.251, verificada. |
+| PC | **1.6.256 instalada (11:49) y publicada en GitHub** (12:07) el 26-12, con huellas y descargas verificadas. 150 fichas. |
 | APK | 2.82 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -30,7 +30,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y verificada, sin publicar
+## 1.6.256 + APK 2.83 (26-12-2026): reparación automática; instalada y publicada
 - [x] `puente/reparar.py`: revisa al abrir, cada 5 minutos, apenas algo falla y con «Reparar todo» (Ajustes, PC y app). Datos dañados, retratos, miniaturas, motor (lee su registro, escala, aparta el complemento culpable), generación (libera memoria y repite), LoRA, modelos, entrenamiento trabado, puente móvil, detección en la red, conexión por internet, firewall, inicio con Windows y disco. Recuerda lo que se repite en `datos/respaldo-auto/memoria.txt`.
 - [x] App: `Reparador.java` (cierres en cadena, datos guardados dañados, reintento de lecturas, memoria justa).
 - [x] Guardián también para el puente solo; arranque seguro si la ventana no abre (el 9-12 falló 411 veces).
@@ -39,7 +39,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Mariya Mikhailovna Kujou entrenada (fidelidad 0,04), ficha y retrato corregidos, respaldada en D:.
 - [x] 1.6.256 instalada: Funnel activo, APK 2.83 ofrecida, «Reparar todo» a fondo en la PC en 6 s sin fallas.
 - [ ] Probar «Reparar todo» en el celular con la 2.83 y ver una reparación real en la PC instalada (hasta ahora, solo fallas provocadas en las pruebas).
-- [ ] Publicar la 1.6.256 (incluye la 1.6.255; espera el OK).
+- [x] 1.6.256 publicada con el OK del usuario; las notas incluyen lo de 1.6.252 a 1.6.255.
+- [ ] En cola el 26-12, solo Anima: Nakiri Ayame (reentreno), Murasaki Shion, Sakamata Chloe y Amane Kanata. Al terminar: comparar con el arte oficial, corregir, imágenes sueltas y respaldo en D:.
 - [x] Usada Pekora reentrenada (364 imágenes, LoRA `Usada-Pekora.safetensors`), ficha corregida (ojos rojos y dorados, pelo blanco, trajes con su nombre) y respaldada en D:.
 - [x] Entrenador: reentrenar conserva los trajes de la ficha y sus nombres; el color vecino de un ojo degradé no va al negativo; 15 trajes alternativos elegibles (eran 10).
 - [x] La comprobación de los datos de Gemini queda: lo aprobó el usuario el 26-12.
