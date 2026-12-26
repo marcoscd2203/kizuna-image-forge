@@ -1684,7 +1684,7 @@ CATALOG = {
         "Estación de teleférico en la montaña": "mountain cable car station",
         "Aula": "classroom",
         "Azotea de la escuela": "school rooftop",
-        "Cafetería": "Coffee shop",
+        "Cafetería": "coffee shop interior, cafe, indoors, wooden tables, chairs, cafe counter, espresso machine, shelves of coffee cups, large windows, pendant lights",
         "Habitación acogedora": "cozy bedroom",
         "Estudio de ensayo": "rehearsal studio",
         "Castillo": "Castle",

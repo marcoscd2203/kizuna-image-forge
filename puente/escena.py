@@ -1816,6 +1816,11 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if replace_outfit:
         loose |= {to_tag(part).replace("_", "") for part in split(original_outfit_negative)}
     negative_tags = [part for part in split(negative) if to_tag(part).replace("_", "") not in loose]
+    # Solo el interior de cafetería de fábrica. No intervenir en fondos personalizados.
+    if raw.get("fondo") == CATALOG["fondo"][1]["Cafetería"]:
+        have = {to_tag(tag) for tag in negative_tags} | asked
+        negative_tags += [tag for tag in ("patterned background", "simple background", "abstract background")
+                          if to_tag(tag) not in have]
     if dropped_props and not any(HELD_PROP.search(tag) for tag in asked):  # con una espada pedida, «weapon» no va
         have = {to_tag(tag) for tag in negative_tags}
         negative_tags += [tag.replace("_", " ") for tag in dict.fromkeys(dropped_props) if tag not in have]
