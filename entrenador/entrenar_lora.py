@@ -946,6 +946,16 @@ def sin_cabezones(muestras, o, caras=None):
     return [m for m in muestras if m not in fuera]
 
 
+MINIMO_DE_FICHA = 5
+OTRO_PERSONAJE = 0.178   # el límite de CCIP entre «el mismo personaje» y «otro»
+
+
+def retrato_de_ficha(o):
+    """El retrato de la ficha que se reentrena, si es lo único que dice cómo es el personaje; si no, None."""
+    ruta = Path(str(getattr(o, "retrato_ficha", "") or "-"))
+    return ruta if ruta.is_file() else None
+
+
 def fan_art_parecido(muestras, o):
     """Saca el fan art que no es casi igual al diseño original: cada imagen que no es del anime ni oficial se compara
     con CCIP contra las referencias (las del anime si hay) y queda solo si está a menos de PARECIDO_FAN_ART de alguna.
@@ -962,8 +972,11 @@ def fan_art_parecido(muestras, o):
         import numpy as np
         ccip = galeria_ccip.Ccip(galeria_ccip.carpeta_de(herramientas(o)))
         vf = np.concatenate([ccip.vectores([imagen_rgb(m) for m in fan[i:i + 16]]) for i in range(0, len(fan), 16)])
+        de_ficha = None if refs else retrato_de_ficha(o)
         if refs:
             vr = ccip.vectores([imagen_rgb(m) for m in refs])
+        elif de_ficha:   # sin nada oficial, el diseño es el de la ficha; es un dibujo de otra mano: límite de CCIP
+            vr = ccip.vectores([imagen_rgb(de_ficha)])
         else:
             if len(fan) < 4:
                 return muestras
@@ -973,10 +986,14 @@ def fan_art_parecido(muestras, o):
     except Exception as error:  # noqa: BLE001 — sin CCIP no se juzga el parecido
         print(f"Sin el reconocedor CCIP ({error}): el fan art no se filtra por parecido.", flush=True)
         return muestras
-    fuera = {m for m, d in zip(fan, distancia) if d > AJUSTE["parecido"]}
+    tope = OTRO_PERSONAJE if de_ficha else AJUSTE["parecido"]
+    fuera = {m for m, d in zip(fan, distancia) if d > tope}
+    if de_ficha and len(fan) - len(fuera) < MINIMO_DE_FICHA:
+        raise ValueError(f"Solo {len(fan) - len(fuera)} de {len(fan)} imágenes se parecen al personaje de la ficha: el resto es de otro. "
+                         "Su LoRA y su ficha quedan como estaban. Pasá imágenes suyas en «Imágenes del diseño».")
     if fuera:
         nota = (f"Fan art: quedan {len(fan) - len(fuera)} de {len(fan)}, los casi iguales al diseño original "
-                f"(distancia CCIP ≤ {AJUSTE['parecido']} a {'las referencias' if refs else 'lo más típico del dataset'}).")
+                f"(distancia CCIP ≤ {tope} a {'las referencias' if refs else 'la ficha' if de_ficha else 'lo más típico del dataset'}).")
         o.notas.append(nota)
         print(nota, flush=True)
     return [m for m in muestras if m not in fuera]
@@ -3787,6 +3804,7 @@ def main():
     a.add_argument("--resolucion-wai", type=int, default=RESOLUCION_WAI)
     a.add_argument("--identidad", default="", help="personaje y serie en Danbooru, para WAI")
     a.add_argument("--anterior", default="", help="copia de la LoRA que tenía la ficha, para comparar y quedarse con la mejor")
+    a.add_argument("--retrato-ficha", default="", help="retrato de la ficha que se reentrena, si nada más prueba quién es")
     a.add_argument("--fuerza-anterior", type=float, default=0.9)
     a.add_argument("--marca", default="")
     a.add_argument("--log", default="")

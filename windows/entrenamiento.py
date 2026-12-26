@@ -801,6 +801,8 @@ class Entrenador:
                          "--identidad", str(o.get("identidad") or "") or self._identidad(nombre)]
             if o.get("anterior"):
                 args += ["--anterior", str(o["anterior"]), "--fuerza-anterior", str(o.get("fuerza_anterior") or 0.9)]
+            if o.get("retrato_ficha"):
+                args += ["--retrato-ficha", str(o["retrato_ficha"])]
             if info["estilo"]:
                 args += ["--estilo", info["estilo"]]
             if info["rasgos_falsos"]:
@@ -1004,7 +1006,9 @@ class Entrenador:
         if re.fullmatch(r"[a-z0-9_():'!.-]{3,80}", primera) and primera not in rasgos and primera != ficha["disparador"]:
             consulta += f" [{primera}]"
         return self.encolar(consulta, cantidad, origen, retrato, retrato_nuevo=retrato_nuevo, diseno=diseno, gemini=gemini, destino=destino,
-                            ficha={k: ficha[k] for k in ("id", "nombre", "archivo", "disparador")})
+                            ficha={**{k: ficha[k] for k in ("id", "nombre", "archivo", "disparador")},
+                                   "positivo": str(entry.get("positivo") or ""),
+                                   "retrato": str(library.portrait_path(entry) or "")})
 
     def quitar_de_cola(self, consulta, borrar=False):
         """Saca un personaje de la cola automática. Si es el que se está preparando (o esperando la GPU), corta
@@ -1483,6 +1487,9 @@ class Entrenador:
         # Faltan para la meta (40 por defecto): Safebooru, Konachan, Yande.re, la web y Pinterest, etiquetadas con
         # WD. De la web pasa una de cada cuatro, así que si no alcanza se busca otra vez con las páginas siguientes y
         # otras frases (hasta tres rondas); las que ya están en la carpeta no se repiten.
+        from puente.mismo_personaje import busqueda
+        self._apartar_ajenas(tarea, carpeta, nombre, bool(info.get("personaje")))
+        cantidad = len(imagenes(carpeta))
         for ronda in range(3):
             if cantidad >= meta:
                 break
@@ -1491,7 +1498,9 @@ class Entrenador:
             try:
                 nuevo = self.otras_fuentes(consulta, carpeta, meta - cantidad,
                                            info.get("personaje", "") or extra.get("etiqueta", ""),
-                                           info.get("serie", ""), avisar=self._etapa, automatico=True, ronda=ronda)
+                                           info.get("serie", ""), avisar=self._etapa, automatico=True, ronda=ronda,
+                                           rasgos="" if info.get("personaje") or not ronda
+                                           else busqueda((tarea.get("ficha") or {}).get("positivo")))
             except ValueError:
                 if ronda == 0 and cantidad < 12:
                     raise
@@ -1506,13 +1515,20 @@ class Entrenador:
                     if self.auto:
                         self._borrar_preparado(self.auto)
                     raise ValueError(self._sin_version(pedido, extra["personaje"], version))
-                nombre = nombre_personaje(extra["personaje"])
+                if not tarea.get("ficha"):   # la web a veces cree que es otro: al reentrenar manda la ficha
+                    nombre = nombre_personaje(extra["personaje"])
+            # al reentrenar, lo que no es de la ficha no cuenta: se sigue buscando hasta juntar imágenes suyas
+            self._apartar_ajenas(tarea, carpeta, nombre, bool(info.get("personaje")))
             antes, cantidad = cantidad, len(imagenes(carpeta))
             if cantidad == antes and ronda:
                 break   # la web ya no da nada nuevo
         self._capturas_oficiales(carpeta, nombre, consulta, info.get("personaje") or extra.get("personaje") or "",
                                  info.get("serie") or "")
+        self._apartar_ajenas(tarea, carpeta, nombre, bool(info.get("personaje")))
         cantidad = len(imagenes(carpeta))
+        if cantidad < 12 and tarea.get("ficha") and (carpeta / "otro-personaje").is_dir() and not con_diseno(carpeta):
+            raise ValueError(f"No reentrené a «{nombre}»: casi todo lo que aparece en internet es de otro personaje con el mismo nombre. "
+                             "Su LoRA y su ficha quedaron como estaban. Pasá imágenes suyas en «Imágenes del diseño» y pedilo otra vez.")
         if cantidad < 12:
             raise ValueError(f"Solo se encontraron {cantidad} imágenes fieles de «{nombre}» en Danbooru, Safebooru, "
                              "Konachan, Yande.re, la web y Pinterest; hacen falta 12. Si el nombre se repite en otras obras, "
@@ -1844,6 +1860,29 @@ class Entrenador:
             escribir_json(destino, juntas)
             self._etapa("Medidas de la ficha: " + ", ".join(f"{k} {v}" for k, v in medidas.items()) + ".")
 
+    def _apartar_ajenas(self, tarea, carpeta, nombre, segura=False):
+        """Al reentrenar manda la ficha que ya existe: lo juntado que la contradice es de otro que se llama igual y se aparta
+        (queda en «otro-personaje», no se borra). Si con el resto no alcanza, no se entrena."""
+        from puente.mismo_personaje import ajenas
+        ficha = str((tarea.get("ficha") or {}).get("positivo") or "")
+        if not ficha:
+            return
+        textos = {}
+        for imagen in imagenes(carpeta):
+            archivo = imagen.with_suffix(".txt")
+            if not imagen.name.lower().startswith("referencia-") and archivo.is_file():   # las del usuario mandan
+                textos[imagen.name] = archivo.read_text(encoding="utf-8-sig", errors="replace")
+        otras = ajenas(ficha, textos, segura)
+        if not otras:
+            return
+        aparte = Path(carpeta) / "otro-personaje"
+        aparte.mkdir(exist_ok=True)
+        for nombre_imagen in otras:
+            for archivo in (Path(carpeta) / nombre_imagen, (Path(carpeta) / nombre_imagen).with_suffix(".txt")):
+                if archivo.is_file():
+                    archivo.replace(aparte / archivo.name)
+        self._etapa(f"Aparté {len(otras)} imágenes que no son de la ficha «{nombre}»; quedan {len(imagenes(carpeta))}.", nombre=nombre)
+
     def _buscar_medidas(self, carpeta, nombre, serie, etiqueta):
         """Busca por nombre y serie al entrenar y reentrenar. Conserva datos manuales por campo."""
         from puente.medidas_web import ampliar, priorizar
@@ -2117,7 +2156,7 @@ class Entrenador:
             pass
 
     def otras_fuentes(self, consulta, carpeta, cantidad, personaje="", serie="", avisar=None, automatico=False,
-                      ronda=0):
+                      ronda=0, rasgos=""):
         """Suma a la carpeta imágenes de Safebooru, Konachan, Yande.re, la web (Bing) y Pinterest, etiquetadas y
         filtradas por el etiquetador WD (entrenador/imagenes_dataset.py, con el Python del motor).
 
@@ -2132,7 +2171,7 @@ class Entrenador:
         resuelto = fuentes_extra.resolve_for(consulta, personaje, serie)
         serie = serie or resuelto["serie"]
         avisar(f"Buscando «{consulta}» en Safebooru, Konachan, Yande.re, la web y Pinterest…")
-        urls, usadas = fuentes_extra.image_urls(consulta, personaje, serie, max(10, cantidad), ronda)
+        urls, usadas = fuentes_extra.image_urls(consulta, personaje, serie, max(10, cantidad), ronda, **({"rasgos": rasgos} if rasgos else {}))
         if not urls:
             raise ValueError(f"No encontré imágenes de «{consulta}» en ninguna fuente (o no hay conexión a internet). "
                              "Probá con la serie entre paréntesis, «Nombre (Serie)», o elegilo con «Por serie».")
@@ -2144,7 +2183,8 @@ class Entrenador:
         pedido.write_text(json.dumps({"urls": urls, "personaje": personaje,
                                       "consulta": (resuelto["nombres"] or [resuelto["nombre"]])[0],
                                       "referencias": [resuelto["imagen"]] if resuelto["imagen"] else [],
-                                      "cantidad": cantidad, "existentes": [p.name for p in imagenes(carpeta)]},
+                                      "cantidad": cantidad, "existentes": [p.name for p in [*imagenes(carpeta), *(
+                                          imagenes(carpeta / "otro-personaje") if (carpeta / "otro-personaje").is_dir() else ())]]},
                                      ensure_ascii=False), encoding="utf-8")
         args = [python, "-s", "-X", "utf8", "-u", str(script_entrenador("imagenes_dataset.py")),
                 "--pedido", str(pedido), "--salida", str(carpeta),
@@ -2394,6 +2434,7 @@ class Entrenador:
                               "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
                               "gemini": tarea.get("gemini"), "destino": tarea.get("destino"), "identidad": identidad,
                               "etiqueta": etiqueta, "preparado": True,
+                              "retrato_ficha": "" if etiqueta else ficha.get("retrato") or "",
                               "anterior": anterior[0] if anterior[1] else "", "fuerza_anterior": anterior[1],
                               "ficha": ficha.get("id") or "auto:" + nombre, "negativo": negativo, "resolucion": RESOLUCION_AUTO,
                               "reemplazar": True, "origen": tarea["origen"], "retrato": tarea.get("retrato") or "",
@@ -3210,7 +3251,12 @@ class Entrenador:
             # salvo que nadie la haya tocado: si su ropa es la que escribió un entrenamiento anterior, manda la nueva
             # las imágenes del diseño que pasó el usuario mandan sobre la ficha anterior
             disenada = reentreno and bool(info.get("rasgos")) and con_diseno(info.get("carpeta"))
-            intacta = reentreno and (disenada or Entrenador.ficha_intacta(entry, info))
+            # sin etiqueta de Danbooru ni imágenes del usuario nada prueba que lo hallado sea suyo: manda la ficha
+            # (Yuki de Animates, rubia, quedó de pelo y ojos grises por un chico que se llama igual)
+            from puente.mismo_personaje import es_otro
+            sin_prueba = reentreno and not disenada and not info.get("identidad")
+            manda_ficha = sin_prueba and bool(es_otro(entry.get("positivo"), ", ".join(info.get("rasgos") or [])))
+            intacta = reentreno and not manda_ficha and (disenada or Entrenador.ficha_intacta(entry, info))
             def pelada(t):   # «(neck_ribbon:1.2)», reforzada por el entrenador, es la misma prenda que «neck ribbon»
                 return t.strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")
             del_traje = set() if reentreno else {pelada(t) for t in info.get("ropa") or []}
@@ -3248,7 +3294,7 @@ class Entrenador:
                     and not t.lower().startswith("pom_pom")]
             # el color de pelo y de ojos del entrenamiento nuevo manda: la ficha vieja de Azuma Himari tenía
             # «aqua_hair, green_hair, dark_blue_hair» y salía de azul puro
-            for sufijo in ("_hair", "_eyes"):
+            for sufijo in () if sin_prueba else ("_hair", "_eyes"):
                 nuevo = next((r for r in info.get("rasgos") or [] if COLOR_RASGO.match(r.strip("()").split(":")[0].lower())
                               and r.strip("()").split(":")[0].lower().endswith(sufijo)), "")
                 if nuevo:
@@ -3259,7 +3305,7 @@ class Entrenador:
                     tags.insert(min(donde, len(tags)), nuevo)
             # el peinado nuevo también manda: «double_bun» junto a «hair_rings» le armaba rodetes a Himari
             nuevos_peinados = [r for r in info.get("rasgos") or [] if PEINADO_RASGO.search(r.strip("()").split(":")[0].lower())]
-            if nuevos_peinados:
+            if nuevos_peinados and not sin_prueba:
                 viejos = [i for i, t in enumerate(tags) if PEINADO_RASGO.search(t.strip("()").split(":")[0].lower().replace(" ", "_"))]
                 donde = viejos[0] if viejos else len(tags)
                 tags = [t for i, t in enumerate(tags) if i not in viejos]
@@ -3268,19 +3314,19 @@ class Entrenador:
             # la ropa nueva más completa que la de la ficha (que solo la contiene): la del diseño original detallada
             vieja = {pelada(t) for t in str(entry.get("ropa") or "").split(",") if t.strip()}
             nueva = [t for t in info.get("ropa") or [] if t.strip()]
-            if nueva and (intacta or vieja < {pelada(t) for t in nueva}):
+            if nueva and not manda_ficha and (intacta or vieja < {pelada(t) for t in nueva}):
                 entry["ropa"] = ", ".join(nueva + Entrenador.adornos_a_mano(entry, info))
             if sacadas:
                 entry["ropa"] = unir_etiquetas(entry.get("ropa") or ", ".join(info.get("ropa") or []),
                                                ", ".join(sacadas))
-            if info.get("negativo"):
+            if info.get("negativo") and not manda_ficha:
                 # la contextura del diseño original: sin esto la ficha vieja puede seguir pidiendo otro cuerpo
                 fijos = {t.strip().lower() for t in entry["positivo"].split(",")}
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(
                     t for t in info["negativo"].split(",") if t.strip().lower() not in fijos))
             if not str(entry.get("ropa") or "").strip() and info.get("ropa"):
                 entry["ropa"] = ", ".join(info["ropa"])
-            if info.get("ropa_negativo"):
+            if info.get("ropa_negativo") and not manda_ficha:
                 # lo que el fan art repite y el diseño original contradice: fuera de la ropa, al negativo de ropa
                 fuera = {t.strip().lower().replace(" ", "_") for t in info["ropa_negativo"]}
                 entry["ropa"] = ", ".join(t.strip() for t in str(entry.get("ropa") or "").split(",")
@@ -3296,12 +3342,13 @@ class Entrenador:
             # reentreno: la ficha vieja los puede traer de un entrenamiento anterior; lo que escribió el usuario queda
             from puente.anatomia import clave, sin_falsos
             escritos = {clave(t) for t in str((Entrenador.ficha_usuario(info) or {}).get("positivo") or "").split(",")}
-            falsos = [t for t in info.get("rasgos_falsos") or [] if t not in escritos]
+            falsos = [t for t in info.get("rasgos_falsos") or [] if t not in escritos and not manda_ficha]
             if falsos:
                 entry["positivo"] = sin_falsos(entry["positivo"], falsos)
                 entry["negativo"] = unir_etiquetas(entry.get("negativo"), ", ".join(falsos))
             from puente.medidas_web import priorizar
-            actualizar(entry, priorizar(entry.get("medidas"), medidas), conservar=True)
+            if not (manda_ficha and entry.get("medidas")):
+                actualizar(entry, priorizar(entry.get("medidas"), medidas), conservar=True)
             # lo que «actualizar» le sumó al prompt no es una edición a mano: con «tall_female» de más se lo tomaba por
             # una, y el prompt de Alisa conservó el traje viejo («red bow» en cualquier vestimenta)
             entry["danbooru"] = prompt_danbooru(entry, {**previa, "danbooru": entry.get("danbooru") or ""})

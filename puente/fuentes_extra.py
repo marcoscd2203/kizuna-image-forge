@@ -956,7 +956,7 @@ def related_pages(names, limit=6):
     return out[:limit]
 
 
-def image_urls(query, tag="", series="", cantidad=40, ronda=0):
+def image_urls(query, tag="", series="", cantidad=40, ronda=0, rasgos=""):
     """Direcciones de imágenes del personaje en todas las fuentes extra, intercaladas (para que ninguna domine).
 
     tag: la etiqueta de booru si se conoce (de Danbooru o de booru_tag); series: la obra, para afinar la web.
@@ -970,6 +970,8 @@ def image_urls(query, tag="", series="", cantidad=40, ronda=0):
         title = found["nombres"][0] if found["nombres"] else found["nombre"]
     series = series.replace("_", " ") or found["serie"]
     web_query = " ".join(dict.fromkeys(f"{title} {series}".split()))[:100]
+    if rasgos:   # reentreno de un nombre repetido: «yuki animates blonde hair side braid»
+        web_query = f"{web_query} {rasgos}"[:120]
     per = max(20, cantidad)
     first = ronda * per * 2
     # Pinterest y la web, buscando el anime y el arte oficial antes que el fan art: los «icons» de Pinterest son

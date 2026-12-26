@@ -49,6 +49,34 @@ class Reentreno(unittest.TestCase):
         self.assertIn("Asignada", mensaje)
         return biblio.entry
 
+    def yuki(self, rasgos, identidad=""):
+        ficha = {"id": "a", "nombre": "Yuki", "identidad": "", "negativo": "", "trajes": "", "notas": "", "ropa": "white_shirt",
+                 "positivo": "1girl, adult, yuki, blonde hair, (aqua eyes:1.3), (side braid:1.2)", "ropa_negativo": "",
+                 "danbooru": "", "medidas": {"altura": 157}, "loras": [{"nombre": "Yuki.safetensors", "fuerza": 0.45}]}
+        biblio = Biblioteca(ficha)
+        with tempfile.TemporaryDirectory() as tmp:
+            info = {"ficha": "a", "archivo": "Yuki.safetensors", "fuerza": 0.5, "disparador": "yuki", "nombre": "Yuki", "carpeta": tmp,
+                    "rasgos": rasgos, "ropa": ["grey_sweater", "white_shirt"], "identidad": identidad, "negativo": "large_breasts"}
+            with mock.patch.object(danbooru, "build", lambda name, *t, **k: (danbooru.offline(*t), [])), \
+                    mock.patch("puente.imagenes_web.character_source", lambda *_: None), \
+                    mock.patch.object(Entrenador, "diseno_del_anime"), \
+                    mock.patch.object(Entrenador, "poner_retrato", return_value=True):
+                Entrenador.asignar(info, biblio, lambda: None)
+        return biblio.entry
+
+    def test_otro_que_se_llama_igual_no_cambia_la_ficha(self):
+        entry = self.yuki(["grey_hair", "grey_eyes", "short_hair", "male_focus"])
+        for bien in ("blonde hair", "aqua eyes", "side braid"):
+            self.assertIn(bien, entry["positivo"])
+        for mal in ("grey", "male_focus"):
+            self.assertNotIn(mal, entry["positivo"])
+        self.assertEqual((entry["ropa"], entry["negativo"], entry["medidas"]), ("white_shirt", "", {"altura": 157}))
+
+    def test_con_su_etiqueta_el_color_medido_sigue_mandando(self):
+        entry = self.yuki(["light_brown_hair", "(blue_eyes:1.3)"], "yuki_(animates)")
+        self.assertIn("blue_eyes", entry["positivo"])
+        self.assertNotIn("aqua eyes", entry["positivo"])
+
     def test_el_prompt_sigue_a_la_ropa_nueva(self):
         entry = self.asignar(["grey_jacket", "red_bowtie"], "adult, alisa, white hair, grey jacket, red bow, wing collar")
         self.assertIn("tall", entry["positivo"])   # la medida que hacía pasar el prompt por editado a mano
