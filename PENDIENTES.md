@@ -1,5 +1,12 @@
 # Pendientes de desarrollo
 
+
+## 26-12-2026, 19:55 · Preparación más rápida y APK 2.90 (sin instalar)
+- **Hecho, sin instalar (irá en la 1.6.261):** `entrenador/onnx_placa.py` corre CCIP, el etiquetador y el separador en la placa si está libre; con un entrenamiento, vuelve al procesador. Buscador de escenas con descargas adelantadas: 40 escenas en 15 s (la versión vieja no llegó en 80) y las 22 elegidas idénticas byte por byte. Suite: 317 pasaron.
+- **APK 2.90 compilada, sin entregar:** imágenes en memoria gráfica, se sueltan a los 30 s de ocultar la app, sin consultas ni animaciones con la app oculta. FALTA medirla contra la 2.89 y probarla en un teléfono virtual: `build/emu_prep.sh` y `build/emu_medir.sh` (AVD propio `kif` en el scratchpad, adb 5049). El AVD `redsos` es de otro proyecto: no tocarlo; no abrir los dos a la vez.
+- La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).
+- Cola: Karuizawa Kei (entrenando), Osaka Shizuku, Ani, Yuki (Animates). Instalar la 1.6.261 solo con `build/cola.py` en 0.
+
 ## Reglas de trabajo
 
 - **Todas las pruebas en segundo plano, sin mostrar ventanas ni hacer sonidos** (pedido del 9-12-2026). Vale también para compilar e instalar.
