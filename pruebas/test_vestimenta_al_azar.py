@@ -42,6 +42,20 @@ class VestimentaAlAzar(unittest.TestCase):
                 self.assertIn("miniskirt",tags,nombre)
                 self.assertFalse(any(escena.FIGURE_TAG.fullmatch(escena.to_tag(t)) for t in escena.split(tags)),nombre)
 
+    def test_bikinis_de_coleccion(self):
+        opcion = escena.BIKINI_COLLECTION
+        grupo = escena.RANDOM_CHOICES[opcion]
+        self.assertEqual(len(grupo),16)
+        self.assertEqual(len(set(self.sorteo(opcion,12))),12)
+        self.assertNotIn(opcion,escena.RANDOM_POOL["ropa"])
+        for n in grupo:
+            tags = escena.BASE_OPTIONS["ropa"][n]
+            self.assertIn(n,escena.RANDOM_POOL["ropa"])
+            self.assertIn("bikini",tags)
+            for figura in ((),("small_breasts",),("large_breasts",)):
+                self.assertIn(tags,escena.bikini_designs(figura))
+            self.assertFalse(any(escena.FIGURE_TAG.fullmatch(escena.to_tag(t)) for t in escena.split(tags)),n)
+
     def test_general_cambia_siempre(self):
         salieron = self.sorteo(escena.RANDOM_ANY, 60)
         self.assertEqual(len(set(salieron)), 60)

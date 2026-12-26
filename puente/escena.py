@@ -510,9 +510,9 @@ RANDOM_CHOICES[MILITARY_RANDOM] = tuple(
     name for name in CATALOG["ropa"][1] if name.startswith(("Militar · ", "Idol · militar con minifalda")))
 CASUAL_RANDOM = "Casual con minifalda (aleatorio)"
 RANDOM_CHOICES[CASUAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Casual · "))
-INFORMAL_RANDOM = "Informal con minifalda (aleatorio)"
+INFORMAL_RANDOM = "Informal sensual con minifalda (aleatorio)"
 MINIFALDA_RANDOM = "Casual e informal con minifalda (aleatorio)"
-RANDOM_CHOICES[INFORMAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Informal · "))
+RANDOM_CHOICES[INFORMAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Informal sensual · "))
 RANDOM_CHOICES[MINIFALDA_RANDOM] = RANDOM_CHOICES[CASUAL_RANDOM] + RANDOM_CHOICES[INFORMAL_RANDOM]
 # Grupos de Pose: «De pie (aleatoria)» sortea entre las «De pie · …», y así cada uno
 POSE_GROUPS = ("De pie", "Sentada", "En movimiento", "Tierna", "Viaje y aire libre", "Posando para la foto")
@@ -536,8 +536,11 @@ NICO = ("sportswear, red shirt, t-shirt, oversized shirt, tied shirt, short slee
 # las menudas. Pecho chico o figura menuda: además volados, bandeau, deportivo y tankini; pecho grande: además tiras,
 # triángulo y aros; pecho mediano o ficha sin figura: todos.
 BIKINI_RANDOM = "Bikini (aleatorio)"
+BIKINI_COLLECTION = "Bikini de colección (aleatorio)"
+RANDOM_CHOICES[BIKINI_COLLECTION] = tuple(n for n in CATALOG["ropa"][1] if n.startswith("Bikini · "))
 BIKINI_DESIGNS = {
     "todas": (
+        *(CATALOG["ropa"][1][n] for n in RANDOM_CHOICES[BIKINI_COLLECTION]),
         "white bikini, frilled bikini, bow",
         "polka dot bikini, red bikini, frilled bikini",
         "striped bikini, blue bikini, side-tie bikini bottom",
