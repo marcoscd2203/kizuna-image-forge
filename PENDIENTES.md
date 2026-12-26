@@ -13,7 +13,7 @@
 
 | Qué | Estado |
 |---|---|
-| PC | **1.6.243** instalada el 25-12 a la noche (149 fichas intactas), SIN publicar. En GitHub, la última es la 1.6.242, verificada |
+| PC | **1.6.244** instalada el 25-12 a las 23:52 (149 fichas intactas, Funnel propio responde por internet) y mandada a publicar en GitHub con el OK del usuario |
 | APK | 2.77 en `datos\movil` y dentro del setup |
 | Rama | `claude/version-1.6.223` (worktree `build\kif221`) tiene todo. `integracion/fichas-medidas` (`build\kif-medidas`, otro agente) ya está incluida: seguir desde la primera |
 | Fichas vivas | 149; trajes de Marine, Moona y Nene corregidos el 24-12. Copias previas: `personajes.json.antes-marine-*` y `personajes.json.antes-moona-nene-trajes` |
@@ -22,7 +22,7 @@
 
 El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](traspaso/HISTORIAL.md).
 
-## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; instalada, SIN publicar
+## 1.6.243 (25-12-2026): el puente trae su propio Funnel, sin Tailscale instalado; sale en la 1.6.244
 
 - [x] `conector/` (Go, biblioteca oficial de Tailscale 1.106.6): `KizunaFunnel.exe`, un equipo más de la cuenta del usuario («kizuna»). Lo maneja `puente/conector.py`; la sesión queda en `datos\funnel` (es una clave: nunca subirla).
 - [x] Guiado en el asistente, Ajustes y una casilla del setup: entrar a la cuenta, aprobar HTTPS y Funnel, y quitar el vencimiento. El Funnel del programa de Tailscale sigue andando hasta que la propia esté publicada.
@@ -30,8 +30,8 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Instalada. El conector arranca con el puente, sin aviso del firewall ni puertos TCP abiertos, y llega al paso de entrar. El Funnel del programa de Tailscale sigue respondiendo 200.
 - [x] Automático: cada página de Tailscale se abre sola una vez; marcado en el setup, el asistente se abre en ese paso y lo activa.
 - [x] El usuario entró con su cuenta: la dirección nueva responde por internet (200; sin código, 401; con cabeceras falsas, 401), también sin sesión de Windows y tras el relevo.
-- [ ] 1.6.244 (en git, SIN instalar): el celular recibe la dirección nueva recién cuando responde desde internet (estado «propagando»). 1.1.1.1 puede guardar un rato el «no existe»; por eso se consulta también a 8.8.8.8.
-- [ ] El usuario: quitar el vencimiento del equipo «kizuna» (24/06/2027).
+- [x] 1.6.244 (instalada): el celular recibe la dirección nueva recién cuando responde desde internet (estado «propagando»). 1.1.1.1 puede guardar un rato el «no existe»; por eso se consulta también a 8.8.8.8.
+- [x] El usuario quitó el vencimiento del equipo «kizuna»: el puente ya no informa fecha.
 - [ ] Probar la app con datos móviles y la dirección nueva.
 - [ ] Sumar Tailscale a los créditos con la próxima APK (hoy su licencia va en `conector\LICENCIAS.txt`).
 
