@@ -76,6 +76,25 @@ class EnLaPlaca(unittest.TestCase):
         r = onnx_placa.Modelo(self.onnx, "cpu").correr(np.array([[0.0, 1.0, 3.0]], dtype=np.float32))
         self.assertEqual(r[0].tolist(), [[0.0, 1.0, 5.0]])
 
+    @unittest.skipUnless(torch, "sin PyTorch")
+    def test_las_operaciones_de_camie(self):
+        o, t = onnx_placa._operaciones(), torch.tensor
+        self.assertEqual(o["ConstantOfShape"](t([2]), at={"value": np.array([7], dtype=np.int64)}).tolist(), [7, 7])
+        self.assertEqual(o["Expand"](t([[1.0], [2.0]]), t([1, 2]), at={}).tolist(), [[1, 1], [2, 2]])
+        self.assertEqual(o["ReduceSum"](t([[1.0, 2.0]]), t([1]), at={"keepdims": 0}).tolist(), [3])
+        self.assertEqual([x.tolist() for x in o["TopK"](t([1.0, 5.0, 3.0]), t([2]), at={})], [[5, 3], [1, 2]])
+        self.assertEqual(o["Mod"](t([-1]), t([3]), at={}).tolist(), [2])
+        self.assertEqual(o["ScatterElements"](t([0.0, 0.0, 0.0]), t([-1]), t([9.0]), at={}).tolist(), [0, 0, 9])
+
+    def test_un_modelo_con_varias_salidas(self):
+        placa = mock.Mock()
+        placa.correr.return_value = [np.zeros((1, 1), dtype=np.float32), np.full((1, 1), 4, dtype=np.float32)]
+        with mock.patch.object(onnx_placa, "abrir", return_value=placa):
+            s = memoria_modelos.Sesion(SesionFalsa(), self.onnx, salida=1)
+            dato = {"x": np.zeros((1, 2), dtype=np.float32)}
+            self.assertEqual([s.run(None, dato)[0].tolist() for _ in "ab"], [[[4.0]], [[4.0]]])
+        self.assertEqual(placa.correr.call_count, 1)   # la segunda vez, de la memoria
+
     def test_con_un_entrenamiento_no_se_usa(self):
         (self.h.parent / "entrenando.json").write_text("{}")
         self.assertIsNone(onnx_placa.abrir(self.onnx, self.h))

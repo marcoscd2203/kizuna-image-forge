@@ -46,8 +46,9 @@ def _recortar(carpeta):
 class Sesion:
     """Una sesión de onnxruntime que recuerda. Se usa igual: run, get_inputs, get_providers."""
 
-    def __init__(self, sesion, modelo):
-        self._sesion = sesion
+    def __init__(self, sesion, modelo, salida=0):
+        """salida: cuál de las salidas del modelo se usa (y se recuerda); run devuelve solo esa."""
+        self._sesion, self._salida = sesion, salida
         self._modelo, self._placa, self._probada = Path(modelo), None, False
         _abiertas.add(self)
         modelo = Path(modelo)
@@ -124,12 +125,13 @@ class Sesion:
             return self._sesion.run(nombres, entradas, *resto)
         (nombre, lote), = entradas.items()
         if self._carpeta is None:
-            return self._calcular(nombre, lote)
+            return [self._calcular(nombre, lote)[self._salida]] if self._salida else self._calcular(nombre, lote)
         rutas = [self._ruta(lote[i:i + 1]) for i in range(len(lote))]
         salidas = [self._leer(r) for r in rutas]
         faltan = [i for i, s in enumerate(salidas) if s is None]
         if faltan:
             nuevas = self._calcular(nombre, lote[faltan] if len(faltan) < len(lote) else lote)
+            nuevas = nuevas[self._salida:self._salida + 1] if self._salida else nuevas
             if len(nuevas[0]) != len(faltan):
                 return nuevas if len(faltan) == len(lote) else self._sesion.run(None, entradas)
             for j, i in enumerate(faltan):

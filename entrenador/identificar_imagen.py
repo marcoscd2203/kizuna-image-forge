@@ -99,7 +99,8 @@ class Camie:
         self.nombres = [indices[str(i)] for i in range(len(indices))]
         self.categorias = [CAMIE_CATEGORIAS.get(mapa["tag_to_category"].get(n), -1) for n in self.nombres]
         proveedores = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
-        self.sesion = ort.InferenceSession(str(modelo), providers=proveedores)
+        from memoria_modelos import Sesion
+        self.sesion = Sesion(ort.InferenceSession(str(modelo), providers=proveedores), modelo, salida=1)   # la refinada
 
     def probabilidades(self, rgb):
         import numpy as np
@@ -112,7 +113,7 @@ class Camie:
         lienzo.paste(imagen, ((512 - imagen.width) // 2, (512 - imagen.height) // 2))
         datos = (np.asarray(lienzo, dtype=np.float32) / 255 - (0.485, 0.456, 0.406)) / (0.229, 0.224, 0.225)
         salida = self.sesion.run(None, {self.sesion.get_inputs()[0].name: datos.transpose(2, 0, 1)[None].astype(np.float32)})
-        return 1 / (1 + np.exp(-salida[1][0]))
+        return 1 / (1 + np.exp(-salida[0][0]))
 
 
 def nombre(etiqueta):

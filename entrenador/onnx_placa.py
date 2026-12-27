@@ -219,6 +219,30 @@ def _operaciones():
         e = [float(v) for v in escalas.reshape(-1).tolist()][2:]
         return f.interpolate(x, scale_factor=e, mode="bilinear", align_corners=False, recompute_scale_factor=False)
 
+    def constante(forma, *, at):
+        valor = at.get("value")
+        valor = torch.zeros(1) if valor is None else torch.from_numpy(valor)
+        return torch.full(_lista(forma), valor.reshape(-1)[0].item(), dtype=valor.dtype)
+
+    def sumar_ejes(x, ejes=None, *, at):
+        ejes = _lista(ejes) if ejes is not None else at.get("axes")
+        if not ejes and at.get("noop_with_empty_axes"):
+            return x
+        return x.sum(dim=ejes or list(range(x.dim())), keepdim=bool(at.get("keepdims", 1)))
+
+    def mayores(x, k, *, at):
+        return torch.topk(x, _lista(k)[0], dim=at.get("axis", -1), largest=bool(at.get("largest", 1)), sorted=bool(at.get("sorted", 1)))
+
+    def resto(a, b, *, at):
+        return torch.fmod(a, b) if at.get("fmod") else torch.remainder(a, b)
+
+    def repartir(x, i, nuevos, *, at):
+        if at.get("reduction", "none") != "none":
+            raise ValueError("ScatterElements que acumula")
+        eje = at.get("axis", 0) % x.dim()
+        i = i.long()
+        return x.scatter(eje, torch.where(i < 0, i + x.shape[eje], i), nuevos)
+
     tipos = {1: torch.float32, 6: torch.int32, 7: torch.int64, 9: torch.bool, 10: torch.float16, 11: torch.float64}
 
     def dividir(a, b, *, at):
@@ -233,6 +257,9 @@ def _operaciones():
         "Constant": lambda at: torch.from_numpy(at["value"]) if "value" in at else torch.tensor(at.get("value_int", at.get("value_float"))),
         "ReduceMean": reducir, "Conv": conv, "MaxPool": maxpool, "Reshape": reshape, "Split": partir, "Slice": tajada, "Gather": juntar,
         "Shape": forma, "Unsqueeze": expandir, "Squeeze": apretar, "Gemm": gemm, "LayerNormalization": norma, "Resize": agrandar,
+        "Erf": lambda a, at: torch.erf(a), "Where": lambda c, a, b, at: torch.where(c, a, b), "ConstantOfShape": constante,
+        "Expand": lambda x, forma, at: x.expand(torch.broadcast_shapes(tuple(x.shape), tuple(_lista(forma)))),
+        "ReduceSum": sumar_ejes, "TopK": mayores, "Mod": resto, "ScatterElements": repartir,
     }
 
 
@@ -267,7 +294,7 @@ class Modelo:
             else:
                 args = [valores[e] if e else None for e in ent]
                 en_placa = any(a is not None and a.device.type == self.donde for a in args)
-                if en_placa and op in ("Add", "Sub", "Mul", "Div", "Pow", "Concat", "MatMul"):
+                if en_placa and op in ("Add", "Sub", "Mul", "Div", "Pow", "Concat", "MatMul", "Where", "Equal", "Mod", "ScatterElements"):
                     args = [a.to(self.donde) for a in args]
                 r = self.ops[op](*args, at={**at, "_salidas": len(sal)} if op == "Split" else at)
                 r = list(r) if isinstance(r, (tuple, list)) else [r]
