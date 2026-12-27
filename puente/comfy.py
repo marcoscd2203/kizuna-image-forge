@@ -18,7 +18,7 @@ from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
 from puente import a_mano, anima_orden, autocontrol, gemini, gemini_pulido
-from puente.escena import (es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
+from puente.escena import (ALTERNATE_OUTFITS, ALTERNATE_RANDOM, es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, sin_nombre_en_traje_oficial, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
@@ -59,6 +59,19 @@ GALA_BLAZER = 0.5
 BAKED_OUTFIT_STRENGTH = 0.7  # LoRA con el traje en el trigger cuando Escena pide otra vestimenta
 SPRITE_STRENGTH = 0.85  # LoRA de sprites (de pie, cuerpo entero, fondo gris) con pose / cámara / lugar de Escena
 SPRITE_KEYS = ("pose", "camara", "fondo", "contexto")
+
+
+def limitar_ropa_escena(chain, names, folder, choice):
+    """Solo en la copia de esta imagen. Los trajes de ficha mantienen su ajuste propio."""
+    if not choice or choice in ORIGINAL_OUTFITS or choice in (*ALTERNATE_OUTFITS, ALTERNATE_RANDOM):
+        return chain
+    result = []
+    for name, strength in chain:
+        if name in names:
+            limit = fuerza_cambios(folder, name, "ropa") or TRAJE_ARMADO_STRENGTH
+            strength = min(strength, limit)
+        result.append((name, strength))
+    return result
 
 
 def file_name(picked):
@@ -530,7 +543,8 @@ class Comfy:
                 # Lo «Aleatorio» de Escena se sortea siempre de nuevo: con semilla fija (p. ej. tras «Usar ajustes»)
                 # cada tanda repetía la misma escena. Para repetir una imagen exacta, su prompt ya trae la escena.
                 # «Traje alternativo» de Escena: la vestimenta cargada en la ficha (cada imagen sortea de nuevo).
-                each_scene = resolve_alternate(draw_outfit(scene, random.Random(randbits(31))), picked, random.Random(randbits(31)))
+                drawn = draw_outfit(scene, random.Random(randbits(31)))
+                each_scene = resolve_alternate(drawn, picked, random.Random(randbits(31)))
                 swapped = bool(each_scene.get("ropa")) and each_scene.get("ropa") not in ORIGINAL_OUTFITS
                 staged = any(each_scene.get(key) for key in SPRITE_KEYS)
                 # Turbo (CFG 1): el negativo no actúa y el LoRA del personaje dibuja su traje de siempre encima de la
@@ -567,6 +581,8 @@ class Comfy:
                             strength = round(strength * GALA_BLAZER, 2)
                         limited.append((lora_name, strength))
                     each_chain = limited
+                if swapped:
+                    each_chain = limitar_ropa_escena(each_chain, character_loras, folder, drawn.get("ropa"))
                 asked_tags = set()
                 pos, neg = condition_scene(positive, negative, each_scene, randbits(31) if fixed else seed, original_outfit, character_text, fichas,
                                            family, outfit_negative, bias, each["cfg"], baked_outfit=swapped and bool(outfit_locked),
