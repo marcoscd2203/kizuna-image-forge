@@ -1,8 +1,36 @@
 # Pendientes de desarrollo
 
 
-## 26-12-2026, 19:55 · Preparación más rápida y APK 2.90 (sin instalar)
-- **Hecho, sin instalar (irá en la 1.6.261):** `entrenador/onnx_placa.py` corre CCIP, el etiquetador y el separador en la placa si está libre; con un entrenamiento, vuelve al procesador. Buscador de escenas con descargas adelantadas: 40 escenas en 15 s (la versión vieja no llegó en 80) y las 22 elegidas idénticas byte por byte. Suite: 317 pasaron.
+## 26-12-2026, 21:05 · CAMBIO DE CUENTA: qué está en marcha y cómo seguir
+**Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`.** Todo commiteado y SIN subir (GitHub: v1.6.257; publicar o subir a main necesita un OK nuevo del usuario). En la PC: **1.6.261 + APK 2.90 instaladas** a las 20:59, 160 fichas verificadas.
+
+**En marcha:** Ani se está reentrenando (`datos\entrenamientos\20261226-210009-Ani`, 750 pasos). Sigue sola dentro del programa aunque se cierre Claude.
+
+**Pasos, en orden:**
+1. `python -X utf8 build/cola.py` (0 = libre, 3 = ocupado). Cuando termine Ani, mirar `muestra.png`, `retrato.png` y las `prueba-*.png` **contra las láminas** `referencia-usuario-*` de `datos\datasets\Ani`. El CCIP bajo no alcanza: el usuario rechazó la anterior con 0,037. Tiene que verse: vestido negro sin hombros, corsé con ojales, cinturón de hebilla dorada, cuello alto de encaje atado, cintas cruzadas en los brazos, guantes negros, liga de encaje, media negra en una pierna y de red en la otra con moños. Sin cadena, cruces, collar con hebilla ni breteles.
+2. Yuki (Animates): con la cola libre, `python -X utf8 build/reentrenar.py yuki ya`. Un comando de la sesión anterior intenta lanzarla sola al terminar Ani; mirar antes si ya hay una carpeta `*-Yuki-Animates` posterior a las 21:00, para no lanzarla dos veces. Tiene que verse: camisa blanca opaca arremangada, lazo negro, gargantilla negra, aros plateados, trenza al costado con cinta rosa, cinturón rosa, pollera negra con paño escocés rosa, vendaje negro en un antebrazo, medias negras. Nada de camisa transparente ni bikini (la foto de playa es un traje alternativo).
+3. **Revisar las dos fichas después de cada entrenamiento: el reentreno las pisa.** Las buenas están en `build/fichas-buenas-ani-yuki.json`; se reponen con `python -X utf8 build/reponer_ficha.py 63ce78deebc2 build/fichas-buenas-ani-yuki.json` (Ani) y `c5f30a2efc6b` (Yuki). La fuerza nueva de la LoRA se conserva.
+4. Ani: sumar su rutina con los gustos oficiales de la tienda (música, novelas, noches tranquilas, perros, cielo estrellado). Yuki: sumar el traje de playa oficial como alternativo.
+5. Mandar las imágenes sueltas al usuario y avisarle cuando termine cada una. Si alguna empeora, las LoRA anteriores están en `datos\entrenamientos\respaldos` (`Ani-antes-20261226`, `Yuki-Animates-antes-20261226b`; la última es la mala de hoy, la de antes de hoy también está ahí).
+6. Respaldar en D: a Kei, Shizuku, Ani y Yuki: en `build/respaldar.py` cambiar la letra (`2026-12-26-j`) y sumar sus LoRA y datasets.
+
+**No pedir a Ani ni a Yuki por nombre:** vuelve a bajar los dibujos apartados (están en `apartadas` dentro de cada dataset, sin borrar). `reentrenar.py` usa `/api/entrenar/iniciar` con la carpeta curada.
+
+**Falta programar (próxima versión):**
+- [ ] Un reentreno no tiene que pisar una ficha mejor: a la de Yuki le puso `bikini` y `cleavage` y le sacó la trenza (rama `intacta` de `windows/entrenamiento.py`, cerca de la línea 3316). Pedido del usuario: manda la ficha existente.
+- [ ] El autocontrol tiene que mirar las prendas que sobran o faltan contra la lámina, no solo CCIP.
+- [ ] Buscar solo en las cuentas y tiendas oficiales de la obra (App Store y Google Play), recortando los carteles.
+- [ ] Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).
+- [ ] Completar la ropa de la ficha si el diseño aprendido trae más y no contradice (Shizuku).
+- [ ] Experimento `--suavizar 0.5` con Nia; activarlo solo si mejora.
+- [ ] «Agregar un traje» pierde los moños de los guantes.
+- [ ] Personalidad y rutina de las fichas viejas: revisar `build/perf4.json` antes de guardar.
+- [ ] Ver en el registro si los teléfonos instalaron la 2.90 sin fallas.
+
+**Hecho hoy en la 1.6.261:** `es_el_mismo` (medidas.py, AniList devolvía a otro personaje), `adornos_sin_respaldo`, `prendas_a_mano` y el traje de playa aparte (entrenar_lora.py, `pruebas/test_adornos_sin_respaldo.py`), modelos en la placa y descargas adelantadas.
+
+## 26-12-2026, 19:55 · Preparación más rápida y APK 2.90 (instaladas con la 1.6.261)
+- **Hecho e instalado en la 1.6.261:** `entrenador/onnx_placa.py` corre CCIP, el etiquetador y el separador en la placa si está libre; con un entrenamiento, vuelve al procesador. Buscador de escenas con descargas adelantadas: 40 escenas en 15 s (la versión vieja no llegó en 80) y las 22 elegidas idénticas byte por byte. Suite: 317 pasaron.
 - **APK 2.90 entregada a los teléfonos (26-12, 20:15), probada en teléfono virtual.** Quieta en pantalla: 2.080 → 20 ms de procesador en 8 s (el logo se redibujaba siempre). Oculta: 60 → 51 MB. Bitmaps HARDWARE probados y descartados (52 contra 39 MB en Personajes). Medir: `build/emu_prep.sh`, `emu_medir.sh`, `emu_fino.sh`, con `-gpu guest` (con swiftshader se cae). El AVD `redsos` es de otro proyecto: no tocarlo.
 - **Karuizawa Kei lista** (CCIP 0,023; ropa 100 %; detalles 94 %; proporción +3 %). El color del traje dio 13,1 (límite 6,2) en los dos intentos: la muestra es a contraluz; revisar que la medida no castigue la luz de la escena, porque costó un segundo intento entero.
 - La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).

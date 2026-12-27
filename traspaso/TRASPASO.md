@@ -4,7 +4,17 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última versión local del 26/12/2026 · 1.6.259 + APK 2.85 (instalada 17:55, sin publicar)
+## 0. Última: 26/12/2026, 21:05 · cambio de cuenta. 1.6.261 + APK 2.90 instaladas, sin publicar
+
+**Empezar por la primera sección de PENDIENTES («CAMBIO DE CUENTA»):** tiene lo que está entrenando, los pasos en orden y los comandos. Ani se está reentrenando y después va Yuki (Animates), con imágenes curadas a mano.
+
+- 1.6.261: el entrenador no toma datos de otro personaje de AniList, no pone adornos sin respaldo, suma la ropa que la gente etiqueta y separa el traje de playa; prepara más rápido. APK 2.90: gasta mucho menos quieta en pantalla.
+- 1.6.260: los reentrenos apartan imágenes de otro personaje, busca en varias wikis e instala la APK por depuración inalámbrica (opcional, sin más trabajo por decisión del usuario).
+- Fuentes oficiales de Ani y Yuki: x.com/AniAnimates, x.com/YukiAnimates y las fichas de Animates (Animation Inc) en App Store y Google Play. En el X de Yuki, la pelirroja es Asami: no es ella.
+- Scripts de trabajo (carpeta `build/`, fuera de git): `cola.py`, `reentrenar.py`, `reponer_ficha.py`, `curar_ani.py`, `curar_yuki.py`, `cmp_ropa2.py`, `respaldar.py`.
+- El usuario quiere que cada personaje se compare a ojo con su lámina antes de decirle que está listo.
+
+## 0. Anterior (26/12/2026): 1.6.259 + APK 2.85 (instalada 17:55, sin publicar)
 
 1.6.259: el entrenador saca los dibujos cabezones, elige el traje de siempre, codifica las descripciones en la placa y frena menos al preparar al siguiente. APK 2.85: se actualiza sola (`Silenciosa.java`), con el instalador de un toque de respaldo. Sajuna Inui y Nowa Sugaya en cola. Detalle en PENDIENTES.
 
