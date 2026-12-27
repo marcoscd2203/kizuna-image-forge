@@ -865,15 +865,11 @@ SCENE_OPTIONS["pose"][1].update({
 SCENE_OPTIONS["fondo"][1].update({
     "Bañándose": "Steamy bathroom shower, adult, nude, completely nude, no towel, no covering, uncensored, nipples, areolae, pussy, navel, wet hair, hair down, standing under the running water, wet glistening skin covered in water droplets, water cascading over her body, wet hair clinging to her face and neck, steam rising behind a glass shower screen with condensation, soft cinematic warm bathroom light with a rim light on her wet skin, backlit volumetric steam with soft bokeh, uncensored"
 })
-# Equivalencias que antes se calculaban al cargar las opciones personales.
+# Conservar las indicaciones de piernas y pies completas: «planted», «v» o «height» pierden la postura.
 DANBOORU.update({
-    "both_feet_planted_flat_on_the_mattress": "planted",
-    "both_legs_raised_upward_in_a_v_shape": "v",
     "head_resting_on_a_pillow": "pillow",
-    "knees_aligned_at_the_same_height": "height",
     "panties_to_the_side": "panties",
     "she_hand_pulling_panties": "pulling, panties",
-    "thighs_angled_symmetrically_outward": "thighs"
 })
 
 SCENE_OPTIONS = {key: (title, dict(sorted(options.items(), key=lambda item: _alphabetical(item[0]))))
@@ -1450,6 +1446,25 @@ def weighted(part, weight=ORDER_WEIGHT):
     return f"({text}:{weight})"
 
 
+# La traducción de un traje puede agregar una acción (p. ej. flamenca → dancing).
+# Son etiquetas completas: «standing collar» y «running shoes» siguen siendo prendas.
+OUTFIT_ACTIONS = REAR_BED_CLASH | LYING | ALL_FOURS | {
+    "dancing", "posing", "lying_down", "crouching", "spinning", "twirling", "sprinting",
+    "arms_up", "arms_crossed", "hands_on_hips", "hand_on_hip", "legs_crossed", "crossed_legs",
+    "legs_together", "legs_apart", "arms_at_sides", "arms_behind_back", "dynamic_pose",
+}
+
+
+def scene_parts_in_order(selected):
+    """Adelanta la postura sin relegar la ropa al final de una pose larga."""
+    if not selected.get("pose"):
+        return [part for value in selected.values() for part in split(value)]
+    pose = split(selected["pose"])
+    first = [weighted(part, OUTFIT_OVERRIDE_WEIGHT) for part in pose[:4]]
+    rest = [part for key, value in selected.items() if key not in ("pose", "ropa") for part in split(value)]
+    return first + split(selected.get("ropa", "")) + pose[4:] + rest
+
+
 def arrange(parts, character_text, scene_parts):
     """Orden final, como lo esperan los modelos entrenados con Danbooru:
     cantidad y edad → quién es (nombre, serie, pelo, ojos de la ficha) → escena (reforzada) →
@@ -1909,6 +1924,14 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         # con una vestimenta elegida o escrita (o «Diseño oficial»): desnuda con esa prenda mojada a medio sacar
         selected["fondo"] = f"{selected['fondo']}, partially undressed, wet clothes, {rng.choice(HALF_OFF)}"
         undress = False
+    if selected.get("pose") and selected.get("ropa"):
+        # Antes de calcular lo pedido: la acción del traje tampoco debe quedar protegida
+        # frente al negativo ni reaparecer en las etapas posteriores.
+        garments = [part for part in split(selected["ropa"]) if to_tag(part) not in OUTFIT_ACTIONS]
+        if garments:
+            selected["ropa"] = ", ".join(garments)
+        else:
+            del selected["ropa"]
     required = {tag for value in selected.values() for tag in tag_set(value)}
     asked = required | written
     # Desnudo elegido en «Vestimenta» («Desnuda totalmente») sin «Bañándose»: la misma anti-censura. Con CFG 1 y
@@ -2090,7 +2113,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         # y el ángulo del LoRA a «0° · Frontal».
         for key in [key for key in ("camara", "expresion") if key in selected]:
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
-    scene_parts = [part for value in selected.values() for part in split(value)]
+    scene_parts = scene_parts_in_order(selected)
     if guidance is not None and guidance <= 1:
         # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada). Si la opción
         # elegida es solo eso («Destellos de lente»), queda: sacarla dejaba la elección sin ningún efecto.
