@@ -37,18 +37,23 @@ class PoseCama(unittest.TestCase):
             for pose in (alta, baja):
                 op = dict(pose=pose, fondo="Habitación", camara="Cuerpo completo de perfil")
                 p, n = escena.condition_scene("1girl, solo, adult", "", op, 193744, family=familia)
-                for tag in ("on bed", "on back", "hands on own knees" if pose==baja else "hands on own thighs"):
+                for tag in ("on bed", "on back", "arms at sides" if pose==baja else "hands on own thighs"):
                     self.assertIn(tag,p)
                 self.assertEqual("legs up" in p, pose==alta)
                 self.assertIn("holding feet", n)
                 self.assertIn("grabbing ankles", n)
                 self.assertEqual("feet flat on the mattress" in p, pose==baja)
                 if pose == baja:
-                    self.assertNotIn("knees up", p)
+                    self.assertIn("knees up", p)
                     self.assertIn("knees wide apart", p)
                     self.assertIn("raised feet", n)
                     self.assertIn("knees together", n)
-                self.assertNotIn("arms at sides",p)
+                    self.assertIn("both knees deeply bent", p)
+                    self.assertIn("palms down", p)
+                    self.assertIn("hands on knees", n)
+                    self.assertIn("straight legs", n)
+                else:
+                    self.assertNotIn("arms at sides", p)
 
     def test_sorteo_y_elecciones(self):
         import random
