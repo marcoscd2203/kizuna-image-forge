@@ -185,7 +185,9 @@ def cumplir(positivo, texto_personaje, tope=3):
     cerca = bool(hay & CERCA)
     quieta = bool({_clave(p) for p in hay} & QUIETAS or hay & QUIETAS)
     doblada = {"knees_up", "legs_up", "bent_legs", "bent_knees", "crossed_legs", "fetal_position", "legs_apart", "feet_up"}
-    contrarias = {"profile": {"from_behind", "straight-on", "from_side", "profile", "looking_back"},
+    contrarias = {"profile": {"from_behind", "straight-on", "from_side", "profile", "looking_back",
+                              "from_above", "from_below", "from_directly_below", "from_directly_above",
+                              "low_angle", "high_angle", "extreme_low_angle", "bird's_eye_view", "worm's_eye_view"},
                   # una pose que ya dice cómo van las piernas o los brazos no recibe las de «acostada» o «estirándose»
                   "legs_stretched_out": doblada, "whole_body_horizontal": doblada, "legs_together": doblada,
                   "both_arms_stretched_overhead": {"arms_at_sides", "hands_on_own_thighs", "holding_legs", "waving"},

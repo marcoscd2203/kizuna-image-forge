@@ -107,12 +107,58 @@ def chosen(character_text, fichas, prompt_of):
     return [entry for entry, _ in found if any(entry is other for other in kept)]
 
 
+# Composición global. Solo etiquetas completas para conservar, por ejemplo,
+# «reading manga», «window frame», «grid pattern» y «acoustic panels».
+LAYOUT = REPEATS | {
+    "comic", "comic page", "comic strip", "comic panels", "manga", "manga page",
+    "manga panels", "4koma", "4-koma", "yonkoma", "panels", "multiple panels",
+    "panel layout", "panel borders", "split view", "split-screen", "split image",
+    "collage", "montage", "grid", "image grid", "photo grid", "contact sheet",
+    "diptych", "triptych", "inset", "inset panel", "zoom layer", "zoomed inset",
+    "character turnaround", "model sheet", "expression chart", "multiple angles",
+    "multiple shots", "multiple frames", "duplicate character", "same character twice",
+}
+LAYOUT_NEGATIVE = ("comic", "4koma", "multiple panels", "image grid", "collage",
+                   "zoom layer", "inset", "reference sheet", "duplicate character")
+
+
+def single_composition(positive, negative):
+    """Último control en el grafo, después de los ajustes de estilo y de la ficha."""
+    parts, keys = [], set()
+    for part in split(positive):
+        key = bare(part)
+        if key in LAYOUT or (COUNT.fullmatch(key) or key == "solo") and key in keys:
+            continue
+        parts.append(part)
+        keys.add(key)
+    alone = people(keys) == 1 or ("solo" in keys and people(keys) is None)
+    # Turbo con CFG 1 solo recibe la indicación positiva. Una escena de grupo
+    # comparte el encuadre sin cambiar la cantidad ni la pose de cada persona.
+    anchor = "one person in a single continuous scene" if alone else "one continuous scene"
+    if anchor not in keys:
+        at = max((i + 1 for i, part in enumerate(parts)
+                  if COUNT.fullmatch(bare(part)) or bare(part) == "solo"), default=0)
+        parts.insert(at, anchor)
+    negatives = split(negative)
+    have = {bare(part) for part in negatives}
+    negatives.extend(tag for tag in (*NEGATIVE_ALWAYS, *LAYOUT_NEGATIVE) if tag not in have)
+    return ", ".join(parts), ", ".join(negatives)
+
+
 def no_clones(positive, negative, genders=(), natural=False):
     """genders: girl/boy/other de cada personaje elegido; completa la cantidad si el prompt no la trae.
 
     natural: el modelo entiende frases (Anima): con varias personas se aclara que cada una tiene su propio cuerpo.
     """
-    parts = split(positive)
+    # Una misma cuenta repetida por ficha y escena no significa otra persona.
+    parts, seen_counts = [], set()
+    for part in split(positive):
+        key = bare(part)
+        if COUNT.fullmatch(key):
+            if key in seen_counts:
+                continue
+            seen_counts.add(key)
+        parts.append(part)
     keys = [bare(part) for part in parts]
     count = people(keys)
     clamped = False
