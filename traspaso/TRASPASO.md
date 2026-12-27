@@ -6,7 +6,10 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 
 ## 0. Última: 26/12/2026, 21:05 · cambio de cuenta. 1.6.261 + APK 2.90 instaladas, sin publicar
 
-**Empezar por la primera sección de PENDIENTES («CAMBIO DE CUENTA»):** tiene lo que está entrenando, los pasos en orden y los comandos. Ani se está reentrenando y después va Yuki (Animates), con imágenes curadas a mano.
+**Empezar por la primera sección de PENDIENTES («CAMBIO DE CUENTA»).** Ani y Yuki (Animates) ya están terminadas, con la ficha corregida y las imágenes enviadas. Queda el respaldo en D: y lo de abajo.
+
+- **Programado y sin instalar (commits `da92338` a `bf7bdb2`):** al reentrenar manda la ficha corregida a mano; antes del segundo intento se refuerzan las prendas que faltan (24 s en lugar de unos 6 minutos); no se repite por una muestra a contraluz; los accesorios inventados van al negativo; el vendaje de color es parte del traje.
+- **En medición:** menos pasos por personaje (`build/menos_pasos.py`, con Osaka Shizuku). Se activa solo si no pierde fidelidad.
 
 - 1.6.261: el entrenador no toma datos de otro personaje de AniList, no pone adornos sin respaldo, suma la ropa que la gente etiqueta y separa el traje de playa; prepara más rápido. APK 2.90: gasta mucho menos quieta en pantalla.
 - 1.6.260: los reentrenos apartan imágenes de otro personaje, busca en varias wikis e instala la APK por depuración inalámbrica (opcional, sin más trabajo por decisión del usuario).

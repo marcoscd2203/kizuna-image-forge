@@ -4,7 +4,7 @@
 ## 26-12-2026, 21:05 · CAMBIO DE CUENTA: qué está en marcha y cómo seguir
 **Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`.** Todo commiteado y SIN subir (GitHub: v1.6.257; publicar o subir a main necesita un OK nuevo del usuario). En la PC: **1.6.261 + APK 2.90 instaladas** a las 20:59, 160 fichas verificadas.
 
-**En marcha:** Ani se está reentrenando (`datos\entrenamientos\20261226-210009-Ani`, 750 pasos). Sigue sola dentro del programa aunque se cierre Claude.
+**Estado a las 21:45:** Ani y Yuki terminadas y con su ficha corregida (pasos 1 a 5 hechos). Falta el respaldo en D: (paso 6), la comparación de menos pasos, la suite completa y compilar e instalar la próxima versión.
 
 **Pasos, en orden:**
 1. `python -X utf8 build/cola.py` (0 = libre, 3 = ocupado). Cuando termine Ani, mirar `muestra.png`, `retrato.png` y las `prueba-*.png` **contra las láminas** `referencia-usuario-*` de `datos\datasets\Ani`. El CCIP bajo no alcanza: el usuario rechazó la anterior con 0,037. Tiene que verse: vestido negro sin hombros, corsé con ojales, cinturón de hebilla dorada, cuello alto de encaje atado, cintas cruzadas en los brazos, guantes negros, liga de encaje, media negra en una pierna y de red en la otra con moños. Sin cadena, cruces, collar con hebilla ni breteles.
@@ -27,9 +27,9 @@
 - [ ] Personalidad y rutina de las fichas viejas: revisar `build/perf4.json` antes de guardar.
 - [ ] Ver en el registro si los teléfonos instalaron la 2.90 sin fallas.
 
-- [x] (programado, sin instalar) `reforzar_y_medir`: antes del segundo intento (unos 6 minutos) rehace la muestra con las prendas que faltan reforzadas; si alcanza, no entrena más. FALTA probarlo en la placa con una LoRA real.
+- [x] (programado, sin instalar) `reforzar_y_medir`: antes del segundo intento (unos 6 minutos) rehace la muestra con las prendas que faltan reforzadas; si alcanza, no entrena más. Probado en la placa con el primer intento de Ani: 24 s, ropa 50 % → 60 %, aparecen la hebilla dorada y la cinta del brazo, y no hizo falta el segundo intento (`build/prueba_refuerzo.py`).
 - [x] Ani lista **sin reentrenar** (pedido del usuario): fuerza 0,70, hebilla dorada, cintas en los dos brazos, botines (figura oficial de Gatebox) y rutina. Ficha buena en `build/fichas-buenas-ani-yuki.json`. Probador: `build/probar_fichas.py`.
-- [ ] Yuki entrenando desde las 21:24 con la lámina oficial de 4096 px de su X (`20261226-212409-Yuki-Animates`), sin la foto de playa. Al terminar: reponer ficha, comparar y ajustar.
+- [x] **Yuki lista** (`20261226-212409-Yuki-Animates`, 700 pasos sin segundo intento): CCIP 0,020 (antes 0,053). Fuerza 0,70, trenza fina por delante, vendaje en un antebrazo, hebilla plateada y «Playa» como traje alternativo. Imágenes ya enviadas. Ficha buena en `build/fichas-buenas-ani-yuki.json`; copia previa `personajes.json.antes-yuki-ficha-20261226b`.
 
 **Hecho hoy en la 1.6.261:** `es_el_mismo` (medidas.py, AniList devolvía a otro personaje), `adornos_sin_respaldo`, `prendas_a_mano` y el traje de playa aparte (entrenar_lora.py, `pruebas/test_adornos_sin_respaldo.py`), modelos en la placa y descargas adelantadas.
 
