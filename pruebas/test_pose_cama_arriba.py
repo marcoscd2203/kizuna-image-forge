@@ -43,6 +43,11 @@ class PoseCama(unittest.TestCase):
                 self.assertIn("holding feet", n)
                 self.assertIn("grabbing ankles", n)
                 self.assertEqual("feet flat on the mattress" in p, pose==baja)
+                if pose == baja:
+                    self.assertNotIn("knees up", p)
+                    self.assertIn("knees wide apart", p)
+                    self.assertIn("raised feet", n)
+                    self.assertIn("knees together", n)
                 self.assertNotIn("arms at sides",p)
 
     def test_sorteo_y_elecciones(self):

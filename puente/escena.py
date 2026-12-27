@@ -1934,6 +1934,10 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if lora_bias and ("fondo" in selected or "contexto" in selected):
         negative_tags += [f"({tag}:{SPRITE_WEIGHT})" for tag in lora_bias
                           if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
+    if en_cama and "reclining butterfly stretch" in selected.get("pose", ""):
+        have = {to_tag(tag) for tag in negative_tags} | asked
+        negative_tags += [tag for tag in ("legs up", "raised feet", "knees together")
+                          if to_tag(tag) not in have]
     if en_cama and tag_set(selected.get("pose", "")) & {"hands_on_own_thighs", "hands_on_own_knees"}:
         have = {to_tag(tag) for tag in negative_tags} | asked
         negative_tags += [tag for tag in ("holding feet", "grabbing ankles", "hands on shins")
