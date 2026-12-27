@@ -16,7 +16,7 @@ sostener sosteniendo|estirar estirando|sonreir sonriendo|reir riendo|pensar pens
 lavar lavando|barrer barriendo|regar regando|peinar peinando|patinar patinando|meditar meditando|festejar festejando
 trepar trepando|flotar flotando|posar posando|temblar temblando|soplar soplando|levantar levantando|tapar tapando|atar atando|fumar fumando|estornudar estornudando|apuntar apuntando
 disparar disparando|acariciar acariciando|gatear gateando|maquillar maquillando
-tirar tirando|lanzar lanzando|colgar colgando|arreglar arreglando|acomodar acomodando|abrir abriendo|cerrar cerrando|subir subiendo|bajar bajando
+sacudir sacudiendo|patear pateando|armar armando|pasear paseando|apoyar apoyando|revolver revolviendo|tirar tirando|lanzar lanzando|colgar colgando|arreglar arreglando|acomodar acomodando|abrir abriendo|cerrar cerrando|subir subiendo|bajar bajando
 buscar buscando|cortar cortando|servir sirviendo|girar girando|esconder escondiendo|espiar espiando|empujar empujando|tropezar tropezando
 caer cayendo|mostrar mostrando|morder mordiendo|secar secando|comprar comprando|coser cosiendo|tejer tejiendo|planchar planchando
 pescar pescando|remar remando|surfear surfeando|bucear buceando|escalar escalando|aplaudir aplaudiendo|oler oliendo|ofrecer ofreciendo""".replace("\n", "|").split("|"):
@@ -26,7 +26,7 @@ IRREGULARES = {
     "leyendo": "lee lea leela", "durmiendo": "duerme duerma dormi dormite", "volando": "vuela vuele", "jugando": "juega juegue",
     "tirando": "tirandole", "colgando": "cuelgue", "sirviendo": "sirve sirva", "cayendo": "cae caiga caigan", "mostrando": "muestre",
     "mordiendo": "muerde muerda", "oliendo": "huele huela", "ofreciendo": "ofrezca", "cerrando": "cierra", "tropezando": "tropieza tropiece",
-    "subida": "subite subila subirse", "sosteniendo": "sostiene sostenga sostene", "sonriendo": "sonrie sonria sonrei", "riendo": "rie ria",
+    "subida": "subite subila subirse", "apoyando": "apoyandose", "sosteniendo": "sostiene sostenga sostene", "sonriendo": "sonrie sonria sonrei", "riendo": "rie ria",
     "pensando": "piensa piense", "regando": "riega riegue", "temblando": "tiembla tiemble", "rezando": "reza rece",
     "tomando": "tomate", "abrazando": "abrace", "bostezando": "bostece", "tocando": "toque", "sentada": "siente sentate sentala sentarse sentar",
     "acostada": "acueste acuesta acostate acostala acostarse acostar", "arrodillada": "arrodille arrodilla arrodillate arrodillarse",
@@ -399,6 +399,35 @@ arriba de un muro|parada en un muro|parada arriba de un muro|subida a un muro|tr
 sacudiendo la nieve del pelo|sacudiendose la nieve del pelo|sacudiendo el pelo|sacudiendose el pelo ; pose ; hands in own hair, snow on hair, snowflakes, messy hair
 probando un sombrero|probandose un sombrero|probando sombreros ; pose ; trying on clothes, hat, hand on headwear
 muro|un muro|paredon ; fondo ; stone wall
+paseando al perro|sacando a pasear al perro|paseando a un perro|paseando un perro ; pose ; walking, dog, leash, holding leash
+paseando ; pose ; walking
+menton en las manos|apoyando el menton en las manos|apoyando el menton en la mano|menton apoyado en las manos|cara apoyada en las manos ; pose ; head rest, hands on own cheeks
+ascensor|en un ascensor|en el ascensor ; fondo ; elevator, indoors
+ojo tapado|un ojo tapado|tapandose un ojo|tapando un ojo|un ojo tapado con la mano|ojo tapado con la mano|tapandose un ojo con la mano ; pose ; covering one eye, hand over eye
+tapada|tapado con ; pose ; covered
+tapada hasta la nariz|tapada hasta la nariz con la bufanda|bufanda hasta la nariz|tapandose la nariz con la bufanda ; ropa ; scarf, scarf over mouth, covered mouth
+ojeras ; cara ; bags under eyes, tired
+mirando la mano|mirandose la mano|mirando las manos|mirandose las manos ; pose ; looking at hand, own hand raised
+mano en el bolsillo|una mano en el bolsillo|con una mano en el bolsillo ; pose ; hand in pocket
+lleno de gente|llena de gente|lleno|repleto de gente ; fondo ; crowd, people
+ventilador|un ventilador ; pose ; electric fan
+discurso|dando un discurso|dando una charla ; pose ; giving a speech, podium, open mouth
+brazos para adelante|los brazos para adelante|estirando los brazos para adelante|brazos hacia adelante|estirando los brazos hacia adelante ; pose ; outstretched arms, reaching towards viewer
+apoyada en el hombro|sobre el hombro|al hombro ; pose ; over shoulder
+espada en el hombro|una espada en el hombro|espada apoyada en el hombro|una espada apoyada en el hombro|espada al hombro|una espada al hombro ; pose ; sword over shoulder, holding sword, sword, over shoulder
+secando las lagrimas|secandose las lagrimas ; cara ; wiping tears, tears
+mirada perdida|la mirada perdida ; cara ; empty eyes, looking afar
+pateando ; pose ; kicking
+pateando una pelota ; pose ; kicking, ball
+armando ; pose ; building
+armando un muneco de nieve ; pose ; snowman, snow, crouching
+torre de cartas|una torre de cartas|castillo de cartas ; pose ; house of cards, playing card
+comiendose las unas|mordiendose las unas|mordiendo las unas|comiendo las unas ; pose ; nail biting, finger to mouth
+al reves en una silla|sentada al reves en una silla|sentada al reves ; pose ; sitting, sitting backwards, chair, arms on chair back
+levantando a un gato|levantando un gato ; pose ; holding cat, cat, holding animal, arms up
+luna llena|la luna llena|mirando la luna llena ; fondo ; full moon, looking up
+en el techo de una casa|techo de una casa ; fondo ; rooftop, house
+al costado de la pileta|al borde de la pileta ; fondo ; poolside, pool
 mejillas infladas|las mejillas infladas|cachetes inflados|inflando los cachetes|inflando las mejillas ; cara ; puffed cheeks, pout
 equilibrio|haciendo equilibrio|equilibrio en una pierna|haciendo equilibrio en una pierna|en una pierna|parada en una pierna|en un pie ; pose ; standing on one leg, leg up, outstretched arms
 algodon de azucar|un algodon de azucar ; pose ; cotton candy

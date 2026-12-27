@@ -3636,6 +3636,20 @@ def candidatas(maxima):
     return serie or [round(maxima, 2)]
 
 
+def marco_blanco(pixeles):
+    """¿La escena salió pegada sobre papel blanco? Dos esquinas o más en blanco puro con el centro dibujado: marco,
+    franja arriba o borde recortado. Con la fuerza al máximo, Ayumu lo hacía en varias de sus pruebas."""
+    a = np.asarray(pixeles)[..., :3].astype(np.float32)
+    if a.max() <= 1.0:
+        a = a * 255
+    alto, ancho = a.shape[:2]
+    y, x = max(2, alto // 150), max(2, ancho // 100)
+    blanco = a.min(-1) > 246
+    esquinas = sum(float(z.mean()) > 0.97 for z in (blanco[:y, :x], blanco[:y, -x:], blanco[-y:, :x], blanco[-y:, -x:]))
+    centro = float(blanco[alto // 6:-alto // 6, ancho // 6:-ancho // 6].mean())
+    return esquinas >= 2 and centro < 0.35
+
+
 @contextlib.contextmanager
 def pintar_rapido():
     """Las muestras en fp16, como genera el programa en las RTX: 2,71 pasos por segundo contra 2,05 (medido el 23-12-2026).
@@ -3816,6 +3830,8 @@ def _generar_muestra(o, destino):
         libres = [0.0, *(plano(x)[0] for x in imagenes_juntas(0.0, range(1, len(ESCENAS))))]
 
         def fondo_impuesto(e, pixeles):
+            if e and marco_blanco(pixeles):   # el aula o la calle con el marco blanco de las láminas (Ayumu, 27-12-2026)
+                return 1.0
             return max(0.0, plano(pixeles)[0] - libres[e] - FONDO_IMPUESTO) if e else 0.0
 
         minimas = imagenes_juntas(serie[-1], range(len(ESCENAS)))

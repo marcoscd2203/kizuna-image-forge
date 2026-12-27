@@ -51,3 +51,22 @@ def test_tejer_una_bufanda_no_es_ponersela():
 def test_gato_callejero_no_cambia_la_ropa():
     pos = r.refine("dándole de comer a un gato callejero en la vereda", "anima", [], web=False)["positivo"]
     assert "feeding" in pos and "streetwear" not in pos
+
+
+def test_mirar_para_otro_lado_gira_la_cabeza():
+    pos = o.cumplir("1girl, (looking away:1.4)", "1girl")
+    assert "(profile:1.1)" in pos
+    assert "profile" not in o.cumplir("1girl, from behind, (looking away:1.4)", "1girl")
+
+
+def test_parada_en_un_muro_se_ve_entera():
+    pos = r.refine("haciendo equilibrio en una pierna arriba de un muro", "anima", [], web=False)["positivo"]
+    pos = o.cumplir(pos, "")
+    assert "(full body:1.4)" in pos and "brick wall under her shoes" in pos and "one knee raised" in pos
+
+
+def test_las_poses_de_cama_no_se_contradicen():
+    for nombre in e.ESTIRAMIENTOS_CAMA:
+        pos, _ = e.condition_scene("1girl, solo, adult", "", {"pose": nombre}, 5, family="anima")
+        pos = o.cumplir(pos, "1girl, solo, adult")
+        assert "legs stretched out" not in pos and "overhead" not in pos and "arms up" not in pos, pos

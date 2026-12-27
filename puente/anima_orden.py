@@ -71,7 +71,7 @@ CUERPO = {
     "taking_a_picture": "holding camera, camera in front of her face",
     "blowing_kiss": "one hand near her puckered lips",
     "standing_on_one_leg": "~balancing on one foot, ~one knee raised high, both arms stretched out to the sides",
-    "standing_on_wall": "~standing on top of a low wall, ~feet on the wall edge, sky behind her",
+    "standing_on_wall": "~full body:1.4, ~top of a brick wall under her shoes:1.3, sky, ~wide shot:1.1",
     "throwing": "one arm swung forward, dynamic pose, ~wide stance",
     "pouring": "tilting a teapot over a cup, looking down",
     "hands_in_own_hair": "both hands raised to her head, fingers running through her hair, head tilt",
@@ -88,8 +88,8 @@ CUERPO = {
     "petting": "one hand stroking the animal's head",
 }
 CARA = {
-    "looking_away": "averting eyes, sideways glance, face turned away from the viewer, pupils at the corner of her eyes",
-    "looking_to_the_side": "averting eyes, sideways glance, face turned to the side",
+    "looking_away": "profile:1.1, averting eyes, sideways glance, face turned away from the viewer, pupils at the corner of her eyes",
+    "looking_to_the_side": "profile:1.1, averting eyes, sideways glance, face turned to the side",
     "looking_up": "chin up, eyes looking upward",
     "looking_down": "head lowered, eyes looking downward",
     "looking_back": "head turned over her shoulder",
@@ -148,9 +148,15 @@ def cumplir(positivo, texto_personaje, tope=3):
     hay = {_pelada(p) for p in partes}
     cerca = bool(hay & CERCA)
     quieta = bool({_clave(p) for p in hay} & QUIETAS or hay & QUIETAS)
-    contrarias = {"on_back": {"on_stomach", "on_side", "lying_on_stomach", "lying_on_side"}, "back_and_head_resting_on_the_ground": {
+    doblada = {"knees_up", "legs_up", "bent_legs", "bent_knees", "crossed_legs", "fetal_position", "legs_apart", "feet_up"}
+    contrarias = {"profile": {"from_behind", "straight-on", "from_side", "profile", "looking_back"},
+                  # una pose que ya dice cómo van las piernas o los brazos no recibe las de «acostada» o «estirándose»
+                  "legs_stretched_out": doblada, "whole_body_horizontal": doblada, "legs_together": doblada,
+                  "both_arms_stretched_overhead": {"arms_at_sides", "hands_on_own_thighs", "holding_legs", "waving"},
+                  "arched_back": {"on_back"}, "full_body": {"wide_shot"},
+                  "on_back": {"on_stomach", "on_side", "lying_on_stomach", "lying_on_side"}, "back_and_head_resting_on_the_ground": {
                       "on_stomach", "on_side", "lying_on_stomach", "lying_on_side"}, "open_mouth": {"closed_mouth"}, "closed_eyes": {"looking_at_viewer", "one_eye_closed"},
-                  "closed_mouth": {"open_mouth"}, "averted_eyes": {"looking_at_viewer"}, "arms_up": {"holding_umbrella", "arms_behind_back"}}
+                  "closed_mouth": {"open_mouth"}, "averted_eyes": {"looking_at_viewer"}, "arms_up": {"holding_umbrella", "arms_behind_back", "arms_at_sides", "hands_on_own_thighs", "waving"}}
     salida, vistas = [], {"cuerpo": 0, "cara": 0}
     for parte in partes:
         tag = _pelada(parte)
@@ -164,6 +170,7 @@ def cumplir(positivo, texto_personaje, tope=3):
         salida.append(parte if peso and float(peso[1]) >= PESO else f"({re.sub(r'^[(]+|(?::[0-9.]+)?[)]+$', '', parte.strip())}:{PESO})")
         for trozo in (CUERPO if donde == "cuerpo" else CARA)[clave].split(", "):
             piernas, trozo = trozo.startswith("~"), trozo.lstrip("~")
+            trozo, _, propio = trozo.partition(":")   # «profile:1.1»: con su propio peso
             k = to_tag(trozo)
             if k in hay or piernas and (cerca or quieta and clave not in QUIETAS and clave not in ("hugging_own_legs", "motorcycle",
                                         "riding_bicycle", "horseback_riding", "crouching")) or contrarias.get(k, set()) & hay:
@@ -171,7 +178,7 @@ def cumplir(positivo, texto_personaje, tope=3):
             if cerca and k in ("dynamic_pose", "arms_up") and clave != "arms_up":
                 continue
             hay.add(k)
-            salida.append(f"({trozo}:1.2)" if len(trozo.split()) < 7 else trozo)
+            salida.append(f"({trozo}:{propio or 1.2})" if len(trozo.split()) < 7 else trozo)
     return ", ".join(salida)
 
 
