@@ -1305,6 +1305,56 @@ REFUERZOS_ROPA = 4      # cuántas prendas faltantes se refuerzan como mucho
 PESO_FALTANTE = 1.2     # con Anima Turbo (cfg 1) el negativo no actúa: lo que falta se pide más fuerte en el positivo
 
 
+# Accesorios que se reconocen solos: el arte oficial los tiene o no los tiene. Las prendas grandes no van: el etiquetador
+# llama «skirt» a la parte de abajo de un vestido y eso no es una prenda de más. El calzado tampoco: casi nunca entra.
+ACCESORIO = re.compile(r"(?:^|_)(cross|earrings?|necklace|pendant|chain|bracelet|brooch|collar|belt|buckle|necktie|bowtie|ascot|scarf|"
+                       r"hat|cap|beret|crown|tiara|headband|headdress|gloves|cape|glasses|eyepatch|mask|bell|armband|wristwatch)$")
+SOBRA_MUESTRA, SOBRA_DISENO = 0.5, 0.15   # se ve claro en la muestra y en ninguna lámina, ni dudoso
+
+
+def prendas_de_mas(vistas, laminas, escritas):
+    """Los accesorios de la muestra que ninguna lámina tiene. vistas: {etiqueta: certeza} en la muestra; laminas: lo mismo de
+    cada lámina, sin piso; escritas: las etiquetas de sus descripciones. Se compara el accesorio sin su color."""
+    def cual(t):
+        hallado = ACCESORIO.search(t) if "hair" not in t else None
+        return hallado and hallado[1].rstrip("s")
+    en_diseno = {cual(t) for t in escritas} | {cual(t) for l in laminas for t, p in l.items() if p > SOBRA_DISENO}
+    return sorted(t for t, p in vistas.items() if p >= SOBRA_MUESTRA and cual(t) and cual(t) not in en_diseno)
+
+
+def anotar_sobrantes(o, trabajo, resultado):
+    """Lo que la LoRA inventó: a Ani (26-12-2026) le puso cadena, cruces y un collar con hebilla, y CCIP la dio por fiel
+    (0,037). Va al negativo de la ropa de la ficha y a las notas del entrenamiento."""
+    refs = [m for m in dict.fromkeys([*getattr(o, "referencias_oficiales", []), *getattr(o, "referencias_fieles", [])])
+            if m.is_file()][:8]
+    muestra = trabajo / "muestra.png"
+    if not refs or not muestra.is_file():
+        return
+    try:
+        import numpy as np
+        wd = etiquetador_wd(o)
+
+        def mirar(imagen):
+            return {clave(n): float(p) for n, c, p in zip(wd.nombres, wd.categorias, wd.probabilidades(np.array(imagen_rgb(imagen))))
+                    if c == 0 and ACCESORIO.search(clave(n))}
+        vistas = mirar(muestra)
+        laminas = [mirar(m) for m in refs] if any(p >= SOBRA_MUESTRA for p in vistas.values()) else []
+        del wd
+        gc.collect()
+    except Exception as error:  # noqa: BLE001
+        print(f"Sin buscar prendas de más: {error}", flush=True)
+        return
+    escritas = {clave(t) for m in refs for t in descripcion(m, o.disparador, o.base_texto).split(",")} | {clave(t) for t in o.etiquetas}
+    sobran = prendas_de_mas(vistas, laminas, escritas)
+    resultado.pop("sobran", None)
+    if not sobran:
+        return
+    resultado["sobran"] = sobran
+    resultado["ropa_negativo"] = list(dict.fromkeys([*(resultado.get("ropa_negativo") or []), *sobran]))
+    o.notas.append(f"La muestra trae algo que el diseño original no tiene: {', '.join(sobran)}. Va al negativo de la ropa.")
+    print(o.notas[-1], flush=True)
+
+
 def ropa_con_peso(o, ropa):
     """Las prendas con el refuerzo que ya se probó en la muestra (reforzar_y_medir)."""
     peso = getattr(o, "ropa_peso", None) or ()
@@ -3888,6 +3938,7 @@ def una_vuelta(o, trabajo):
         autocontrol(o, trabajo, resultado)
         if not es_wai(o):
             contra_anterior(o, trabajo, resultado)
+        anotar_sobrantes(o, trabajo, resultado)   # sobre la muestra que quedó
     return resultado
 
 

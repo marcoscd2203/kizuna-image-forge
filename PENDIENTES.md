@@ -18,7 +18,7 @@
 
 **Falta programar (próxima versión):**
 - [x] (programado y probado, sin instalar: `ficha_corregida`) Un reentreno no tiene que pisar una ficha mejor: a la de Yuki le puso `bikini` y `cleavage` y le sacó la trenza (rama `intacta` de `windows/entrenamiento.py`, cerca de la línea 3316). Pedido del usuario: manda la ficha existente.
-- [ ] El autocontrol tiene que mirar las prendas que sobran o faltan contra la lámina, no solo CCIP.
+- [x] (programado, sin instalar) El autocontrol mira las prendas que faltan (`reforzar_y_medir`) y las que sobran (`anotar_sobrantes`) contra la lámina. Con casos reales del 26-12: en la Ani rechazada encuentra «chain, cross»; en Ani nueva, Shizuku, Kei y Yuki, ninguna falsa alarma.
 - [ ] Buscar solo en las cuentas y tiendas oficiales de la obra (App Store y Google Play), recortando los carteles.
 - [x] (programado, sin instalar) Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).
 - [ ] Completar la ropa de la ficha si el diseño aprendido trae más y no contradice (Shizuku).
