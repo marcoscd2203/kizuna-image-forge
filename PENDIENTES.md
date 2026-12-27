@@ -1,5 +1,9 @@
 # Pendientes de desarrollo
 
+## 27/12/2026 · Escena
+
+- [x] 1.6.280 instalada en segundo plano el 27/12/2026. Código `340bd36` en `build/kif268`. «Acostada...» recupera el gesto de la mano con Lencería sensual, incluidos los 19 diseños y la opción aleatoria. Se comprobó el prompt final sin reintroducir la falda del uniforme. 121 pruebas aprobadas, una omitida. Pendiente la validación visual. Setup local sin publicar.
+
 ## 27/12/2026 · Nueva compilación
 
 - [x] 1.6.279 instalada el 27/12/2026 en segundo plano. Recompilación de 1.6.278 con las mismas mejoras contra duplicados y viñetas, sin cambios de lógica. Código `abbd669` en `build/kif268`. Pasaron 30 pruebas. Queda pendiente la validación visual. Setup local sin publicar.
