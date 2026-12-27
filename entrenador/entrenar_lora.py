@@ -1126,6 +1126,7 @@ def firma_traje(pixeles):
 
 
 DETALLES_FIEL = 0.9       # de 0 a 1; el mismo personaje: 0,94 o más con su diseño, 0,89 o menos con otra ropa
+ROPA_ENTERA = 0.95        # con todas las prendas en su color, un traje corrido es la luz de la escena
 FIDELIDAD_ALTA, TRAJE_CASI_FIEL = 0.05, 8.0   # con esto y lo demás bien, no hace falta el segundo intento
 PROPORCION_FIEL = 0.15    # cuánto puede cambiar el alto del cuerpo medido en caras
 
@@ -1304,10 +1305,54 @@ REFUERZOS_ROPA = 4      # cuántas prendas faltantes se refuerzan como mucho
 PESO_FALTANTE = 1.2     # con Anima Turbo (cfg 1) el negativo no actúa: lo que falta se pide más fuerte en el positivo
 
 
+def ropa_con_peso(o, ropa):
+    """Las prendas con el refuerzo que ya se probó en la muestra (reforzar_y_medir)."""
+    peso = getattr(o, "ropa_peso", None) or ()
+    return [f"({t}:{PESO_FALTANTE})" if clave(t) in peso and "(" not in t else t for t in ropa]
+
+
+def reforzar_y_medir(o, trabajo, resultado, medidas):
+    """Antes de gastar un segundo intento (unos 6 minutos): la misma LoRA, la misma semilla y las prendas que faltaban
+    reforzadas, como las va a pedir la ficha. A Ani (26-12-2026) le faltaban el cinturón, la hebilla y el encaje, y salieron
+    con solo pedirlos más fuerte. Devuelve las medidas nuevas si la muestra queda mejor; si no, todo vuelve a como estaba."""
+    import shutil
+    faltan = {clave(t) for t in getattr(o, "faltan", None) or []}
+    muestra = trabajo / "muestra.png"
+    if not faltan or es_wai(o) or not resultado.get("fuerza") or not muestra.is_file():
+        return None
+    antes = trabajo / "muestra-sin-refuerzo.png"
+    paleta, mejor = getattr(o, "paleta", None), None
+    try:
+        shutil.copy2(muestra, antes)
+        fase("muestra", .5, "Reforzando las prendas que faltan")
+        prueba = copy.copy(o)
+        prueba.ropa_peso, prueba.una_sola, prueba.notas = faltan, resultado["fuerza"], []
+        generar_muestra(prueba, muestra)
+        nuevas = fidelidad(prueba, trabajo), cobertura_ropa(prueba, trabajo), diseno_muestra(prueba, trabajo)
+        if nuevas[0] is not None and not que_pierde(nuevas, medidas) \
+                and puntaje_fiel(*nuevas[:2], nuevas[2] if medidas[2] else None) \
+                < puntaje_fiel(*medidas[:2], medidas[2] if nuevas[2] else None):
+            mejor = nuevas
+    except Exception:  # noqa: BLE001 — es un atajo: si falla, sigue el segundo intento de siempre
+        logging.exception("No se pudo probar la muestra con las prendas reforzadas")
+    if mejor is None:
+        if antes.is_file():
+            shutil.copy2(antes, muestra)
+        o.faltan, o.paleta = sorted(faltan), paleta
+        print("Reforzar las prendas que faltan no mejoró la muestra.", flush=True)
+        return None
+    o.ropa_peso, o.faltan, o.paleta = faltan, prueba.faltan, prueba.paleta
+    resultado["prompt_muestra"] = prompt_muestra(o)
+    o.notas.append(f"Con {', '.join(sorted(faltan))} reforzado, la muestra trae más del traje"
+                   + (f" ({round(medidas[1] * 100)} % → {round(mejor[1] * 100)} %)." if None not in (medidas[1], mejor[1]) else "."))
+    print(o.notas[-1], flush=True)
+    return mejor
+
+
 def anotar_faltantes(o, resultado):
     """Las prendas del arte oficial que la muestra no dibujó van con peso en la ropa de la ficha (pedido del
     22-12-2026: «que el peso de los trajes sea mayor, mucho más acercado al arte original»)."""
-    faltan = {clave(t) for t in getattr(o, "faltan", None) or []}
+    faltan = {clave(t) for t in getattr(o, "faltan", None) or []} | set(getattr(o, "ropa_peso", None) or ())
     if not faltan:
         resultado.pop("ropa_reforzada", None)
         return
@@ -1378,11 +1423,14 @@ def anotar_cuerpo(o, trabajo, resultado):
     resultado["negativo"] = ", ".join(negativo)
 
 
-def solo_falla_el_color(distancia, diseno):
+def solo_falla_el_color(distancia, diseno, ropa=None):
     """El segundo intento (unos 8 minutos) no corrige un color apenas corrido cuando todo lo demás ya es fiel: Ayame pasó de
-    7,8 a 8,0 y Alina Clover quedó como estaba. Ese color lo arregla la ficha (anotar_paleta), no más pasos."""
+    7,8 a 8,0 y Alina Clover quedó como estaba. Ese color lo arregla la ficha (anotar_paleta), no más pasos.
+    Si además el etiquetador ve todas las prendas, cada una con su color, la diferencia es la luz de la escena: Karuizawa
+    Kei, a contraluz, dio 13,1 con el 100 % de la ropa y el segundo intento la empeoró."""
     return bool(diseno and distancia <= FIDELIDAD_ALTA and diseno["detalles"] >= DETALLES_FIEL
-                and abs(diseno["proporcion"] or 0) <= PROPORCION_FIEL and TRAJE_FIEL < diseno["traje"] <= TRAJE_CASI_FIEL)
+                and abs(diseno["proporcion"] or 0) <= PROPORCION_FIEL and TRAJE_FIEL < diseno["traje"]
+                and (diseno["traje"] <= TRAJE_CASI_FIEL or ropa is not None and ropa >= ROPA_ENTERA))
 
 
 def autocontrol(o, trabajo, resultado):
@@ -1406,11 +1454,25 @@ def autocontrol(o, trabajo, resultado):
           + (f", ropa del diseño en la muestra: {round(ropa1 * 100)} %." if ropa1 is not None else "."), flush=True)
     if alcanza(o, primera, ropa1, diseno1) or o.sin_muestra or o.pasos >= PASOS_TOPE:
         return
-    if solo_falla_el_color(primera, diseno1):
+    if solo_falla_el_color(primera, diseno1, ropa1):
         o.notas.append(f"Sin segundo intento: solo el color del traje quedó apenas corrido ({diseno1['traje']}), y más pasos no lo "
                        "corrigen; lo ajusta la ficha.")
         print(o.notas[-1], flush=True)
         return
+    mejor = reforzar_y_medir(o, trabajo, resultado, (primera, ropa1, diseno1))
+    if mejor:
+        primera, ropa1, diseno1 = mejor
+        anotar_paleta(o, resultado)
+        anotar_faltantes(o, resultado)
+        resultado["fidelidad"] = primera
+        if ropa1 is not None:
+            resultado["ropa_fiel"] = ropa1
+        if diseno1:
+            resultado["diseno_fiel"] = diseno1
+        if alcanza(o, *mejor) or solo_falla_el_color(primera, diseno1, ropa1):
+            o.notas.append("Sin segundo intento: con esas prendas reforzadas en la ficha ya es fiel al diseño.")
+            print(o.notas[-1], flush=True)
+            return
     import shutil
     respaldo = trabajo / "intento-1"
     respaldo.mkdir(exist_ok=True)
@@ -3280,7 +3342,7 @@ def prompt_muestra(o, escena=ESCENAS[0]):
     rasgos, ropa = rasgos_y_ropa(o.etiquetas)
     # con el estilo del anime, como lo va a usar la ficha: calibrar y comparar sin él medía otro dibujo
     partes = ["masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador, *con_refuerzo(rasgos),
-              *getattr(o, "expresion", EXPRESION_POR_DEFECTO), escena.replace("{ropa}", ", ".join(ropa))]
+              *getattr(o, "expresion", EXPRESION_POR_DEFECTO), escena.replace("{ropa}", ", ".join(ropa_con_peso(o, ropa)))]
     return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
 
 
@@ -3326,7 +3388,7 @@ def prompt_retrato(o, variante=None):
     if variante is None:   # la misma pose para el mismo personaje: reentrenar no le cambia la cara del retrato
         variante = sum(map(ord, o.disparador)) % len(POSES_RETRATO)
     partes = ["masterpiece, best quality, score_7, safe, newest", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador,
-              *con_refuerzo(rasgos), *ropa, POSES_RETRATO[variante],
+              *con_refuerzo(rasgos), *ropa_con_peso(o, ropa), POSES_RETRATO[variante],
               ESTILO_RETRATO_ANIME if getattr(o, "estilo", "") else ESTILO_RETRATO, fondo_retrato(ropa)]
     return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
 

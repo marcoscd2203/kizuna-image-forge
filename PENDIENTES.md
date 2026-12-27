@@ -20,12 +20,16 @@
 - [x] (programado y probado, sin instalar: `ficha_corregida`) Un reentreno no tiene que pisar una ficha mejor: a la de Yuki le puso `bikini` y `cleavage` y le sacó la trenza (rama `intacta` de `windows/entrenamiento.py`, cerca de la línea 3316). Pedido del usuario: manda la ficha existente.
 - [ ] El autocontrol tiene que mirar las prendas que sobran o faltan contra la lámina, no solo CCIP.
 - [ ] Buscar solo en las cuentas y tiendas oficiales de la obra (App Store y Google Play), recortando los carteles.
-- [ ] Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).
+- [x] (programado, sin instalar) Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).
 - [ ] Completar la ropa de la ficha si el diseño aprendido trae más y no contradice (Shizuku).
 - [ ] Experimento `--suavizar 0.5` con Nia; activarlo solo si mejora.
 - [ ] «Agregar un traje» pierde los moños de los guantes.
 - [ ] Personalidad y rutina de las fichas viejas: revisar `build/perf4.json` antes de guardar.
 - [ ] Ver en el registro si los teléfonos instalaron la 2.90 sin fallas.
+
+- [x] (programado, sin instalar) `reforzar_y_medir`: antes del segundo intento (unos 6 minutos) rehace la muestra con las prendas que faltan reforzadas; si alcanza, no entrena más. FALTA probarlo en la placa con una LoRA real.
+- [x] Ani lista **sin reentrenar** (pedido del usuario): fuerza 0,70, hebilla dorada, cintas en los dos brazos, botines (figura oficial de Gatebox) y rutina. Ficha buena en `build/fichas-buenas-ani-yuki.json`. Probador: `build/probar_fichas.py`.
+- [ ] Yuki entrenando desde las 21:24 con la lámina oficial de 4096 px de su X (`20261226-212409-Yuki-Animates`), sin la foto de playa. Al terminar: reponer ficha, comparar y ajustar.
 
 **Hecho hoy en la 1.6.261:** `es_el_mismo` (medidas.py, AniList devolvía a otro personaje), `adornos_sin_respaldo`, `prendas_a_mano` y el traje de playa aparte (entrenar_lora.py, `pruebas/test_adornos_sin_respaldo.py`), modelos en la placa y descargas adelantadas.
 

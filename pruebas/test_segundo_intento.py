@@ -22,5 +22,10 @@ def test_solo_falla_el_color(nombre, distancia, detalles, traje, proporcion, sal
     assert e.solo_falla_el_color(distancia, {"detalles": detalles, "traje": traje, "proporcion": proporcion}) is salta
 
 
+@pytest.mark.parametrize("ropa,salta", [(1.0, True), (0.74, False), (None, False)])
+def test_a_contraluz_con_toda_la_ropa(ropa, salta):   # Karuizawa Kei, 26-12-2026: el segundo intento la empeoró
+    assert e.solo_falla_el_color(0.023, {"detalles": 0.94, "traje": 13.1, "proporcion": 0.03}, ropa) is salta
+
+
 def test_sin_diseno_medido():
     assert not e.solo_falla_el_color(0.01, None)
