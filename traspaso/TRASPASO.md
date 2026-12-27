@@ -4,7 +4,7 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026, 07:55 · 1.6.268 + APK 2.90 instaladas, sin publicar
+## 0. Última: 27/12/2026 · 1.6.269 + APK 2.90 instaladas; se publica en GitHub (la 1.6.268 ya está)
 
 - **Rama con lo último: `claude/version-1.6.268`** (`build/kif268`). Trae la 1.6.267 de Codex (límite de la LoRA con ropa de Escena ajena a los trajes de la ficha, alternativo 16) y sus poses para Anima Turbo.
 - **Poses:** `anima_orden._detalle` describe la variante concreta y `_clave` ya no toma un objeto del fondo por una acción. Las 2566 opciones de Escena llegan al prompt de Anima; con WAI, 221 se quedan sin sus palabras (sin revisar).

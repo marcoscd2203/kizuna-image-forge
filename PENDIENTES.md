@@ -5,7 +5,7 @@
 - [x] Ropa de Escena sin que vuelva el traje de la ficha (1.6.267, de Codex).
 - [ ] WAI: 221 opciones de Escena no llevan ninguna de sus palabras al prompt (`build/rsem.py`). Revisar cuáles pierden sentido.
 - [ ] Opciones con nombre distinto y prompt idéntico (por ejemplo «Cuerpo completo» y «Cuerpo entero»): `build/comparar.py`.
-- [ ] Publicar en GitHub cuando el usuario lo pida.
+- [x] 1.6.269: el estiramiento lateral dibujaba a veces un tercer brazo (pedía brazo arriba, mano en la cadera e inclinarse a la vez). Con la descripción nueva, 6 de 6 semillas bien (`build/brazo.py`). Publicación en GitHub pedida por el usuario: 1.6.268 hecha, 1.6.269 a continuación de este commit.
 
 ## 26-12-2026, 21:50 · 1.6.262 instalada (sin publicar) y Ayumu en marcha
 - **Instalada la 1.6.262** (21:48, 160 fichas intactas, suite completa: 406 pasaron). Trae todo lo «programado, sin instalar» de la sección de abajo y además:
