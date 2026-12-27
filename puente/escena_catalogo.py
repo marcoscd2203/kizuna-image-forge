@@ -806,6 +806,7 @@ CATALOG = {
         "Sentada en la cama con las piernas cruzadas": "sitting on bed, crossed legs",
         "Recostada contra la cabecera": "reclining against the headboard",
         "Acostada de lado en la cama": "lying on side in bed",
+        "Acostada en la cama con las piernas abiertas hacia arriba": "lying, on back, on bed, head resting on a pillow, both legs raised upward in a V shape, legs up, legs apart, stretching, arms resting at sides, bedsheet",
         "Acostada boca arriba": "lying on back",
         "Acostada de lado": "lying on side",
         "Arrodillada junto a la cama": "kneeling beside the bed",
