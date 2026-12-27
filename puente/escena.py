@@ -1536,6 +1536,12 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             if beaten:
                 gone |= {to_tag(phrase) for phrase in phrases}
         selected[key] = ", ".join(part for part in split(selected[key]) if to_tag(part) not in gone)
+    # En el estiramiento la postura de manos es un valor por defecto, no una orden contra lo escrito.
+    if pose_name == "Acostada en la cama con las piernas abiertas hacia arriba" and "pose" in selected:
+        gesto = re.compile(r"(?:^|_)(?:hands?|arms?|palms?|holding|waving|reaching|manos?|brazos?)(?:_|$)")
+        if any(gesto.search(t) for t in user):
+            defaults = {"arms_at_sides", "both_hands_resting_flat_on_the_mattress_beside_the_body", "palms_down"}
+            selected["pose"] = ", ".join(t for t in split(selected["pose"]) if to_tag(t) not in defaults)
     if rear_bed and user & REAR_BED_CLASH:
         # Escribiste otra postura en Crear («sitting», «standing»…): manda lo escrito y la pose en cuatro sale.
         rear_bed = False
