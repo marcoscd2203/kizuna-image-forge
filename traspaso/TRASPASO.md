@@ -6,7 +6,7 @@ perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PEND
 
 ## 0. Última: 27/12/2026 · 1.6.272: la conexión por internet no se reinicia sola
 
-- El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), sin publicar. APK 2.94 sin cambios.
+- El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), instalada el 27/12 a las 18:25, sin publicar. APK 2.94 sin cambios.
 
 ### Antes: 1.6.271 + APK 2.94: sin instalación por depuración inalámbrica
 
