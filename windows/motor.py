@@ -299,7 +299,7 @@ class MotorPage(Page):
             self.editor.load(None)
         online = self.studio.online
         self.models_empty.setText("Iniciá el motor para ver los modelos instalados." if not online else
-                                  "ComfyUI no tiene modelos de Anima ni checkpoints." if not models else "")
+                                  "ComfyUI no tiene modelos de Anima." if not models else "")
         self.models_empty.setVisible(not models)
         self.model_list.setVisible(bool(models))
         self.editor.setVisible(bool(models))
@@ -314,8 +314,8 @@ class MotorPage(Page):
             return
         anima = sum(lora_family(name) == "anima" for name in loras)
         sdxl = sum(lora_family(name) == "checkpoint" for name in loras)
-        self.lora_summary.setText(f"LoRA instaladas: {len(loras)} · {anima} para Anima · {sdxl} para "
-                                  f"WAI / Illustrious · {len(loras) - anima - sdxl} sin familia en el nombre.")
+        self.lora_summary.setText(f"LoRA instaladas: {len(loras)} · {anima} para Anima · {len(loras) - anima - sdxl} "
+                                  "sin familia en el nombre" + (f" · {sdxl} de SDXL, que no se usan." if sdxl else "."))
 
     # Registro ----------------------------------------------------------------------
     def read_log(self):

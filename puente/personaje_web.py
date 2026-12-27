@@ -265,7 +265,7 @@ def ficha(hallado):
     """El diseño con la forma de una ficha de la biblioteca, sin LoRA ni retrato."""
     return {"id": f"web-{hallado['etiqueta']}", "nombre": hallado["nombre"], "web": True,
             "positivo": con_espacios([hallado["persona"], "adult", *hallado["rasgos"]]), "ropa": con_espacios(hallado["ropa"]),
-            "danbooru": texto(hallado), "illustrious": texto(hallado), "negativo": "", "ropa_negativo": "", "trajes": "",
+            "danbooru": texto(hallado), "negativo": "", "ropa_negativo": "", "trajes": "",
             "loras": [], "notas": "", "retrato": ""}
 
 

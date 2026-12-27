@@ -13,7 +13,6 @@ class Studio(QObject):
     motor_changed = Signal(str)      # apagado, iniciando, administrado, externo, fallo
     models_changed = Signal(list)
     loras_changed = Signal(list)
-    controlnets_changed = Signal(list)
     image_ready = Signal(bytes, dict)
     job_finished = Signal(dict)
 
@@ -27,7 +26,6 @@ class Studio(QObject):
         self.online = False
         self.models = []
         self.loras = []
-        self.controlnets = []
         self.polling = False
         self.loading = False
         self.image_id = None
@@ -103,10 +101,9 @@ class Studio(QObject):
         if online and not self.online:
             self.load_catalog()
         if not online and self.online:
-            self.models, self.loras, self.controlnets = [], [], []
+            self.models, self.loras = [], []
             self.models_changed.emit([])
             self.loras_changed.emit([])
-            self.controlnets_changed.emit([])
         self.online = online
         self.state_changed.emit(data)
         identifier = job.get("id")
@@ -159,14 +156,8 @@ class Studio(QObject):
                 self.loras = data.get("loras", [])
                 self.loras_changed.emit(self.loras)
 
-        def controlnets(ok, data):
-            if ok:
-                self.controlnets = data.get("modelos", [])
-                self.controlnets_changed.emit(self.controlnets)
-
         self.request("/api/modelos", models)
         self.request("/api/loras", loras)
-        self.request("/api/controlnet", controlnets)
 
     def generate(self, body, done):
         self.request("/api/generar", lambda ok, data: (done(ok, data), self.poll()), body)
@@ -177,7 +168,3 @@ class Studio(QObject):
     def motor_action(self, name, body, done):
         self.request("/api/motor/" + name, lambda ok, data: (done(ok, data), self.poll()), body,
                      timeout=20_000)
-
-    def upload_control(self, data, done):
-        """Sube la imagen de referencia de ControlNet a ComfyUI a través del puente."""
-        self.request("/api/control/subir", done, raw=data, timeout=60_000)

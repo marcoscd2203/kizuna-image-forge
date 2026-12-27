@@ -63,7 +63,6 @@ final class EstudioNativo extends FrameLayout {
     final ArrayList<String> samplers = new ArrayList<>();
     final ArrayList<String> schedulers = new ArrayList<>();
     final ArrayList<String> loras = new ArrayList<>();
-    final ArrayList<String> controlnets = new ArrayList<>();
     JSONObject perfiles = new JSONObject();
     JSONObject familias = new JSONObject();
     JSONObject info = new JSONObject();
@@ -604,10 +603,6 @@ final class EstudioNativo extends FrameLayout {
                 llenar(loras, r.optJSONArray("loras"));
                 familias = r.optJSONObject("familias") == null ? new JSONObject() : r.optJSONObject("familias");
             }
-            e.listo();
-        });
-        api.get("/api/controlnet", (r, b, x) -> {
-            if (x == null) llenar(controlnets, r.optJSONArray("modelos"));
             e.listo();
         });
     }

@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 import random
@@ -6,7 +5,7 @@ import re
 import subprocess
 import sys
 import time
-from secrets import randbits, token_hex
+from secrets import randbits
 from threading import RLock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -22,7 +21,6 @@ from puente.escena import (ALTERNATE_OUTFITS, ALTERNATE_RANDOM, es_gala, otra_ch
                            respetar_figuras, sin_nombre_en_traje_oficial, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
 from puente.etiquetas import split
-from puente import para_illustrious
 from puente.loras import baked_outfit, compatible, family_of, fuerza_cambios, training_bias
 from puente import personaje_web
 from puente.reparar import motivo_de
@@ -201,46 +199,15 @@ class Comfy:
         except Exception:  # sin galería configurada (LibraryError), ruta rara, archivo borrado
             return None
 
-    def controlnets(self):
-        return self.request("/models/controlnet")
-
-    def upload(self, data, kind=".png"):
-        """Sube una imagen de referencia a la carpeta input de ComfyUI y devuelve su nombre."""
-        name = f"asn_control_{hashlib.sha256(data).hexdigest()[:20]}{kind}"
-        boundary = "----KizunaImageForge" + token_hex(12)
-        crlf = "\r\n"
-        parts = []
-        for field, value in (("type", "input"), ("overwrite", "true")):
-            parts.append(f'--{boundary}{crlf}Content-Disposition: form-data; name="{field}"{crlf}{crlf}{value}{crlf}'.encode())
-        content = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}.get(kind, "application/octet-stream")
-        parts.append((f'--{boundary}{crlf}Content-Disposition: form-data; name="image"; filename="{name}"{crlf}'
-                      f"Content-Type: {content}{crlf}{crlf}").encode() + data + crlf.encode())
-        parts.append(f"--{boundary}--{crlf}".encode())
-        request = Request(self.base + "/upload/image", b"".join(parts),
-                          {"Content-Type": f"multipart/form-data; boundary={boundary}"})
-        try:
-            with urlopen(request, timeout=30) as response:
-                answer = json.loads(response.read(100_000) or b"{}")
-        except HTTPError as error:
-            raise EngineError(f"ComfyUI rechazó la imagen (HTTP {error.code}).", 502) from error
-        except (URLError, OSError, ValueError) as error:
-            raise EngineError("ComfyUI no responde en la PC.") from error
-        uploaded = answer.get("name") or name
-        if answer.get("subfolder"):
-            uploaded = f'{answer["subfolder"]}/{uploaded}'
-        return uploaded
-
     def models(self):
         diffusion = self.request("/models/diffusion_models")
-        checkpoints = self.request("/models/checkpoints")
         encoders = self.request("/models/text_encoders")
         vaes = self.request("/models/vae")
         anima = []
         if "qwen_3_06b_base.safetensors" in encoders and "qwen_image_vae.safetensors" in vaes:
             anima = sorted((name for name in diffusion if name.rsplit("/", 1)[-1].lower().startswith("anima")),
                            key=lambda name: ("turbo" not in name.lower(), name.lower()))
-        models = [dict(nombre=name, familia="anima") for name in anima] + [
-            dict(nombre=name, familia="checkpoint") for name in checkpoints]
+        models = [dict(nombre=name, familia="anima") for name in anima]
         for model in models:
             model["perfil"] = profile_key(model["familia"], model["nombre"])
         return models
@@ -372,7 +339,7 @@ class Comfy:
             comando = [python, "-s", "-X", "utf8", str(script_autocontrol()), "--imagen", str(path),
                        "--herramientas", str(tools), "--esperado", json.dumps(esperados[index], ensure_ascii=False),
                        "--puerto", str(self.port), "--comfy", str(Path(main).parent)]
-            memoria = autocontrol.memoria(self.store.parent if self.store else None, (job or {}).get("familia", "anima"))
+            memoria = autocontrol.memoria(self.store.parent if self.store else None)
             if memoria:
                 comando += ["--memoria", str(memoria)]
             if retoque:
@@ -460,7 +427,6 @@ class Comfy:
             # (el prompt de la ficha ya describe al personaje) en lugar de cortar la generación.
             chain = [(lora_name, strength) for lora_name, strength in chain if lora_name in available]
             options = sampling(parameters, PROFILES[model["perfil"]])
-            control = self.control(parameters.get("control"), model)
             family = PROFILES[model["perfil"]]["familia"]
             # Refinador automático: lo escrito en lenguaje natural («Romelia comiendo un helado en la playa») pasa
             # a etiquetas para este motor; un personaje nombrado que no estaba elegido entra con su ficha y sus LoRA.
@@ -501,20 +467,13 @@ class Comfy:
                 worn = [part for part in split(virtual["ropa"]) if to_tag(part) in have]
                 original_outfit = ", ".join(part for part in [original_outfit.strip().rstrip(","), *worn] if part)
                 fichas = [*(fichas or []), {**virtual, "positivo": ", ".join([hallado["persona"], *own]), "danbooru": ", ".join(own),
-                                            "illustrious": ", ".join(own), "ropa": ", ".join(worn)}]
+                                            "ropa": ", ".join(worn)}]
             picked = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             # LoRA entrenados con sprites (fondo gris liso, «character sprite»): con fondo de Escena eso va al negativo.
             folder = self.loras_folder() if callable(getattr(self, "loras_folder", None)) else None
             if folder:   # una LoRA de otra familia no hace nada y confunde las reglas de vestimenta de abajo
                 chain = [(lora_name, strength) for lora_name, strength in chain
                          if compatible(family_of(folder, lora_name), family)]
-            if family == "checkpoint":
-                positive, named = para_illustrious.adaptar(positive, character_text, picked, folder,
-                                                           [lora_name for lora_name, _ in chain])
-                # Con «hatsune miku» sumado, una versión de Miku se confundía con la ficha de la común: ahí queda el de antes.
-                if [e.get("id") for e in chosen(named, fichas, lambda e: character_prompt(e, family))] == [
-                        e.get("id") for e in picked]:
-                    character_text = named
             bias = tuple(dict.fromkeys(tag for lora_name, _ in chain for tag in training_bias(folder, lora_name)))
             # LoRA con el traje dentro del trigger (ninguna prenda en sus etiquetas): con otra vestimenta de Escena
             # va con menos fuerza, si no dibuja su traje encima de lo pedido (Miku Magical Mirai 2025 desnuda).
@@ -533,8 +492,8 @@ class Comfy:
             client = str(uuid4())
             # Autocontrol: cada imagen se compara con su ficha al terminar; lo que a una ficha le falla seguido se
             # corrige de entrada (refuerzo en el positivo y, en Turbo, CFG 2 con la falla en el negativo).
-            control_on = parameters.get("autocontrol", True) is not False and not control
-            learned = autocontrol.memoria(self.store.parent if self.store else None, family)
+            control_on = parameters.get("autocontrol", True) is not False
+            learned = autocontrol.memoria(self.store.parent if self.store else None)
             for index in range(count):
                 # Semilla fija: la elegida y las siguientes. Al azar: una nueva por imagen (y un sorteo de escena nuevo).
                 seed = (options["semilla"] + index) % (MAX_SEED + 1) if fixed else (
@@ -594,12 +553,7 @@ class Comfy:
                     pos = with_personality(pos, picked[0], randbits(31) if fixed else seed + 7, scene=each_scene,
                                            asked=asked_tags)
                 pos, neg = no_clones(pos, neg, genders, family == "anima")   # nunca el mismo personaje dos veces en la imagen
-                pos, neg = autocontrol.ojos_vivos(pos, neg, family)   # ojos con vida: revisados antes de generar
-                if family == "checkpoint" and len(picked) == 1:   # lo que esta ficha dibuja de más en WAI
-                    asked = {to_tag(part) for part in split(pos)}
-                    pesky = [tag for tag in para_illustrious.negativo_wai(picked[0], not swapped)
-                             if to_tag(tag) not in asked and to_tag(tag) not in {to_tag(part) for part in split(neg)}]
-                    neg = ", ".join(part for part in [neg.strip().rstrip(","), *pesky] if part)
+                pos, neg = autocontrol.ojos_vivos(pos, neg)   # ojos con vida: revisados antes de generar
                 boosts, each_polish = [], None
                 if control_on and len(picked) == 1:
                     boosts, extra_negative = autocontrol.aprendido(learned, str(picked[0].get("nombre", "")))
@@ -631,17 +585,13 @@ class Comfy:
                     retratos=Path(self.store).parent / "retratos" if self.store else None) if control_on else None
                 if len(picked) == 1 and family == "anima":
                     pos = sin_nombre_en_traje_oficial(pos, picked[0])
-                if family == "checkpoint" and len(picked) == 1 and not os.environ.get("KIF_WAI_VIEJO"):
-                    de_ficha = {to_tag(part) for part in split(character_text)}
-                    pos, neg = para_illustrious.ordenar(pos, neg, picked[0], asked_tags,
-                                                        [part for part in split(positive) if to_tag(part) not in de_ficha])
                 if family == "anima" and not os.environ.get("KIF_ANIMA_VIEJO"):   # la pose y la cara pedidas, al pie de la letra
                     pos = anima_orden.cumplir(pos, character_text)
                 if parameters.get("calidad", False) is True:
                     pos = with_quality(pos, PROFILES[model["perfil"]])
                 pos = for_model(pos, family, rating=parameters.get("clasificacion", True) is not False)
                 neg = for_model(neg, family, order=False)
-                graph = workflow(model, pos, neg, width, height, each_chain, each, control, prefix)
+                graph = workflow(model, pos, neg, width, height, each_chain, each, prefix)
                 # ComfyUI a veces tarda en aceptar el siguiente prompt (terminando o cargando el modelo): se reintenta
                 # antes de dar el lote por cortado, para no quedarse en silencio con una sola imagen.
                 identifier = None
@@ -668,9 +618,8 @@ class Comfy:
                         "semillas": seeds, "modelo": name, "familia": family, "ancho": width, "alto": height,
                         "pasos": options["pasos"], "cfg": options["cfg"], "loras": [
                             {"nombre": name, "fuerza": strength} for name, strength in chain],
-                        "control": control,
                         # Caras chicas (cuerpo entero, varios personajes): se retocan de cerca con la misma LoRA.
-                        "retoque": parameters.get("retoque_cara", True) is not False and not control,
+                        "retoque": parameters.get("retoque_cara", True) is not False,
                         "autocontrol": expected if control_on else [],
                         "pulido": polish,
                         # 1080 (como sale), 2k o 4k: el reescalado con Real-ESRGAN anime va al final de todo
@@ -704,28 +653,6 @@ class Comfy:
                         chain.append((name, float(item.get("fuerza", 1.0))))
                         names.add(name)
         return result["positivo"], character_text, negative, chain
-
-    def control(self, value, model):
-        """Valida el ControlNet Canny pedido; solo existe para checkpoints Illustrious/NoobAI."""
-        if value in (None, False, {}):
-            return None
-        if not isinstance(value, dict):
-            raise EngineError("Revisá los datos de ControlNet.", 400)
-        if model["familia"] == "anima":
-            raise EngineError("ControlNet Canny no funciona con modelos Anima. Elegí un modelo Illustrious o NoobAI.", 400)
-        image, name = value.get("imagen"), value.get("modelo")
-        numbers = {key: value.get(key, default) for key, default in
-                   (("fuerza", 0.7), ("inicio", 0.0), ("fin", 0.8), ("bajo", 0.4), ("alto", 0.8))}
-        if (not isinstance(image, str) or not image.startswith(("asn_control_", "AnimeStudioNuevo/"))
-                or len(image) > 200 or ".." in image or "\\" in image or not isinstance(name, str)
-                or any(type(number) not in (int, float) for number in numbers.values())
-                or not 0 <= numbers["fuerza"] <= 2 or not 0 <= numbers["inicio"] < numbers["fin"] <= 1
-                or not 0.01 <= numbers["bajo"] <= 0.99 or not 0.01 <= numbers["alto"] <= 0.99
-                or numbers["bajo"] > numbers["alto"]):
-            raise EngineError("Revisá la imagen, la fuerza, el rango y los umbrales de ControlNet.", 400)
-        if name not in self.controlnets():
-            raise EngineError("El modelo de ControlNet elegido no está instalado.", 400)
-        return dict(imagen=image, modelo=name, **{key: float(number) for key, number in numbers.items()})
 
     def stop(self):
         """Saca de la cola las imágenes que faltan e interrumpe la que se está generando."""
@@ -861,23 +788,19 @@ def repartir_loras(loras, model, options):
     return [(lora, round(float(strength) * factor, 3) if strength > 0 else strength) for lora, strength in loras]
 
 
-def workflow(model, positive, negative, width, height, loras=(), options=None, control=None,
+def workflow(model, positive, negative, width, height, loras=(), options=None,
              prefix="AnimeStudioNuevo/imagen"):
     def node(kind, **inputs):
         return {"class_type": kind, "inputs": inputs}
 
     options = options or sampling({}, PROFILES[model.get("perfil") or profile_key(model["familia"], model["nombre"])])
     name = model["nombre"]
-    if model["familia"] == "anima":
-        nodes = {
-            "1": node("UNETLoader", unet_name=name, weight_dtype="default"),
-            "8": node("CLIPLoader", clip_name="qwen_3_06b_base.safetensors", type="stable_diffusion"),
-            "9": node("VAELoader", vae_name="qwen_image_vae.safetensors"),
-        }
-        clip, vae = ["8", 0], ["9", 0]
-    else:
-        nodes = {"1": node("CheckpointLoaderSimple", ckpt_name=name)}
-        clip, vae = ["1", 1], ["1", 2]
+    nodes = {
+        "1": node("UNETLoader", unet_name=name, weight_dtype="default"),
+        "8": node("CLIPLoader", clip_name="qwen_3_06b_base.safetensors", type="stable_diffusion"),
+        "9": node("VAELoader", vae_name="qwen_image_vae.safetensors"),
+    }
+    clip, vae = ["8", 0], ["9", 0]
     model_link = ["1", 0]
     if isinstance(loras, str):
         loras = [(loras, options["lora_fuerza"])] if loras else []
@@ -890,29 +813,13 @@ def workflow(model, positive, negative, width, height, loras=(), options=None, c
                           strength_model=strength, strength_clip=strength)
         clip = [key, 1]
         model_link = [key, 0]
-    if options["vpred"] and model["familia"] != "anima":
-        nodes["11"] = node("ModelSamplingDiscrete", model=model_link, sampling="v_prediction", zsnr=True)
-        model_link = ["11", 0]
     nodes.update({
         "2": node("CLIPTextEncode", text=positive, clip=clip),
         "3": node("CLIPTextEncode", text=negative, clip=clip),
     })
-    conditioning = (["2", 0], ["3", 0])
-    if control:
-        if model["familia"] == "anima":
-            raise EngineError("ControlNet Canny no funciona con modelos Anima.", 400)
-        nodes.update({
-            "30": node("LoadImage", image=control["imagen"]),
-            "31": node("Canny", image=["30", 0], low_threshold=control["bajo"], high_threshold=control["alto"]),
-            "32": node("ControlNetLoader", control_net_name=control["modelo"]),
-            "33": node("ControlNetApplyAdvanced", positive=["2", 0], negative=["3", 0], control_net=["32", 0],
-                       image=["31", 0], strength=control["fuerza"], start_percent=control["inicio"],
-                       end_percent=control["fin"], vae=vae),
-        })
-        conditioning = (["33", 0], ["33", 1])
     nodes.update({
         "4": node("EmptyLatentImage", width=width, height=height, batch_size=1),
-        "5": node("KSampler", model=model_link, positive=conditioning[0], negative=conditioning[1],
+        "5": node("KSampler", model=model_link, positive=["2", 0], negative=["3", 0],
                   latent_image=["4", 0], seed=options["semilla"], steps=options["pasos"],
                   cfg=options["cfg"], sampler_name=options["sampler"],
                   scheduler=options["scheduler"], denoise=1),

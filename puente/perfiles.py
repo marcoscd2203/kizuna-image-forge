@@ -2,10 +2,6 @@
 
 ANIMA_NEGATIVE = ("worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts, "
                   "text, signature, watermark, artist name, speech bubble, border")
-SDXL_NEGATIVE = ("worst quality, low quality, normal quality, bad anatomy, bad hands, extra digits, "
-                 "fewer digits, missing fingers, jpeg artifacts, blurry, signature, watermark, "
-                 "username, artist name, old, oldest, early")
-SDXL_QUALITY = "masterpiece, best quality, newest, absurdres, highres"
 
 PROFILES = {
     "anima_turbo": dict(nombre="Anima Turbo", familia="anima", pasos=10, cfg=1.0,
@@ -23,14 +19,6 @@ PROFILES = {
                        calidad="masterpiece, best quality, score_7", calidad_primero=True,
                        negativo=ANIMA_NEGATIVE,
                        nota="30 a 50 pasos con CFG 4 a 5. Más variedad y menos estilo propio."),
-    "sdxl_eps": dict(nombre="WAI / Illustrious", familia="checkpoint", pasos=28, cfg=5.5,
-                     sampler="euler_ancestral", scheduler="normal", vpred=False,
-                     calidad=SDXL_QUALITY, calidad_primero=False, negativo=SDXL_NEGATIVE,
-                     nota="25 a 30 pasos con CFG 5 a 6. Las etiquetas de calidad van al final."),
-    "sdxl_vpred": dict(nombre="NoobAI-XL V-Pred", familia="checkpoint", pasos=28, cfg=4.5,
-                       sampler="euler", scheduler="normal", vpred=True,
-                       calidad=SDXL_QUALITY, calidad_primero=False, negativo=SDXL_NEGATIVE,
-                       nota="V-prediction: 25 a 30 pasos con CFG 4 a 5 y sampler euler."),
 }
 
 SAMPLERS = ["er_sde", "euler", "euler_ancestral", "dpmpp_2m", "dpmpp_2m_sde", "dpmpp_sde",
@@ -61,22 +49,19 @@ SIZES = [
 
 def profile_key(family, name):
     lowered = name.lower()
-    if family == "anima":
-        if "turbo" in lowered:
-            return "anima_turbo"
-        if "aesthetic" in lowered:
-            return "anima_aesthetic"
-        return "anima_base"
-    if any(mark in lowered for mark in ("vpred", "v-pred", "v_pred")):
-        return "sdxl_vpred"
-    return "sdxl_eps"
+    if "turbo" in lowered:
+        return "anima_turbo"
+    if "aesthetic" in lowered:
+        return "anima_aesthetic"
+    return "anima_base"
 
 
 def lora_family(name):
-    """Familia sugerida por el nombre del archivo: 'anima', 'checkpoint' o ''."""
+    """Familia sugerida por el nombre del archivo: 'anima', 'checkpoint' (SDXL, que ya no se usa) o ''."""
     lowered = name.lower()
     if "anima" in lowered:
         return "anima"
-    if any(mark in lowered for mark in ("_il", "-il", "illustrious", "noob", "sdxl", "xl")):
+    if lowered.endswith("-wai.safetensors") or any(
+            mark in lowered for mark in ("_il", "-il", "illustrious", "noob", "sdxl", "xl")):
         return "checkpoint"
     return ""

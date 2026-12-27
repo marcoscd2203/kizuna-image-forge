@@ -21,7 +21,6 @@ from puente.png import metadata
 from puente.refinador import character_prompt
 from windows.disposicion import Paneles
 from windows.archivos import edit_image, move_image, trash_image
-from windows.control import ControlCard
 from windows.loras import NAMES, compatible, family_of
 from windows.modelos import model_title
 from windows.sugerencias import NameSuggestions
@@ -168,14 +167,12 @@ STATES = {"libre": "Listo para generar", "en_cola": "En cola…", "generando": "
 class RecentSource(QObject):
     """Las imágenes recientes de Crear con la misma interfaz que Galería, para abrirlas en el visor grande.
     El orden es el de la tira: primero la más nueva; «siguiente» va hacia las anteriores."""
-    use_control = Signal(str)
 
     def __init__(self, create):
         super().__init__(create)
         self.create = create
         self.grid = create.view               # recibe el foco al cerrar el visor
         self.details = SimpleNamespace(text=lambda: self._details)
-        self.use_control.connect(create.use_control_image)
         self._meta_key = None
         self._meta = {}
         self._details = ""
@@ -316,7 +313,6 @@ class Create(Page):
         studio.state_changed.connect(self.show_state)
         studio.models_changed.connect(self.show_models)
         studio.loras_changed.connect(self.show_loras)
-        studio.controlnets_changed.connect(self.control.set_models)
         studio.image_ready.connect(self.show_image)
         studio.motor_changed.connect(self.show_motor)
         model_settings.changed.connect(lambda name: name == self.models.currentData() and self.apply_model())
@@ -364,8 +360,6 @@ class Create(Page):
         model_card.add(field("LoRA", self.loras))
         model_card.add(self.lora_note)
         layout.addWidget(model_card)
-
-        self.control = ControlCard(self.preferences)
 
         prompt_card = Card("Prompt", icon="edit")
         self.characters = QComboBox()
@@ -487,7 +481,6 @@ class Create(Page):
         configure.clicked.connect(self.open_model_settings)
         format_card.add(row(self.sampling, configure, grow=0))
         layout.addWidget(format_card)
-        layout.addWidget(self.control)
         layout.addStretch()
         for combo in content.findChildren(QComboBox):
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -578,13 +571,11 @@ class Create(Page):
         # Las mismas opciones de Galería sobre la imagen lista.
         self.edit_button = button("Editar", "edit", "ghost", "Recortar, redimensionar, ajustes, filtros, texto y marco")
         self.move_button = button("", "save", "ghost", "Mover a otra carpeta")
-        self.control_button = button("", "control", "ghost", "Usar como referencia de ControlNet")
         self.trash_button = button("", "delete", "danger", "Enviar a la papelera")
-        for widget in (self.move_button, self.control_button, self.trash_button):
+        for widget in (self.move_button, self.trash_button):
             widget.setFixedWidth(42)
         self.edit_button.clicked.connect(self.edit_current)
         self.move_button.clicked.connect(self.move_current)
-        self.control_button.clicked.connect(lambda: self.current_path and self.use_control_image(str(self.current_path)))
         self.trash_button.clicked.connect(self.trash_current)
         self.open_button.clicked.connect(self.open_viewer)
         self.folder_button.clicked.connect(self.show_in_folder)
@@ -597,7 +588,7 @@ class Create(Page):
         actions = FlowLayout(self.result_actions, spacing=8)
         actions.setContentsMargins(0, 0, 0, 0)
         for widget in (self.info, self.open_button, self.folder_button, self.gallery_button, self.copy_image_button, self.copy_seed,
-                       self.reuse_seed, self.edit_button, self.move_button, self.control_button, self.trash_button):
+                       self.reuse_seed, self.edit_button, self.move_button, self.trash_button):
             actions.addWidget(widget)
         layout.addWidget(self.result_actions)
         self.recent = QListWidget()
@@ -719,7 +710,6 @@ class Create(Page):
             size = next((index for index, item in enumerate(SIZES) if item[0] == values["tamano"]), 0)
             self.sizes.setCurrentIndex(size)
         self.show_loras(self.studio.loras)
-        self.control.set_family(model["familia"])
         if self.selected_characters:
             # Si el prompt de la ficha no se tocó, cambia al de la nueva familia (Danbooru ↔ LoRA).
             self.swap_character_prompt(getattr(self, "character_text", None))
@@ -925,7 +915,7 @@ class Create(Page):
         return ", ".join(tags)
 
     def character_prompt(self, entry):
-        """Con Anima, el prompt Danbooru de la ficha; con WAI / Illustrious, las etiquetas de su sección."""
+        """El prompt Danbooru de la ficha o, si no tiene, su identidad y su ropa."""
         model = self.model()
         return character_prompt(entry, model["familia"] if model else "")
 
@@ -1156,32 +1146,7 @@ class Create(Page):
                 self.notice.show()
                 self.show_state(self.studio.state)
 
-        if not self.control.active():
-            self.studio.generate(body, done)
-            return
-        fingerprint = self.control.fingerprint()
-        if self.control.uploaded and self.control.uploaded[0] == fingerprint:
-            body["control"] = self.control.parameters(self.control.uploaded[1])
-            self.studio.generate(body, done)
-            return
-
-        def uploaded(ok, data):
-            if not ok or not data.get("imagen"):
-                done(False, {"error": data.get("error", "No se pudo subir la imagen de ControlNet a ComfyUI.")})
-                return
-            self.control.uploaded = (fingerprint, data["imagen"])
-            body["control"] = self.control.parameters(data["imagen"])
-            self.studio.generate(body, done)
-
-        self.state_label.setText("Subiendo la referencia de ControlNet…")
-        self.studio.upload_control(self.control.payload, uploaded)
-
-    def use_control_image(self, path):
-        if self.control.load(path):
-            model = self.model()
-            if model and model["familia"] == "anima":
-                self.notice.setText("La referencia quedó cargada. Elegí un modelo Illustrious o NoobAI para usar ControlNet.")
-                self.notice.show()
+        self.studio.generate(body, done)
 
     def show_image(self, payload, job):
         pixmap = QPixmap()
@@ -1265,7 +1230,7 @@ class Create(Page):
         has_file = enabled and self.current_path is not None
         self.open_button.setEnabled(has_file)
         self.folder_button.setEnabled(has_file)
-        for widget in (self.edit_button, self.move_button, self.control_button, self.trash_button):
+        for widget in (self.edit_button, self.move_button, self.trash_button):
             widget.setEnabled(has_file)
         self.gallery_button.setEnabled(enabled)
         self.copy_seed.setEnabled(enabled)
@@ -1465,7 +1430,6 @@ class Create(Page):
                 profile = PROFILES[values["perfil"]]
                 self.profile_badge.setText(profile["nombre"])
                 self.profile_note.setText(profile["nota"])
-                self.control.set_family(self.model()["familia"])
                 self.show_loras(self.studio.loras)
         by_id = {entry.get("id"): entry for entry in self.catalog.entries}
         self.selected_characters = [by_id[identifier] for identifier in data.get("personajes", [])

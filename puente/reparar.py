@@ -383,7 +383,7 @@ class Reparador:
     def modelos(self):
         """Los modelos del motor: una descarga cortada falla recién al generar. No se borra: se avisa cuál es."""
         comfy, falta = self._comfy(), []
-        for carpeta in ("diffusion_models", "checkpoints", "text_encoders", "vae", "controlnet"):
+        for carpeta in ("diffusion_models", "text_encoders", "vae"):
             base = comfy / "models" / carpeta if comfy else None
             for p in (base.rglob("*.safetensors") if base and base.is_dir() else ()):
                 if not lora_sana(p):

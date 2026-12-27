@@ -31,7 +31,6 @@ NEGATIVO_FALLA = {   # el mismo de entrenador/autocontrol.py
     "encuadre": "cowboy shot, upper body, close-up, cropped legs, head out of frame",
 }
 ARCHIVO = "autocontrol.json"
-ARCHIVO_WAI = "autocontrol_wai.json"
 # Del negativo de la ficha se controlan las prendas, peinados, colores y accesorios; el cuerpo no (el etiquetador
 # confunde talles vecinos: «large_breasts» en un busto mediano) ni lo genérico de calidad.
 NO_CONTROLAR = re.compile(r"breasts|chest|hips|thighs|waist|plump|curvy|muscular|petite|tall|short_stature|"
@@ -78,9 +77,9 @@ def esperado(fichas, positivo, traje_original=True, retratos=None):
     return {"fichas": lista, "personas": personas, "cuerpo_entero": bool(CUERPO_ENTERO.search(positivo or ""))}
 
 
-def memoria(carpeta_datos, familia="anima"):
-    """Lo que le falla a cada ficha, aparte para WAI: allá fallan otras cosas y mezclarlo arruinaba el prompt de Anima."""
-    return Path(carpeta_datos) / (ARCHIVO_WAI if familia == "checkpoint" else ARCHIVO) if carpeta_datos else None
+def memoria(carpeta_datos):
+    """Lo que le falla a cada ficha."""
+    return Path(carpeta_datos) / ARCHIVO if carpeta_datos else None
 
 
 def aprendido(ruta, nombre):
@@ -133,10 +132,9 @@ SIN_OJOS = re.compile(r"\b(closed[ _]eyes|covered[ _]eyes|blindfold|eyes[ _]clos
                       r"mind[ _]control)\b", re.IGNORECASE)
 
 
-def ojos_vivos(positivo, negativo, familia="anima"):
+def ojos_vivos(positivo, negativo):
     """El positivo y el negativo con los ojos revisados antes de generar (ver arriba). Sin color de ojos en el
-    prompt, u ojos cerrados o vacíos pedidos a propósito, no toca nada. En WAI / Illustrious no va «eye_reflection»:
-    ahí dibuja un ojo gigante suelto al lado del personaje (Noriko, 21-12)."""
+    prompt, u ojos cerrados o vacíos pedidos a propósito, no toca nada."""
     colores = OJOS_COLOR.findall(positivo)
     if not colores or SIN_OJOS.search(positivo):
         return positivo, negativo
@@ -150,7 +148,7 @@ def ojos_vivos(positivo, negativo, familia="anima"):
         limpias.append(parte)
     positivo = ", ".join(p for p in limpias if p)
     tiene = {re.sub(r"[ _]+", "_", t.strip(" ()").split(":")[0].lower()) for t in positivo.split(",")}
-    nuevas = [t for t in OJOS_VIVOS if t not in tiene and (familia != "checkpoint" or t != "eye_reflection")]
+    nuevas = [t for t in OJOS_VIVOS if t not in tiene]
     if nuevas:
         positivo = positivo.rstrip(", ") + ", " + ", ".join(t.replace("_", " ") for t in nuevas)
     if "empty eyes" not in negativo.lower().replace("_", " "):

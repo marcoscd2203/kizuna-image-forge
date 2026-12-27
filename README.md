@@ -1,16 +1,16 @@
 # Kizuna Image Forge
 
-**Generador de imágenes anime con IA local para Windows, con app para Android.** Usa ComfyUI (Anima, Illustrious, NoobAI-XL) y todo corre en tu PC, sin nube ni cuentas.
+**Generador de imágenes anime con IA local para Windows, con app para Android.** Usa ComfyUI (Anima) y todo corre en tu PC, sin nube ni cuentas.
 
 **[Descargar la última versión](https://github.com/marcoscd2203/kizuna-image-forge/releases/latest)** · [Página web](https://marcoscd2203.github.io/kizuna-image-forge/) · [Instructivo](instalador/instructivo.html) · [Capturas](diseno/artwork/README.md)
 
-> **English:** free local AI anime image generator for Windows with an Android companion app. Runs ComfyUI with Anima, Illustrious and NoobAI-XL on your own GPU: LoRA characters, scenes, ControlNet, gallery and LoRA training, no cloud. [Website](https://marcoscd2203.github.io/kizuna-image-forge/en/) · [Download](https://github.com/marcoscd2203/kizuna-image-forge/releases/latest)
+> **English:** free local AI anime image generator for Windows with an Android companion app. Runs ComfyUI with Anima on your own GPU: LoRA characters, scenes, gallery and LoRA training, no cloud. [Website](https://marcoscd2203.github.io/kizuna-image-forge/en/) · [Download](https://github.com/marcoscd2203/kizuna-image-forge/releases/latest)
 
 ![Pestaña Crear de Kizuna Image Forge](diseno/artwork/capturas/pc-crear.png)
 
 ## Funciones
 
-- Personajes con retrato, prompt y LoRA; escenas, ControlNet y lotes.
+- Personajes con retrato, prompt y LoRA; escenas y lotes.
 - Galería con editor y entrenamiento de LoRA propias.
 - App de Android por Wi‑Fi o Tailscale.
 - Se actualiza sola sin tocar tu configuración (antes se llamaba Anime Studio Nuevo).

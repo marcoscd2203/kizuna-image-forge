@@ -51,8 +51,8 @@ PRESCINDIBLES = {"escalador"}
 HASHES = {"escalador": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"}
 TAMANOS = {"anima_turbo": 4_182_230_656, "anima_lora": 4_182_218_328, "anima_aesthetic": 4_182_230_656, "anima_texto": 1_192_135_096,
            "anima_vae": 253_806_246, "escalador": 17_938_799, "motor": 2_107_960_067}
-# Carpetas que se traen de otra instalación (LoRA, checkpoints, ControlNet…)
-TRAER = ("loras", "checkpoints", "controlnet", "diffusion_models", "text_encoders", "vae", "upscale_models",
+# Carpetas que se traen de otra instalación (LoRA, modelos…)
+TRAER = ("loras", "diffusion_models", "text_encoders", "vae", "upscale_models",
          "embeddings", "clip_vision")
 
 

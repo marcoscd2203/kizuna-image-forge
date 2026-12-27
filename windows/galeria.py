@@ -173,7 +173,6 @@ def _icon_button(icon, tip, kind=None, text=""):
 
 class Gallery(Page):
     use_prompt = Signal(str, str)
-    use_control = Signal(str)
 
     def __init__(self, folder):
         super().__init__()
@@ -257,15 +256,14 @@ class Gallery(Page):
         self.reuse = _icon_button("spark", "Usar el prompt en Crear", "accent", "Usar en Crear")
         self.copy = _icon_button("copy", "Copiar el prompt")
         self.copy_picture = _icon_button("image", "Copiar la imagen (Ctrl+C)")
-        self.control = _icon_button("control", "Usar como referencia de ControlNet en Crear")
         self.edit = _icon_button("edit", "Editar: recortar, redimensionar, ajustes, filtros, texto y marco")
         self.move_button = _icon_button("move", "Mover a otra carpeta")
         self.reveal = _icon_button("folder", "Mostrar en el Explorador")
         self.trash = _icon_button("trash", "Enviar a la papelera (Supr)", "danger")
         side.add(row(self.expand, self.reuse))
-        side.add(row(self.copy, self.copy_picture, self.control, self.edit, self.move_button, self.reveal, None, self.trash))
+        side.add(row(self.copy, self.copy_picture, self.edit, self.move_button, self.reveal, None, self.trash))
         body.addWidget(side)
-        self.actions = (self.expand, self.reuse, self.copy, self.copy_picture, self.control, self.edit, self.move_button,
+        self.actions = (self.expand, self.reuse, self.copy, self.copy_picture, self.edit, self.move_button,
                         self.reveal, self.trash)
         self.expand.clicked.connect(self.open_viewer)
         self.copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.prompt.toPlainText()))
@@ -275,7 +273,6 @@ class Gallery(Page):
         self.trash.clicked.connect(self.remove)
         self.edit.clicked.connect(self.edit_selected)
         self.move_button.clicked.connect(self.move_selected)
-        self.control.clicked.connect(lambda: self.selected and self.use_control.emit(str(self.selected)))
         self.meta = {}
         self.show_item(None)
 
@@ -583,7 +580,6 @@ class Gallery(Page):
             ("spark", "Usar el prompt en Crear", "", self.reuse_prompt, has_prompt),
             ("copy", "Copiar el prompt", "", lambda: QGuiApplication.clipboard().setText(self.meta.get("positivo", "")), has_prompt),
             ("image", "Copiar la imagen", "Ctrl+C", self.copy_image, True),
-            ("control", "Usar como referencia de ControlNet", "", lambda: self.use_control.emit(str(self.selected)), True),
             None,
             ("edit", "Editar…", "", self.edit_selected, True),
             ("move", "Mover a otra carpeta…", "", self.move_selected, True),

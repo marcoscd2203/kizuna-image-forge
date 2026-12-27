@@ -1080,16 +1080,15 @@ final class Visor extends FrameLayout {
 
     private void menuMas(JSONObject item) {
         String[] op = {"🖼 Copiar imagen", "📋 Copiar prompt", "▶ Presentación desde acá", "✂️ Reencuadrar y guardar copia", "👤 Usar como retrato de…",
-                "🧭 Usar como referencia de ControlNet", "📁 Mover a carpeta…", "🗑 Mover a la papelera"};
-        e.capas.menu(item.optString("nombre"), op, new boolean[]{false, false, false, false, false, false, false, true}, i -> {
+                "📁 Mover a carpeta…", "🗑 Mover a la papelera"};
+        e.capas.menu(item.optString("nombre"), op, new boolean[]{false, false, false, false, false, false, true}, i -> {
             switch (i) {
                 case 0: e.capas.cerrarHojas(); medio("copiar", item); break;
                 case 1: e.capas.cerrarHojas(); copiarPrompt(item); break;
                 case 2: e.capas.cerrarHojas(); iniciarPresentacion(); break;
                 case 3: e.capas.cerrarHojas(); reencuadrar(item); break;
                 case 4: e.personajes.elegirFichaPara(item); break;
-                case 5: e.capas.cerrarHojas(); cerrar(); e.crear.usarReferencia(item); break;
-                case 6:
+                case 5:
                     e.capas.cerrarHojas();
                     e.capas.pedirTexto("Mover a la carpeta", item.optString("carpeta"), "Mover", e.galeria.carpetas, carpeta ->
                             e.api.post("/api/galeria/mover", EstudioNativo.obj("rutas", new JSONArray().put(item.optString("ruta")), "carpeta", carpeta), (r, b, x) -> {

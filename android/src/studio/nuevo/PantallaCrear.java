@@ -61,27 +61,24 @@ final class PantallaCrear {
     boolean tamanoElegido;
     long versionSesion;
     private boolean aplicandoRemota;
-    private String controlImagen;
     private final Runnable envio = this::enviarSesion;
 
     // Vistas ---------------------------------------------------------------------------------------------
     private final TextView estadoResultado, datosResultado, perfil, elegidosNota, escenaResumen, cantidadValor, muestreoTexto,
-            loraNota, controlNota, mensaje, controlTitulo, avisoGuardar, avisoSemilla;
+            loraNota, mensaje, avisoGuardar, avisoSemilla;
     /** Imágenes que ya se guardaron desde acá («id:índice»), por si el sondeo todavía trae la ruta vieja. */
     private final HashSet<String> guardadas = new HashSet<>();
     private final Lienzo lienzo;
     private final HorizontalScrollView loteScroll;
-    private final LinearLayout lote, acciones, elegidosCaja, lorasCaja, controlCaja;
-    private final Selector modelo, tamano, controlModelo, reescalado;
+    private final LinearLayout lote, acciones, elegidosCaja, lorasCaja;
+    private final Selector modelo, tamano, reescalado;
     private final EditText positivo, semilla;
-    private final EditText[] controlNumeros = new EditText[5];
-    private final CheckBox semillaAzar, controlActivo, autocontrol, retoqueCaras, nitidez, pulirGemini;
+    private final CheckBox semillaAzar, autocontrol, retoqueCaras, nitidez, pulirGemini;
     private final SeekBar cantidad;
     private final TextView loraAgregar;
     private final HorizontalScrollView recientesScroll;
     private final LinearLayout recientesCaja;
     private final ArrayList<TextView> chipsCantidad = new ArrayList<>();
-    private final ImageView controlVista;
 
     // Lote mostrado --------------------------------------------------------------------------------------
     private String loteId;
@@ -326,51 +323,6 @@ final class PantallaCrear {
         loraNota = Estilo.nota(c, "");
         col.addView(loraNota, Estilo.arriba(c, 4));
 
-        // ControlNet (details) ---------------------------------------------------------------------------
-        controlTitulo = Estilo.texto(c, "▸  ControlNet Canny", 15, Estilo.TEXTO, Estilo.SEMI);
-        controlTitulo.setPadding(0, dp(10), 0, dp(10));
-        controlTitulo.setClickable(true);
-        col.addView(controlTitulo, Estilo.arriba(c, 10));
-        controlCaja = Estilo.columna(c);
-        controlCaja.setVisibility(View.GONE);
-        controlTitulo.setOnClickListener(v -> abrirControl(controlCaja.getVisibility() != View.VISIBLE));
-        controlNota = Estilo.nota(c, "Copia los contornos de una imagen de referencia. Solo con modelos Illustrious o NoobAI.");
-        controlCaja.addView(controlNota);
-        controlActivo = Estilo.interruptor(c, "Usar referencia", false);
-        controlCaja.addView(controlActivo, Estilo.arriba(c, 4));
-        LinearLayout ref = Estilo.fila(c);
-        controlVista = new ImageView(c);
-        controlVista.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        controlVista.setClipToOutline(true);
-        controlVista.setBackground(Estilo.redondo(Estilo.ITEM, dp(10)));
-        controlVista.setVisibility(View.GONE);
-        ref.addView(controlVista, new LinearLayout.LayoutParams(dp(72), dp(72)));
-        TextView foto = Estilo.secundarioChico(c, "Foto del teléfono"), desdeGaleria = Estilo.secundarioChico(c, "Desde la galería");
-        foto.setOnClickListener(v -> e.inicio.elegirImagenNativa(this::subirReferencia));
-        desdeGaleria.setOnClickListener(v -> e.galeria.elegir("Elegí la referencia de ControlNet", this::usarReferencia));
-        LinearLayout bot = Estilo.columna(c);
-        bot.addView(foto, new LinearLayout.LayoutParams(-2, -2));
-        bot.addView(desdeGaleria, Estilo.margen(c, -2, -2, 6, 0));
-        ref.addView(bot, Estilo.margen(c, -2, -2, 0, 10));
-        controlCaja.addView(ref, Estilo.arriba(c, 6));
-        controlCaja.addView(Estilo.texto(c, "Modelo ControlNet", 13, Estilo.SUAVE, Estilo.MEDIA), Estilo.arriba(c, 10));
-        controlModelo = new Selector(c, e.capas).titulo("Modelo ControlNet").vacio("Sin modelos de ControlNet");
-        controlCaja.addView(controlModelo, Estilo.arriba(c, 4));
-        String[] nombres = {"Fuerza", "Inicio", "Fin", "Umbral bajo", "Umbral alto"};
-        String[] valores = {"0.7", "0", "0.8", "0.4", "0.8"};
-        LinearLayout filaNum = null;
-        for (int i = 0; i < 5; i++) {
-            if (i % 2 == 0) { filaNum = Estilo.fila(c); controlCaja.addView(filaNum, Estilo.arriba(c, 8)); }
-            LinearLayout celda = Estilo.columna(c);
-            celda.addView(Estilo.texto(c, nombres[i], 13, Estilo.SUAVE, Estilo.MEDIA));
-            controlNumeros[i] = Estilo.numero(c, "", true);
-            controlNumeros[i].setText(valores[i]);
-            celda.addView(controlNumeros[i], Estilo.arriba(c, 4));
-            filaNum.addView(celda, Estilo.peso(c, i % 2 == 0 ? 0 : 8));
-            if (i == 4) filaNum.addView(new View(c), Estilo.peso(c, 8));
-        }
-        col.addView(controlCaja, new LinearLayout.LayoutParams(-1, -2));
-
         mensaje = Estilo.texto(c, "", 14, Estilo.ERROR, Estilo.NORMAL);
         mensaje.setVisibility(View.GONE);
         col.addView(mensaje, Estilo.arriba(c, 10));
@@ -456,11 +408,6 @@ final class PantallaCrear {
         return p;
     }
 
-    private void abrirControl(boolean si) {
-        controlCaja.setVisibility(si ? View.VISIBLE : View.GONE);
-        controlTitulo.setText((si ? "▾" : "▸") + "  ControlNet Canny");
-    }
-
     void estiloAnimacion(String estilo) { lienzo.estilo(estilo); }
 
     /** Avisos de cambios en un EditText. */
@@ -529,9 +476,6 @@ final class PantallaCrear {
         String antes = modelo.valor();
         modelo.opciones(ops);
         if (!antes.isEmpty()) modelo.poner(antes);
-        ArrayList<String[]> cn = new ArrayList<>();
-        for (String n : e.controlnets) cn.add(new String[]{n, n.substring(n.lastIndexOf('/') + 1)});
-        controlModelo.opciones(cn);
         if (e.modelos.isEmpty()) {
             perfil.setText("No hay modelos disponibles: iniciá el motor en la PC.");
             if (sesion != null) restaurarSesion(sesion);
@@ -572,11 +516,6 @@ final class PantallaCrear {
         if (guardar) ajustesImagen = null;
         if (!tamanoElegido) { tamano.poner(a.optString("tamano")); proporcionResultado(); }
         pintarMuestreo();
-        boolean anima = "anima".equals(m.optString("familia"));
-        controlNota.setText(anima ? "ControlNet Canny no funciona con modelos Anima. Elegí un modelo Illustrious o NoobAI."
-                : "Copia los contornos de una imagen de referencia.");
-        Estilo.habilitar(controlActivo, !anima);
-        if (anima) controlActivo.setChecked(false);
         if (!elegidos.isEmpty()) {
             String nuevo = promptCombinado();
             cambiarTextoFichas(personajeTexto, nuevo);
@@ -744,7 +683,6 @@ final class PantallaCrear {
     String promptPersonaje(JSONObject f) {
         JSONObject m = modeloActual();
         if (m != null && "anima".equals(m.optString("familia")) && !f.optString("danbooru").trim().isEmpty()) return f.optString("danbooru").trim();
-        if (m != null && "checkpoint".equals(m.optString("familia")) && !f.optString("illustrious").trim().isEmpty()) return f.optString("illustrious").trim();
         ArrayList<String> p = new ArrayList<>();
         for (String t : new String[]{f.optString("positivo"), f.optString("ropa")}) if (!t.trim().isEmpty()) p.add(t.trim());
         return join(", ", p);
@@ -1011,8 +949,7 @@ final class PantallaCrear {
         boolean danbooru = false;
         for (JSONObject f : elegidos) danbooru |= !f.optString("danbooru").isEmpty();
         String nota = elegidos.isEmpty() ? "" : (elegidos.size() > 1 ? elegidos.size() + " personajes combinados · " : "")
-                + (m != null && "anima".equals(m.optString("familia")) && danbooru ? "Prompt Danbooru (Anima)"
-                : m != null && "checkpoint".equals(m.optString("familia")) ? "Etiquetas WAI / Illustrious" : "Prompt de la ficha");
+                + (m != null && "anima".equals(m.optString("familia")) && danbooru ? "Prompt Danbooru (Anima)" : "Prompt de la ficha");
         elegidosNota.setText(nota);
         elegidosNota.setVisibility(nota.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -1309,21 +1246,6 @@ final class PantallaCrear {
         e.tostada("Ajustes cargados en Crear.");
     }
 
-    // ControlNet -----------------------------------------------------------------------------------------
-
-    private void subirReferencia(byte[] datos) {
-        if (datos == null) return;
-        e.main.post(() -> {
-            byte[] jpeg = reducir(datos, 2048);
-            if (jpeg == null) { e.tostada("No se pudo leer la imagen."); return; }
-            e.api.postBytes("/api/control/subir", jpeg, "image/jpeg", (r, b, x) -> {
-                if (x != null) { e.error(x); return; }
-                referenciaLista(r.optString("imagen"), Imagenes.decodificar(jpeg, dp(144)));
-                e.tostada("Referencia lista.");
-            });
-        });
-    }
-
     /** Achica una foto (JPEG, lado mayor ≤ máximo). */
     static byte[] reducir(byte[] datos, int maximo) {
         try {
@@ -1335,35 +1257,6 @@ final class PantallaCrear {
             b.compress(Bitmap.CompressFormat.JPEG, 92, s);
             return s.toByteArray();
         } catch (Throwable x) { return null; }
-    }
-
-    void usarReferencia(JSONObject item) {
-        e.api.post("/api/control/galeria", EstudioNativo.obj("ruta", item.optString("ruta")), (r, b, x) -> {
-            if (x != null) { e.error(x); return; }
-            String ruta = "/api/galeria/miniatura?ruta=" + EstudioNativo.enc(item.optString("ruta"));
-            e.img.bitmap(ruta, dp(144), bmp -> referenciaLista(r.optString("imagen"), bmp));
-            e.mostrarVista("crear");
-            e.tostada("Referencia lista.");
-        });
-    }
-
-    private void referenciaLista(String imagen, Bitmap vista) {
-        controlImagen = imagen;
-        controlVista.setImageBitmap(vista);
-        controlVista.setVisibility(View.VISIBLE);
-        if (controlActivo.isEnabled()) controlActivo.setChecked(true);
-        abrirControl(true);
-    }
-
-    private JSONObject parametrosControl() {
-        if (!controlActivo.isChecked()) return null;
-        if (controlImagen == null) throw new IllegalArgumentException("Elegí la imagen de referencia de ControlNet.");
-        if (controlModelo.valor().isEmpty()) throw new IllegalArgumentException("No hay modelos de ControlNet instalados en la PC.");
-        double[] n = new double[5];
-        for (int i = 0; i < 5; i++) {
-            try { n[i] = Double.parseDouble(controlNumeros[i].getText().toString().replace(',', '.')); } catch (Exception x) { n[i] = Double.NaN; }
-        }
-        return EstudioNativo.obj("imagen", controlImagen, "modelo", controlModelo.valor(), "fuerza", n[0], "inicio", n[1], "fin", n[2], "bajo", n[3], "alto", n[4]);
     }
 
     // Generación -----------------------------------------------------------------------------------------
@@ -1406,8 +1299,6 @@ final class PantallaCrear {
         else if (!semillaAzar.isChecked() && !semilla.getText().toString().trim().isEmpty()) {
             try { EstudioNativo.poner(cuerpo, "semilla", Long.parseLong(semilla.getText().toString().trim())); } catch (Exception ignorada) { }
         }
-        JSONObject control = parametrosControl();
-        if (control != null) EstudioNativo.poner(cuerpo, "control", control);
         return cuerpo;
     }
 
@@ -1418,8 +1309,7 @@ final class PantallaCrear {
         catch (IllegalArgumentException x) {
             String m = x.getMessage() == null ? "No se pudo armar el pedido." : x.getMessage();
             mostrarMensaje(m);
-            e.rechazoGenerar(m, m.startsWith("Elegí la imagen") ? "control_imagen" : m.contains("ControlNet") ? "control_modelo"
-                    : m.contains("modelo") ? "modelo" : m.contains("prompt") ? "prompt" : m.contains("tamaños") ? "tamanos" : "otro");
+            e.rechazoGenerar(m, m.contains("modelo") ? "modelo" : m.contains("prompt") ? "prompt" : m.contains("tamaños") ? "tamanos" : "otro");
             return;
         } catch (RuntimeException x) {
             mostrarMensaje("No se pudo armar el pedido: " + x);
@@ -1545,7 +1435,6 @@ final class PantallaCrear {
         positivo.setText("");
         negativoExtra = "";
         ajustesImagen = null;
-        controlActivo.setChecked(false);
         pintarElegidos();
         e.personajes.marcar();
         aplicarModelo(true);

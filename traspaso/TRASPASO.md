@@ -4,9 +4,14 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.269 + APK 2.90 instaladas; se publica en GitHub (la 1.6.268 ya está)
+## 0. Última: 27/12/2026 · 1.6.270 + APK 2.91: solo Anima, sin WAI
 
-- **Rama con lo último: `claude/version-1.6.268`** (`build/kif268`). Trae la 1.6.267 de Codex (límite de la LoRA con ropa de Escena ajena a los trajes de la ficha, alternativo 16) y sus poses para Anima Turbo.
+- **Rama con lo último: `claude/version-1.6.270`** (`build/kif268`). WAI / Illustrious y ControlNet Canny salieron de la PC y la APK. Las LoRA se entrenan solo para Anima. No volver a sumar WAI salvo que lo pida.
+- Las fichas ya no tienen `illustrious` ni `illustrious_ajuste` (estaban vacíos en las 161). `/api/controlnet` contesta vacío y `destino` es siempre `anima`, para las APK viejas.
+
+### Antes: 1.6.269 + APK 2.90 (publicadas)
+
+- Rama `claude/version-1.6.268`. Trae la 1.6.267 de Codex (límite de la LoRA con ropa de Escena ajena a los trajes de la ficha, alternativo 16) y sus poses para Anima Turbo.
 - **Poses:** `anima_orden._detalle` describe la variante concreta y `_clave` ya no toma un objeto del fondo por una acción. Las 2566 opciones de Escena llegan al prompt de Anima; con WAI, 221 se quedan sin sus palabras (sin revisar).
 - **Codex** se quedó sin cupo. En `build/kif-pose-v` queda sin commit lo que NO se integró: los cambios de lencería (`escena.py`, `escena_catalogo.py`) y la pose de piernas en V (`escena_danbooru.py`).
 - Para probar poses a mano hay que pasar por `anticlon.no_clones`, como la app: sin eso Turbo repite la figura.

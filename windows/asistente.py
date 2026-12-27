@@ -488,7 +488,7 @@ class Wizard(QDialog):
         auto.add(row(self.dest_label, cambiar, grow=0))
         self.chk_turbo = QCheckBox("Anima Turbo · rápido (4,2 GB)")
         self.chk_aesthetic = QCheckBox("Anima Aesthetic · máxima calidad (4,2 GB)")
-        self.chk_traer = QCheckBox("Traer LoRA, checkpoints y ControlNet de la instalación actual")
+        self.chk_traer = QCheckBox("Traer LoRA y modelos de la instalación actual")
         self.chk_traer.setChecked(True)
         for chk in (self.chk_turbo, self.chk_aesthetic):
             chk.setChecked(True)
@@ -720,7 +720,7 @@ class Wizard(QDialog):
         if not self.studio.online:
             text = "El motor está apagado: encendelo en el paso Motor para ver los modelos, o seguí y configuralos después."
         elif not models:
-            text = "ComfyUI no tiene modelos de Anima ni checkpoints. Copialos en su carpeta models y recargá."
+            text = "ComfyUI no tiene modelos de Anima. Copialos en su carpeta models y recargá."
         else:
             text = f"{len(models)} modelo{'s' if len(models) != 1 else ''} detectado{'s' if len(models) != 1 else ''}."
         if not (self.descarga.activa() and self.descarga.tipo == "modelos"):

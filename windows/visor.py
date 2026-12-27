@@ -362,14 +362,13 @@ class Viewer(QWidget):
         copy_prompt = _tool("copy", "Copiar el prompt (Ctrl+Mayús+C)")
         copy_image = _tool("image", "Copiar la imagen (Ctrl+C)")
         use = _tool("spark", "Usar el prompt en Crear")
-        control = _tool("control", "Usar como referencia de ControlNet")
         edit = _tool("edit", "Editar")
         reveal = _tool("folder", "Mostrar en el Explorador")
         trash = _tool("trash", "Enviar a la papelera (Supr)")
         trash.setIcon(line_icon("trash", "#fca5a5"))
         self.prompt_tools = (copy_prompt, use)
         for widget in (self.prev_button, zoom_out, self.zoom_label, zoom_in, self.fit_button, self._sep(), self.play_button,
-                       copy_prompt, copy_image, use, control, edit, reveal, trash, self._sep(), self.next_button):
+                       copy_prompt, copy_image, use, edit, reveal, trash, self._sep(), self.next_button):
             bar.addWidget(widget)
         self.prev_button.clicked.connect(lambda: self.go(-1))
         self.next_button.clicked.connect(lambda: self.go(1))
@@ -380,7 +379,6 @@ class Viewer(QWidget):
         copy_prompt.clicked.connect(self.copy_prompt)
         copy_image.clicked.connect(self.copy_image)
         use.clicked.connect(lambda: self._leave(gallery.reuse_prompt))
-        control.clicked.connect(lambda: self._leave(lambda: gallery.selected and gallery.use_control.emit(str(gallery.selected))))
         edit.clicked.connect(self.edit)
         reveal.clicked.connect(gallery.reveal_selected)
         trash.clicked.connect(self.trash)

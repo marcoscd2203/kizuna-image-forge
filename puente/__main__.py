@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
             folder = self.loras_folder()
             self.respond(200, {"loras": names, "familias": {name: family_of(folder, name) for name in names}})
         elif route == "/api/controlnet":
-            self.respond(200, {"modelos": engine.controlnets()})
+            self.respond(200, {"modelos": []})   # ControlNet salió con WAI; las APK de antes lo siguen pidiendo
         elif route == "/api/escena":
             refresh_custom()
             summary = custom_summary()
@@ -339,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
             selected = body.get("personajes_prompt", "")
             if not isinstance(text, str) or not text.strip() or len(text) > 4000 or not isinstance(selected, str):
                 raise EngineError("Escribí un concepto o un prompt para refinar.", 400)
-            family = body.get("familia") if body.get("familia") in ("anima", "checkpoint") else ""
+            family = body.get("familia") if body.get("familia") == "anima" else ""
             if not family and isinstance(body.get("modelo"), str):
                 try:
                     family = next((PROFILES[m["perfil"]]["familia"] for m in engine.models()
@@ -397,16 +397,6 @@ class Handler(BaseHTTPRequestHandler):
         elif route == "/api/detener":
             self.read_settings(optional=True)
             self.respond(200, engine.stop())
-        elif route == "/api/control/subir":
-            data = self.read_body(IMAGE_LIMIT)
-            kind = image_kind(data)
-            if not kind:
-                raise EngineError("La referencia tiene que ser PNG, JPEG o WebP.", 400)
-            self.respond(200, {"imagen": engine.upload(data, kind)})
-        elif route == "/api/control/galeria":
-            path = library.resolve(self.read_settings().get("ruta", ""))
-            data = path.read_bytes()
-            self.respond(200, {"imagen": engine.upload(data, image_kind(data) or ".png")})
         elif route == "/api/personajes/guardar":
             self.respond(200, {"ficha": library.save_character(self.auto_tags(self.read_settings().get("ficha")))})
         elif route == "/api/personajes/borrar":
@@ -768,7 +758,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, {"ok": True, "comparacion": trainer.elegir_lora(self.server.library, ident,
                                                                                     str(body.get("cual", "")))})
             elif action == "destino":
-                # para qué modelo se entrena (Anima, WAI o las dos); se recuerda para la PC y el celular
+                # solo Anima: queda para las APK de antes, que tienen el selector
                 self.respond(200, {"ok": True, "destino": trainer.guardar_destino(body.get("destino"))})
             elif action == "auto":
                 # Automático: del nombre del personaje (o del enlace de un video) a la LoRA entrenada y su ficha, en cola.

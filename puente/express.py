@@ -25,8 +25,8 @@ SEARCH_PAGES = {
 }
 SOURCES = {"civitai": "Civitai", "huggingface": "Hugging Face", "loraai": "LoRA AI", "tensorart": "Tensor.Art"}
 KINDS = ("LORA", "Checkpoint")
-# Valores de baseModel de Civitai que sirven para cada familia de la app.
-CIVITAI_BASES = {"anima": ("Anima",), "checkpoint": ("Illustrious", "NoobAI")}
+# Valores de baseModel de Civitai que sirven en la app.
+CIVITAI_BASES = ("Anima",)
 DOWNLOAD_HOSTS = ("civitai.com", "huggingface.co")
 IMAGE_HOSTS = ("image.civitai.com",)
 EXTENSIONS = (".safetensors", ".sft")
@@ -101,8 +101,6 @@ def family_of_base(base):
     base = str(base or "").lower()
     if "anima" in base:
         return "anima"
-    if any(mark in base for mark in ("illustrious", "noobai")):
-        return "checkpoint"
     return ""
 
 
@@ -146,8 +144,7 @@ def _civitai_results(model, kind, family, source="civitai"):
 
 
 def search_civitai(query, kind="LORA", family="", key="", limit=20):
-    bases = CIVITAI_BASES.get(family) or CIVITAI_BASES["anima"] + CIVITAI_BASES["checkpoint"]
-    params = [("types", kind), ("limit", str(limit)), ("nsfw", "true"), ("baseModels", list(bases))]
+    params = [("types", kind), ("limit", str(limit)), ("nsfw", "true"), ("baseModels", list(CIVITAI_BASES))]
     if query.strip():
         params.append(("query", query.strip()))
     else:
@@ -183,10 +180,6 @@ def _hf_base(model):
     joined = " ".join(bases)
     if "anima" in joined:
         return "Anima"
-    if "illustrious" in joined:
-        return "Illustrious"
-    if "noobai" in joined:
-        return "NoobAI"
     return "Otro" if bases else ""
 
 
@@ -364,10 +357,7 @@ def safe_filename(name):
 
 
 def target_folder(result, models_dir):
-    if result["tipo"] == "LORA":
-        sub = "loras"
-    else:
-        sub = "diffusion_models" if result["familia"] == "anima" else "checkpoints"
+    sub = "loras" if result["tipo"] == "LORA" else "diffusion_models"
     return Path(models_dir) / sub
 
 

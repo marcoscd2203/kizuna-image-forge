@@ -1072,11 +1072,6 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     catalog.mark_selected([entry.get("id") for entry in create.selected_characters])
     gallery.use_prompt.connect(use_prompts)
 
-    def use_control(path):
-        create.use_control_image(path)
-        stack.setCurrentWidget(create)
-
-    gallery.use_control.connect(use_control)
     desktop = Desktop(model_settings, loras_folder, preferences)
     desktop.settings_requested.connect(
         lambda model, values: model_settings.set(model, values) if values else model_settings.reset(model))

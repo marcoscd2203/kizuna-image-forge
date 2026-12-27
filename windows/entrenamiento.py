@@ -38,10 +38,8 @@ MAXIMO_DISENO = 12   # imágenes del diseño que se pueden pasar con un pedido
 # Se entrenan sobre Anima Base y se usan con Turbo: comparado con Snow Miku 2027 (18-12-2026), la LoRA hecha sobre
 # Turbo se ensucia desde 0,9 y la de Base copia los adornos del traje y aguanta 1,0.
 BASE = "anima-base-v1.0.safetensors"
-# Para qué modelo se entrena (pedido del 21-12-2026): una LoRA de Anima no sirve en WAI ni al revés. «ambas» hace las dos
-# en el mismo entrenamiento, con el mismo dataset, y quedan en la misma ficha.
-DESTINOS = (("ambas", "Anima + WAI (las dos)"), ("anima", "Anima"), ("checkpoint", "WAI / Illustrious"))
-SUFIJO_WAI = "-WAI"
+DESTINOS = (("anima", "Anima"),)   # las APK de antes todavía lo preguntan
+SUFIJO_WAI = "-WAI"   # LoRA de cuando también se entrenaba para WAI (hasta la 1.6.269): no se reentrenan ni se ofrecen
 MINIMO = 4
 RANGOS = (4, 8, 16, 32)
 RESOLUCIONES = (384, 448, 512, 640)
@@ -622,47 +620,17 @@ class Entrenador:
         folder = models_folder(self.paths()[1])
         return folder / "loras" if folder else None
 
-    # Para qué modelo entrena: se elige en la PC o el celular y se recuerda ------------------------------
-    def modelo_wai(self):
-        """El checkpoint Illustrious instalado sobre el que se entrena la LoRA de WAI, o ''."""
-        models = models_folder(self.paths()[1] or "")
-        try:
-            archivos = sorted(p.name for p in (models / "checkpoints").glob("*.safetensors")) if models else []
-        except OSError:
-            archivos = []
-        return next((a for a in archivos if "wai" in a.lower()),
-                    next((a for a in archivos if "illustrious" in a.lower()), ""))
-
     def destino(self, pedido=None):
-        """«ambas», «anima» o «checkpoint». Sin pedido, el último elegido; la primera vez, Anima (la mitad de tiempo)."""
-        validos = {clave for clave, _ in DESTINOS}
-        if pedido in validos:
-            return pedido
-        try:
-            guardado = (leer_json(self.archivo_ajustes) or {}).get("destino")
-        except (OSError, ValueError, AttributeError):
-            guardado = None
-        if not self.modelo_wai():
-            return "anima"
-        return guardado if guardado in validos else "anima"
+        """Siempre Anima, también para un pedido guardado de cuando se podía elegir WAI."""
+        return "anima"
 
     def guardar_destino(self, destino):
-        destino = str(destino or "")
-        if destino not in {clave for clave, _ in DESTINOS}:
-            raise ValueError("Elegí Anima, WAI o las dos.")
-        if destino != "anima" and not self.modelo_wai():
-            raise ValueError("Falta el modelo WAI / Illustrious en models/checkpoints de ComfyUI.")
-        with self.lock:
-            ajustes = leer_json(self.archivo_ajustes) or {}
-            if ajustes.get("destino") != destino:
-                self.archivo_ajustes.parent.mkdir(parents=True, exist_ok=True)
-                escribir_json(self.archivo_ajustes, {**ajustes, "destino": destino})
+        if destino != "anima":
+            raise ValueError("Las LoRA se entrenan solo para Anima.")
         return destino
 
     def destinos(self):
-        """Las opciones del selector, con las que se pueden usar en esta PC."""
-        wai = bool(self.modelo_wai())
-        return [{"valor": clave, "texto": texto, "disponible": wai or clave == "anima"} for clave, texto in DESTINOS]
+        return [{"valor": clave, "texto": texto, "disponible": True} for clave, texto in DESTINOS]
 
     def problema_motor(self, destino=None):
         python, main = self.paths()
@@ -673,10 +641,7 @@ class Entrenador:
             return ("Tu placa de video no es compatible con el entrenamiento: ComfyUI se instaló en modo procesador. "
                     "Entrenar LoRA necesita una placa Nvidia.")
         models = models_folder(main)
-        destino = self.destino(destino)
-        if destino != "anima" and not self.modelo_wai():
-            return "Falta el modelo WAI / Illustrious en models/checkpoints de ComfyUI."
-        if destino != "checkpoint" and (not models or not (models / "diffusion_models" / BASE).is_file()):
+        if not models or not (models / "diffusion_models" / BASE).is_file():
             return (f"Falta {BASE} en models/diffusion_models de ComfyUI "
                     "(el modo Automático lo descarga solo).")
         if not script_entrenador().is_file():
@@ -766,13 +731,8 @@ class Entrenador:
                 raise ValueError("Ajustes inválidos.")
             filename = nombre_archivo(nombre)
             target = self.carpeta_loras() / filename
-            target_wai = target.with_name(target.stem + SUFIJO_WAI + target.suffix)
-            existentes = [t.name for t in ([target] if destino == "anima" else [target_wai] if destino == "checkpoint"
-                                           else [target, target_wai]) if t.exists()]
-            if existentes and not o.get("reemplazar"):
-                raise Existe(f"Ya existe {' y '.join(existentes)}. ¿Reemplazar cuando termine?")
-            if destino == "checkpoint":
-                filename = target_wai.name
+            if target.exists() and not o.get("reemplazar"):
+                raise Existe(f"Ya existe {target.name}. ¿Reemplazar cuando termine?")
             if o.get("ficha") and not o.get("preparado"):
                 # solo lo ya guardado: buscar en la web acá dejaba la ventana esperando (la preparación sí busca)
                 self._medidas_de_ficha(carpeta, {"ficha": {"id": o["ficha"]}})
@@ -802,9 +762,6 @@ class Entrenador:
                     "--pasos", str(pasos), "--rango", str(rango), "--lr", f"{lr:.6f}",
                     "--resolucion", str(resolucion), "--fuerza", str(fuerza),
                     "--marca", str(marca_entrenamiento()), "--log", str(log), "--modelo-base", BASE]
-            if destino != "anima":
-                args += ["--familia", destino, "--modelo-wai", self.modelo_wai(), "--salida-wai", str(target_wai),
-                         "--identidad", str(o.get("identidad") or "") or self._identidad(nombre)]
             if o.get("anterior"):
                 args += ["--anterior", str(o["anterior"]), "--fuerza-anterior", str(o.get("fuerza_anterior") or 0.9)]
             if o.get("retrato_ficha"):
@@ -838,25 +795,6 @@ class Entrenador:
             escribir_json(self.puntero, {"trabajo": str(job)})
             return info
 
-    @staticmethod
-    def _identidad(nombre, espera=12):
-        """«itsuka kotori, date a live»: cómo se llaman el personaje y su serie en Danbooru. WAI ya los conoce, y con
-        ellos en las descripciones la LoRA corrige a ese personaje en vez de aprenderlo de cero. '' sin conexión."""
-        hallado = []
-
-        def buscar():
-            try:
-                from puente import danbooru
-                from puente.imagenes_web import character_source
-                personaje, serie, _rasgos = character_source(nombre) or ("", "", ())
-                hallado.extend(danbooru.to_prompt(t).replace("\\", "") for t in (personaje, serie) if t)
-            except Exception:  # noqa: BLE001 — sin conexión o personaje sin etiqueta: va solo el disparador
-                pass
-        hilo = threading.Thread(target=buscar, daemon=True)
-        hilo.start()
-        hilo.join(espera)
-        return ", ".join(hallado)
-
     # Automático: del nombre del personaje a la LoRA y la ficha -------------------------------------
     def encolar(self, consulta, cantidad=None, origen="pc", retrato="", video="", retrato_nuevo=False, diseno=(), ficha=None,
                 gemini=None, desde_hoja=False, destino=None):
@@ -867,7 +805,6 @@ class Entrenador:
         gemini: «Entrenar con Gemini» para este personaje; None, la opción guardada en Entrenar.
         desde_hoja: parte de la ficha de diseño del usuario (en «diseno»): de ahí salen las vistas, los rasgos y la ropa, y
         el arte oficial la corrige.
-        destino: «anima», «checkpoint» (WAI) o «ambas»; None, lo último elegido.
         Devuelve el estado automático; ValueError con el motivo si no se puede."""
         from puente import gemini as servicio
         from puente.refinador import chosen_tag
@@ -985,9 +922,8 @@ class Entrenador:
             for lora in entry.get("loras") or []:
                 archivo = str(lora.get("nombre") or "")
                 meta = header(carpeta / archivo) if archivo.endswith(".safetensors") else {}
-                if archivo.endswith(SUFIJO_WAI + ".safetensors") and any(
-                        str(x.get("nombre") or "") == archivo.replace(SUFIJO_WAI + ".", ".") for x in entry["loras"]):
-                    continue   # la nombra la de Anima, su pareja
+                if archivo.endswith(SUFIJO_WAI + ".safetensors"):
+                    continue
                 if str(meta.get("modelspec.architecture") or "").endswith("/lora") and meta.get("trigger_word") and "training_images" in meta:
                     retrato = library.portrait_path(entry)
                     lista.append({"id": entry["id"], "nombre": entry["nombre"], "archivo": archivo,
@@ -1398,10 +1334,8 @@ class Entrenador:
             return False
         return True
 
-    def asegurar_modelo(self, destino="anima"):
+    def asegurar_modelo(self):
         """Descarga Anima Base (el modelo sobre el que se entrenan las LoRA de Anima) si el motor no lo tiene."""
-        if destino == "checkpoint":
-            return
         models = models_folder(self.paths()[1] or "")
         if not models or (models / "diffusion_models" / BASE).is_file():
             return
@@ -1424,7 +1358,7 @@ class Entrenador:
         if vigente != elegida:   # una etiqueta vieja está vacía: la ficha quedaba sin traje oficial
             tarea["consulta"] = f"{nombre} [{vigente}]"
         consulta = tarea["consulta"]
-        self.asegurar_modelo(tarea.get("destino"))
+        self.asegurar_modelo()
         self._etapa(f"Buscando en internet la ficha oficial de «{consulta}»…")
         try:
             info = base_description(consulta)
@@ -2241,7 +2175,7 @@ class Entrenador:
     def _desde_video(self, tarea):
         """Del video al dataset (entrenador/video_dataset.py, con el Python del motor) y de ahí al entrenamiento,
         igual que el automático por nombre."""
-        self.asegurar_modelo(tarea.get("destino"))
+        self.asegurar_modelo()
         pedido = tarea["consulta"] if not tarea["consulta"].startswith("Video ") else ""
         provisorio = self.datasets / f"_video-{uuid.uuid4().hex[:8]}"
         python = self.paths()[0]
@@ -2412,22 +2346,13 @@ class Entrenador:
         etiqueta = etiqueta or str((tarea.get("ficha") or {}).get("identidad") or "")
         anterior = ("", 0.0)
         principal = self.carpeta_loras() / nombre_archivo(nombre)
-        for archivo in (principal, principal.with_name(principal.stem + SUFIJO_WAI + principal.suffix)):
-            if not archivo.exists():
-                continue
+        if principal.exists():
             respaldo = self.jobs / "respaldos"
             respaldo.mkdir(parents=True, exist_ok=True)
-            copia = respaldo / f"{archivo.stem}-{time.strftime('%Y%m%d-%H%M%S')}{archivo.suffix}"
-            shutil.copy2(archivo, copia)
-            if archivo == principal and not tarea.get("diseno"):   # con un diseño nuevo del usuario, la nueva manda
-                anterior = (str(copia), self._fuerza_en_ficha(archivo.name))
-        if self.destino(tarea.get("destino")) == "anima":
-            identidad = ""
-        elif etiqueta:
-            from puente import danbooru
-            identidad = ", ".join(danbooru.to_prompt(t).replace("\\", "") for t in danbooru.split(etiqueta))
-        else:
-            identidad = self._identidad(nombre)
+            copia = respaldo / f"{principal.stem}-{time.strftime('%Y%m%d-%H%M%S')}{principal.suffix}"
+            shutil.copy2(principal, copia)
+            if not tarea.get("diseno"):   # con un diseño nuevo del usuario, la nueva manda
+                anterior = (str(copia), self._fuerza_en_ficha(principal.name))
         self._etapa(f"Entrenando «{nombre}»…")
         while True:
             self._revisar()   # en pausa espera acá, sin el lock
@@ -2438,7 +2363,7 @@ class Entrenador:
                 ficha = tarea.get("ficha") or {}
                 self.iniciar({"carpeta": str(carpeta), "nombre": nombre, "base": base,
                               "disparador": ficha.get("disparador"), "reemplaza": ficha.get("archivo"),
-                              "gemini": tarea.get("gemini"), "destino": tarea.get("destino"), "identidad": identidad,
+                              "gemini": tarea.get("gemini"), "destino": tarea.get("destino"),
                               "etiqueta": etiqueta, "preparado": True,
                               "retrato_ficha": "" if etiqueta else ficha.get("retrato") or "",
                               "anterior": anterior[0] if anterior[1] else "", "fuerza_anterior": anterior[1],
@@ -2847,14 +2772,6 @@ class Entrenador:
                     pass
         self._finalizar(self.trabajo(), library, load_catalog)
 
-    @staticmethod
-    def _medido_wai(result):
-        """Lo que el entrenador midió en la muestra de WAI (prendas de otro color, busto) como ajuste de la ficha."""
-        paleta, cuerpo = result.get("paleta") or {}, result.get("cuerpo") or {}
-        ajuste = {"reforzar": [*(paleta.get("reforzar") or []), *([cuerpo["reforzar"]] if cuerpo.get("reforzar") else [])],
-                  "negativo": list(cuerpo.get("negar") or []), "negativo_ropa": list(paleta.get("negar") or [])}
-        return {campo: lista for campo, lista in ajuste.items() if lista}
-
     def _finalizar(self, job, library, load_catalog):
         info = leer_json(job / "trabajo.json") if job else None
         result = leer_json(job / "resultado.json") if job else None
@@ -2869,13 +2786,6 @@ class Entrenador:
         info["trajes_medidos"] = result.get("trajes") or {}
         if isinstance(result.get("fuerza"), (int, float)):
             info["fuerza"] = round(float(result["fuerza"]), 2)  # la calibrada, no la máxima pedida
-        wai = result.get("wai") or {}
-        if result.get("familia") == "checkpoint":
-            info["familia"] = "checkpoint"
-            info["wai_medido"] = self._medido_wai(result)
-        elif wai.get("ok") and wai.get("archivo"):
-            info["wai_medido"] = self._medido_wai(wai)
-            info["wai"] = {"nombre": wai["archivo"], "fuerza": round(float(wai.get("fuerza") or 0.9), 2)}
         info["asignacion"] = self.asignar(info, library, load_catalog)
         info["procesado"] = True
         escribir_json(job / "trabajo.json", info)
@@ -3108,11 +3018,9 @@ class Entrenador:
         Danbooru y AniList."""
         def revisar():
             time.sleep(5)   # después de que la asignación termine de guardar la ficha y el retrato
-            solo_wai = info.get("familia") == "checkpoint"
             try:
                 from puente.diseno_anime import revisar_ficha
-                if nueva or not solo_wai:   # sumarle la LoRA de WAI a una ficha no le cambia nada de Anima
-                    revisar_ficha(library, ident, info.get("paleta"))
+                revisar_ficha(library, ident, info.get("paleta"))
             except Exception:  # noqa: BLE001 — la ficha queda como la armó el entrenador
                 pass
             # después y en el mismo hilo: los dos guardan la ficha
@@ -3120,7 +3028,7 @@ class Entrenador:
                 from puente import gemini, gemini_vision
                 entry = library.character(ident)
                 with gemini.para_entrenar(info.get("gemini")):
-                    mirar = entry and not solo_wai and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir")
+                    mirar = entry and gemini.ve_imagenes() and info.get("carpeta") and info.get("trabajo_dir")
                     if mirar:
                         revisada, cambios = gemini_vision.revisar_muestra(entry, info["carpeta"], info["trabajo_dir"],
                                                                              info.get("rasgos_confirmados") or ())
@@ -3132,31 +3040,13 @@ class Entrenador:
                         library.save_character(revisada)
             except Exception:  # noqa: BLE001 — sin Gemini la ficha queda como estaba
                 pass
-            # y la muestra de WAI, aparte: lo que corrige queda solo en la parte de WAI de la ficha
-            try:
-                from puente import gemini, gemini_vision
-                trabajo = Path(info.get("trabajo_dir") or "")
-                muestra = trabajo / ("muestra.png" if solo_wai else "wai/muestra.png")
-                if not (info.get("trabajo_dir") and info.get("carpeta") and (solo_wai or info.get("wai")) and muestra.is_file()):
-                    return
-                with gemini.para_entrenar(info.get("gemini")):
-                    if not gemini.ve_imagenes():
-                        return
-                    entry = library.character(ident)
-                    ajuste = gemini_vision.revisar_wai(entry, info["carpeta"], muestra, info.get("rasgos_confirmados") or ())
-                entry = library.character(ident)
-                if entry and ajuste:
-                    entry["illustrious_ajuste"] = ajuste
-                    library.save_character(entry)
-            except Exception:  # noqa: BLE001 — queda la parte de WAI automática
-                pass
 
         def revisar_todo():
             revisar()
             try:   # con la ficha terminada: qué objetivos cumplió y cuáles no (windows/objetivos.py)
                 from windows import objetivos
                 entry = library.character(ident)
-                if entry and info.get("trabajo_dir") and info.get("familia") != "checkpoint":
+                if entry and info.get("trabajo_dir"):
                     objetivos.guardar(entry, info["trabajo_dir"])
             except Exception:  # noqa: BLE001 — es un informe: la ficha y la LoRA ya están
                 pass
@@ -3229,10 +3119,6 @@ class Entrenador:
             target = next((e["id"] for e in library.characters()
                            if sugerir_disparador(e["nombre"]) == buscado), "nueva")
         lora = {"nombre": info["archivo"], "fuerza": info.get("fuerza", 0.9)}
-        nuevas = [lora] + ([dict(info["wai"])] if info.get("wai") else [])   # la de Anima y la de WAI
-        solo_wai = info.get("familia") == "checkpoint"
-        hechas = "LoRA de WAI entrenada" if solo_wai else "LoRA de Anima y de WAI entrenadas" if info.get("wai") \
-            else "LoRA de Anima entrenada"
         trigger = info["disparador"]
         etiquetas = info.get("etiquetas") or []
         # trajes alternativos que aparecieron en las imágenes: se suman a la lista de Escena de la ficha
@@ -3251,8 +3137,8 @@ class Entrenador:
                     "negativo": info.get("negativo", ""), "trajes": trajes,
                     "identidad": info.get("identidad") or "",
                     "ropa_negativo": ", ".join(info.get("ropa_negativo") or []),
-                    "loras": nuevas, "illustrious_ajuste": info.get("wai_medido") or {},
-                    "notas": f"{hechas} en esta PC. Activación · {trigger}."
+                    "loras": [lora],
+                    "notas": f"LoRA de Anima entrenada en esta PC. Activación · {trigger}."
                              + (f" Etiquetas del dataset · {', '.join(etiquetas)}." if etiquetas else "")}
                 entry["notas"] = Entrenador.notas_con_perfil(entry["notas"], info)
                 entry = Entrenador.aplicar_ficha_usuario(entry, info, trigger)
@@ -3272,26 +3158,13 @@ class Entrenador:
             previa = dict(entry)
             if info.get("identidad"):
                 entry["identidad"] = info["identidad"]
-            if solo_wai:
-                # la ficha ya existe: se le suma (o renueva) la LoRA de WAI. Sus rasgos, su ropa, su retrato y su LoRA de
-                # Anima no cambian; lo que WAI necesite distinto va en su propio ajuste (gemini_vision.revisar_wai)
-                entry["loras"] = [x for x in entry["loras"] if x["nombre"] != lora["nombre"]] + [lora]
-                entry["illustrious_ajuste"] = info.get("wai_medido") or {}
-                actualizar(entry, medidas)
-                library.save_character(entry)
-                Entrenador.diseno_del_anime(library, entry["id"], info)
-                return f"LoRA de WAI sumada a la ficha «{entry['nombre']}»."
-            if info.get("wai"):
-                entry["illustrious_ajuste"] = info.get("wai_medido") or {}   # lo de la LoRA anterior ya no vale
             # reentreno de la misma LoRA: la ficha ya está ajustada a mano (ojos, joyas, traje); solo cambia
             # la fuerza calibrada, se suman trajes y el negativo del cuerpo. Rehacer el positivo la desarmaba.
             # «Karuizawa-Kei-v3» se reentrena como «Karuizawa-Kei»: la nueva ocupa su lugar, no se suman
             suyas = {lora["nombre"], info.get("reemplaza") or lora["nombre"]}
             reentreno = any(item["nombre"] in suyas for item in entry["loras"])
-            if str(info.get("reemplaza") or "").endswith(SUFIJO_WAI + ".safetensors"):
-                suyas = {lora["nombre"]}   # su LoRA de WAI no la reemplaza la de Anima: quedan las dos
-            loras = [item for item in entry["loras"] if item["nombre"] not in suyas | {x["nombre"] for x in nuevas}]
-            entry["loras"] = (loras + nuevas)[-6:]   # hasta 4 de Anima como siempre, más las de WAI
+            loras = [item for item in entry["loras"] if item["nombre"] not in suyas]
+            entry["loras"] = (loras + [lora])[-6:]
             # misma regla que la ficha nueva: cara y pelo fijos en el positivo, el traje solo en «ropa» (Escena
             # la reemplaza). Sin esto una ficha vieja deja el traje oficial pegado en cualquier escena.
             # salvo que nadie la haya tocado: si su ropa es la que escribió un entrenamiento anterior, manda la nueva

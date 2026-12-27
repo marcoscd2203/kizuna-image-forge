@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout
 from puente.perfiles import PROFILES, SAMPLERS, SCHEDULERS, SIZES, profile_key
 from windows.ui import button, field, label, row
 
-DEFAULT_SIZE = {"anima": "retrato", "checkpoint": "retrato"}
+DEFAULT_SIZE = {"anima": "retrato"}
 
 
 def recommended(model):

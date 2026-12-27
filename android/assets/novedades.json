@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.91",
+   "codigo": 291,
+   "fecha": "27-12-2026",
+   "cambios": [
+    {
+     "titulo": "Solo Anima",
+     "detalle": "Se quitó WAI: ya no aparece en Crear, en las fichas, al buscar LoRA ni en Entrenar. ControlNet Canny salió con él, porque no funciona con Anima."
+    }
+   ]
+  },
+  {
    "version": "2.90",
    "codigo": 290,
    "fecha": "26-12-2026",

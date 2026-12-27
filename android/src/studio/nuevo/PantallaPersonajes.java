@@ -496,7 +496,6 @@ final class PantallaPersonajes {
         }
         v.add(Estilo.texto(c, f.optString("nombre"), 22, Estilo.TEXTO, Estilo.NEGRITA));
         String[][] bloques = {{"Identidad", f.optString("positivo")}, {"Ropa", f.optString("ropa")}, {"Trajes alternativos", f.optString("trajes")}, {"Prompt Danbooru (Anima)", f.optString("danbooru")},
-                {"WAI / Illustrious", f.optString("illustrious")},
                 {"Negativo", f.optString("negativo")}, {"Negativo de ropa", f.optString("ropa_negativo")}, {"LoRA", lorasTexto(f)}, {"Notas", f.optString("notas")}};
         for (String[] b : bloques) {
             if (b[1].trim().isEmpty()) continue;
@@ -758,17 +757,17 @@ final class PantallaPersonajes {
     private static final String[][] CAMPOS = {{"nombre", "Nombre", "0"}, {"positivo", "Identidad (rasgos)", "3"}, {"ropa", "Ropa", "2"}, {"trajes", "Trajes alternativos (Escena · «Nombre: etiquetas» por línea)", "3"},
             {"danbooru", "Prompt Danbooru (Anima · se arma solo)", "2"}, {"negativo", "Negativo", "2"}, {"ropa_negativo", "Negativo de ropa", "2"}};
 
-    /** Suma la primera LoRA de esa sección (WAI / Illustrious o el resto) que la ficha todavía no tenga. */
-    private void agregarLora(ArrayList<JSONObject> loras, boolean wai, Runnable pintar) {
+    /** Suma la primera LoRA que la ficha todavía no tenga; las de SDXL no sirven con Anima. */
+    private void agregarLora(ArrayList<JSONObject> loras, Runnable pintar) {
         HashSet<String> ya = new HashSet<>();
         for (JSONObject l : loras) ya.add(l.optString("nombre"));
         for (String n : e.loras) {
-            if (ya.contains(n) || wai != "checkpoint".equals(e.familias.optString(n))) continue;
+            if (ya.contains(n) || "checkpoint".equals(e.familias.optString(n))) continue;
             loras.add(EstudioNativo.obj("nombre", n, "fuerza", 0.8));
             pintar.run();
             return;
         }
-        e.tostada(wai ? "No hay más LoRA de Illustrious instaladas." : "No hay más LoRA instaladas.");
+        e.tostada("No hay más LoRA instaladas.");
     }
 
     private void editar(JSONObject f, JSONObject fichaExpress, String retratoInicial) {
@@ -842,15 +841,13 @@ final class PantallaPersonajes {
             v.add(campo);
         }
         v.add(etiqueta("LoRA (Anima)"));
-        LinearLayout lorasCaja = Estilo.columna(c), lorasWai = Estilo.columna(c);
+        LinearLayout lorasCaja = Estilo.columna(c);
         v.add(lorasCaja);
         Runnable[] pintarLoras = new Runnable[1];
         pintarLoras[0] = () -> {
             lorasCaja.removeAllViews();
-            lorasWai.removeAllViews();
             for (JSONObject l : new ArrayList<>(loras)) {
-                // una sola lista en la ficha; en pantalla, cada LoRA en la sección de su familia
-                boolean wai = "checkpoint".equals(e.familias.optString(l.optString("nombre")));
+                if ("checkpoint".equals(e.familias.optString(l.optString("nombre")))) continue;   // de SDXL: queda en la ficha, no se usa
                 LinearLayout fila = Estilo.fila(c);
                 Selector s = new Selector(c, e.capas).titulo("LoRA");
                 ArrayList<String[]> ops = new ArrayList<>();
@@ -859,7 +856,7 @@ final class PantallaPersonajes {
                 if (!actual.isEmpty() && !nombres.contains(actual)) nombres.add(actual);
                 for (String n : nombres) {
                     String fam = e.familias.optString(n, "");
-                    if (wai != "checkpoint".equals(fam)) continue;
+                    if ("checkpoint".equals(fam)) continue;
                     ops.add(new String[]{n, PantallaCrear.nombreLora(n) + (fam.isEmpty() ? "" : " · " + fam)});
                 }
                 s.opciones(ops);
@@ -880,28 +877,14 @@ final class PantallaPersonajes {
                 fila.addView(quitar, Estilo.margen(c, dp(38), dp(46), 0, 6));
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
                 p.bottomMargin = dp(6);
-                (wai ? lorasWai : lorasCaja).addView(fila, p);
+                lorasCaja.addView(fila, p);
             }
         };
         pintarLoras[0].run();
         TextView agregar = Estilo.chico(c, "+ Agregar LoRA");
-        agregar.setOnClickListener(x -> agregarLora(loras, false, pintarLoras[0]));
+        agregar.setOnClickListener(x -> agregarLora(loras, pintarLoras[0]));
         agregar.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
         v.add(agregar);
-        v.add(e.capas.espacio(16));
-        v.add(Estilo.h3(c, "WAI / Illustrious"));
-        v.add(Estilo.nota(c, "Se usa sola al elegir WAI en Crear. Si borrás las etiquetas, se arman de nuevo al guardar."));
-        EditText wai = Estilo.area(c, "", 3);
-        wai.setText(ficha.optString("illustrious"));
-        campos.put("illustrious", wai);
-        v.add(etiqueta("Etiquetas"));
-        v.add(wai);
-        v.add(etiqueta("LoRA para WAI / Illustrious"));
-        v.add(lorasWai);
-        TextView agregarWai = Estilo.chico(c, "+ Agregar LoRA");
-        agregarWai.setOnClickListener(x -> agregarLora(loras, true, pintarLoras[0]));
-        agregarWai.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        v.add(agregarWai);
         v.add(e.capas.espacio(8));
         EditText notas = Estilo.area(c, "", 2);
         notas.setText(ficha.optString("notas"));
@@ -1013,13 +996,6 @@ final class PantallaPersonajes {
         consulta.setText(consultaInicial == null ? "" : consultaInicial);
         final Runnable[] alElegir = {null};
         View sugerencias = Sugerencias.enganchar(e, consulta, nombre -> { if (alElegir[0] != null) alElegir[0].run(); });
-        Selector familia = new Selector(c, e.capas).titulo("Familia");
-        ArrayList<String[]> fo = new ArrayList<>();
-        fo.add(new String[]{"", "Anima e WAI / Illustrious"});
-        fo.add(new String[]{"anima", "Solo Anima"});
-        fo.add(new String[]{"checkpoint", "Solo WAI / Illustrious"});
-        familia.opciones(fo);
-        familia.poner(guardadas.optString("familia", ""));
         String[][] fuentes = {{"civitai", "Civitai"}, {"huggingface", "Hugging Face"}, {"loraai", "LoRA AI"}};
         JSONArray elegidasAntes = guardadas.optJSONArray("fuentes");
         ArrayList<CheckBox> marcas = new ArrayList<>();
@@ -1043,14 +1019,14 @@ final class PantallaPersonajes {
             if (texto.isEmpty()) { consulta.requestFocus(); return; }
             JSONArray elegidas = new JSONArray();
             for (CheckBox m : marcas) if (m.isChecked()) elegidas.put(m.getTag());
-            prefs.edit().putString("express", EstudioNativo.obj("familia", familia.valor(), "fuentes", elegidas).toString()).apply();
+            prefs.edit().putString("express", EstudioNativo.obj("fuentes", elegidas).toString()).apply();
             int t = ++turno[0];
             estado.setTextColor(Estilo.SUAVE);
             estado.setText("Buscando en la PC…");
             lista.removeAllViews();
             lista.addView(barra(-1), Estilo.arriba(c, 8));
             e.capas.ocultarTeclado();
-            e.api.post("/api/express/buscar", EstudioNativo.obj("consulta", texto, "familia", familia.valor(), "fuentes", elegidas), (r, b, err) -> {
+            e.api.post("/api/express/buscar", EstudioNativo.obj("consulta", texto, "familia", "anima", "fuentes", elegidas), (r, b, err) -> {
                 if (t != turno[0]) return;
                 lista.removeAllViews();
                 if (err != null) { estado.setTextColor(Estilo.ERROR); estado.setText(err.getMessage()); return; }
@@ -1088,9 +1064,7 @@ final class PantallaPersonajes {
             caja.addView(f, Estilo.arriba(c, 10));
             quitarPadre(sugerencias);
             caja.addView(sugerencias, Estilo.arriba(c, 8));
-            quitarPadre(familia);
-            caja.addView(familia, Estilo.arriba(c, 8));
-            Capas.Flujo m = new Capas.Flujo(c, dp(10));
+                    Capas.Flujo m = new Capas.Flujo(c, dp(10));
             for (CheckBox x : marcas) { quitarPadre(x); m.addView(x); }
             caja.addView(m, Estilo.arriba(c, 6));
             quitarPadre(estado);
@@ -1200,7 +1174,7 @@ final class PantallaPersonajes {
         }
         LinearLayout t = Estilo.columna(c);
         t.addView(Estilo.unaLinea(Estilo.texto(c, r.optString("nombre"), 14, Estilo.TEXTO, Estilo.SEMI)));
-        t.addView(Estilo.texto(c, unirNoVacios(" · ", "anima".equals(r.optString("familia")) ? "Anima" : "WAI / Illustrious",
+        t.addView(Estilo.texto(c, unirNoVacios(" · ", "Anima",
                 r.optString("base"), r.optString("fuente_nombre"), tamanoTexto(r.optLong("tamano"))), 12, Estilo.SUAVE, Estilo.NORMAL), Estilo.arriba(c, 2));
         if (r.optBoolean("instalada")) t.addView(Estilo.texto(c, "✓ Instalada en la PC", 12, Estilo.OK, Estilo.NORMAL), Estilo.arriba(c, 2));
         f.addView(t, Estilo.peso(c, 10));

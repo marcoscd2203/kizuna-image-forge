@@ -1,11 +1,17 @@
 # Pendientes de desarrollo
 
+## 27-12-2026 · 1.6.270 + APK 2.91: se quitó WAI (pedido del usuario)
+- [x] Fuera de la app WAI / Illustrious y ControlNet Canny (no funciona con Anima): Crear, fichas, Personaje express, Ajustes, Entrenar, galería, visor y APK. `pruebas/test_solo_anima.py`.
+- [x] Anima no cambió: 322 pedidos (161 fichas, con y sin Escena) idénticos a los de la 1.6.269.
+- [ ] Archivos sin uso en la carpeta de ComfyUI: el modelo WAI (6,46 GB), su ControlNet (2,33 GB) y ocho LoRA de Illustrious / WAI. Borrarlos solo con el OK del usuario; ocho fichas nombran esas LoRA.
+- [ ] Queda código interno que ya no se alcanza: `--familia checkpoint` en `entrenador/entrenar_lora.py` y el modo «solo etiquetas» de `puente/escena.py` (lo usan pruebas).
+- Todo lo de WAI anotado más abajo queda sin efecto.
+
 ## 27-12-2026, 07:55 · 1.6.268 instalada (sin publicar): lo de Codex terminado
 - [x] Poses de Escena fieles a su nombre en Anima Turbo (una rodilla, laptop, dos manos, estiramientos, flotar en el agua o en el aire). Suite: 503 pasaron. Pintadas: flotando, flotando en el agua y estiramiento lateral; las demás variantes, solo por prompt o por Codex.
 - [x] Ropa de Escena sin que vuelva el traje de la ficha (1.6.267, de Codex).
-- [ ] WAI: 221 opciones de Escena no llevan ninguna de sus palabras al prompt (`build/rsem.py`). Revisar cuáles pierden sentido.
 - [ ] Opciones con nombre distinto y prompt idéntico (por ejemplo «Cuerpo completo» y «Cuerpo entero»): `build/comparar.py`.
-- [x] 1.6.269: el estiramiento lateral dibujaba a veces un tercer brazo (pedía brazo arriba, mano en la cadera e inclinarse a la vez). Con la descripción nueva, 6 de 6 semillas bien (`build/brazo.py`). Publicación en GitHub pedida por el usuario: 1.6.268 hecha, 1.6.269 a continuación de este commit.
+- [x] 1.6.269: el estiramiento lateral dibujaba a veces un tercer brazo (pedía brazo arriba, mano en la cadera e inclinarse a la vez). Con la descripción nueva, 6 de 6 semillas bien (`build/brazo.py`). Publicación en GitHub pedida por el usuario: 1.6.268 y 1.6.269 hechas.
 
 ## 26-12-2026, 21:50 · 1.6.262 instalada (sin publicar) y Ayumu en marcha
 - **Instalada la 1.6.262** (21:48, 160 fichas intactas, suite completa: 406 pasaron). Trae todo lo «programado, sin instalar» de la sección de abajo y además:

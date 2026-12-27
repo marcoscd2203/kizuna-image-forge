@@ -4,7 +4,7 @@ App nativa en Java para Android 10 o posterior, sin WebView ni librerías. El pa
 
 ## Funciones
 
-- **Crear**, con lotes, variaciones, escena, personajes, LoRA y ControlNet.
+- **Crear**, con lotes, variaciones, escena, personajes y LoRA.
 - **Personajes**, **Personaje Express** y **Escena**.
 - **Galería** y visor a pantalla completa.
 - **Ajustes** de conexión, modelo, motor, avisos y actualizaciones.

@@ -15,8 +15,7 @@ from windows.disposicion import Paneles
 from windows.sugerencias import NameSuggestions
 from windows.ui import ICONS, button, field, glyph_icon, label, row
 
-FAMILIES = [("Todas las familias", ""), ("Anima", "anima"), ("WAI / Illustrious", "checkpoint")]
-FAMILY_NAMES = {"anima": "Anima", "checkpoint": "WAI / Illustrious", "": "Sin datos"}
+FAMILY_NAMES = {"anima": "Anima", "": "Sin datos"}
 THUMB = 118
 RESULT_ICON = 56
 
@@ -63,7 +62,7 @@ class ExpressDialog(QDialog):
         layout.addWidget(label("Personaje express" if personaje else "Modelos y LoRA", "h1"))
         layout.addWidget(label("Buscá el personaje, elegí una LoRA y un retrato: la ficha se completa sola y la LoRA se "
                                "descarga en ComfyUI." if personaje else
-                               "Buscá checkpoints y LoRA compatibles con Anima o WAI / Illustrious y descargalos en "
+                               "Buscá modelos y LoRA para Anima y descargalos en "
                                "la carpeta de modelos de ComfyUI. Se verifica el SHA-256 de cada archivo.", "muted", True))
 
         self.query = QLineEdit(query, placeholderText="Nombre del personaje o del modelo (ej. udagawa ako)")
@@ -73,16 +72,11 @@ class ExpressDialog(QDialog):
             self.suggestions.chosen.connect(lambda _name: self.search())
         self.kind = QComboBox()
         self.kind.addItem("LoRA", "LORA")
-        self.kind.addItem("Checkpoint", "Checkpoint")
+        self.kind.addItem("Modelo", "Checkpoint")
         self.kind.setVisible(not personaje)
-        self.family = QComboBox()
-        for text, value in FAMILIES:
-            self.family.addItem(text, value)
-        saved = preferences.value("express/familia", "", type=str)
-        self.family.setCurrentIndex(max(0, self.family.findData(saved)))
         self.search_button = button("Buscar", "search", "accent")
         self.search_button.clicked.connect(self.search)
-        layout.addLayout(row(self.query, self.kind, self.family, self.search_button, grow=0))
+        layout.addLayout(row(self.query, self.kind, self.search_button, grow=0))
 
         self.sources = {}
         for key in ("civitai", "huggingface", "loraai"):
@@ -192,9 +186,8 @@ class ExpressDialog(QDialog):
         if self.mode == "personaje" and not query:
             self.status.setText("Escribí el nombre del personaje.")
             return
-        self.preferences.setValue("express/familia", self.family.currentData())
         self.sequence += 1
-        sequence, kind, family, key = self.sequence, self.kind.currentData(), self.family.currentData(), self.key()
+        sequence, kind, family, key = self.sequence, self.kind.currentData(), "anima", self.key()
         self.list.clear()
         self.results = []
         self.select(-1)

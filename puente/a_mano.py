@@ -3,14 +3,14 @@
 Pedido del 23-12-2026: «que siga la ficha del personaje o lo que dice el prompt escrito a mano». Con una ficha elegida,
 «con ojos verdes» se borraba por contradecirla y «con un vestido rojo» dejaba también la camisa y la pollera de la ficha:
 9 de 16 pedidos salían mal. Acá se arma una copia de la ficha para esa imagen, sin lo que se contradice y con los
-rasgos pedidos; la escena, el autocontrol y la parte de WAI trabajan con esa copia. La ficha guardada no cambia.
+rasgos pedidos; la escena y el autocontrol trabajan con esa copia. La ficha guardada no cambia.
 """
 import re
 
 from puente.danbooru import to_tag
 from puente.etiquetas import split
 
-CAMPOS = ("positivo", "ropa", "danbooru", "illustrious")
+CAMPOS = ("positivo", "ropa", "danbooru")
 PESO = 1.4   # el rasgo o la prenda pedidos compiten con lo que la LoRA aprendió
 # En Turbo (CFG 1) el negativo no actúa y una LoRA a 1,00 dibuja su diseño encima de lo escrito. Mirado en imágenes el
 # 23-12-2026 con Laila y Suisei: pelo azul, vestido rojo y campera recién salen a 0,6; el bar de fondo, desde 0,8.

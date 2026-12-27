@@ -81,7 +81,7 @@ def elegir_modelo(modelos, familias, preferido=""):
     if not modelos:
         raise EngineError("ComfyUI no tiene modelos instalados.")
     elegido = next((m for m in modelos if m["nombre"] == preferido), None)
-    conocidas = [f for f in familias if f in ("anima", "checkpoint")]
+    conocidas = [f for f in familias if f == "anima"]
     if not conocidas:
         return elegido or modelos[0]
     # LoRA de las dos familias: la del modelo de Crear si coincide; si no, la que más LoRA tiene
@@ -89,8 +89,7 @@ def elegir_modelo(modelos, familias, preferido=""):
                else max(conocidas, key=conocidas.count))
     del_tipo = [m for m in modelos if m["familia"] == familia]
     if not del_tipo:
-        nombres = {"anima": "Anima", "checkpoint": "WAI / Illustrious"}
-        raise EngineError(f"La LoRA de la ficha es de {nombres[familia]} y no hay un modelo de ese tipo instalado.")
+        raise EngineError("No hay un modelo Anima instalado.")
     if familia == "anima":
         return next((m for m in del_tipo if m["nombre"].lower().endswith(ANIMA_PREFERIDO)), del_tipo[0])
     return next((m for m in del_tipo if m["nombre"] == preferido), del_tipo[0])

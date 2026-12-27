@@ -9,7 +9,7 @@ from threading import Event, Lock, Thread
 from puente import danbooru, express
 
 MAX_CACHE = 300
-FAMILIES = ("", "anima", "checkpoint")
+FAMILIES = ("", "anima")
 
 
 class ExpressMovil:

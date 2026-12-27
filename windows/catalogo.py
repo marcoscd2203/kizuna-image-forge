@@ -15,7 +15,7 @@ from puente.escena import (CUSTOM_KEY, CUSTOM_OUTFIT, ICONS as SCENE_ICONS, LOCK
                            SCENE_OPTIONS, TEXT_LIMIT, delete_option, option_kind, refresh_custom, restore_options,
                            save_option, scene_prompt)
 from puente.proporciones import resumen
-from puente import danbooru, para_illustrious
+from puente import danbooru
 from puente.biblioteca import Library, LibraryError, is_new, normalize
 from windows.disposicion import Paneles
 from windows.express import ExpressDialog
@@ -228,25 +228,16 @@ class FichaDialog(QDialog):
         self.notes = QPlainTextEdit(self.entry["notas"], placeholderText="Notas, enlaces, palabras de activación…")
         self.danbooru = QPlainTextEdit(self.entry["danbooru"], placeholderText="Se arma solo al guardar, desde identidad y ropa. "
                                        "Se usa con los modelos Anima.")
-        self.illustrious = QPlainTextEdit(self.entry["illustrious"], placeholderText="Se arma solo al guardar, desde "
-                                          "personaje, serie, identidad y ropa.")
-        self.build_illustrious = button("Armar desde la identidad", "spark", "ghost",
-                                        "Rehace estas etiquetas; al guardar vuelven a seguir los cambios de la ficha")
-        self.build_illustrious.clicked.connect(lambda: self.illustrious.setPlainText(self.automatic_illustrious()))
         self.build_danbooru = button("Armar desde la identidad", "spark", "ghost",
                                      "Toma identidad y ropa y deja solo las etiquetas que existen en Danbooru")
         self.build_danbooru.clicked.connect(self.fill_danbooru)
         self.danbooru_note = label("", "faint", True)
         self.danbooru_note.setTextFormat(Qt.TextFormat.PlainText)
         for widget, height in ((self.positive, 80), (self.outfit, 64), (self.outfits, 64), (self.negative, 48),
-                               (self.outfit_negative, 48), (self.notes, 70), (self.danbooru, 64),
-                               (self.illustrious, 80)):
+                               (self.outfit_negative, 48), (self.notes, 70), (self.danbooru, 64)):
             widget.setFixedHeight(height)
-        # Dos listas en pantalla y una sola en la ficha: cada LoRA va a la sección de su familia.
         self.loras = LoraEditor(available_loras, loras_folder, ("anima", "sd15", ""))
         self.loras.set_loras(self.entry["loras"])
-        self.loras_wai = LoraEditor(available_loras, loras_folder, ("checkpoint",))
-        self.loras_wai.set_loras(self.entry["loras"])
         form.addLayout(field("Nombre", self.name))
         form.addLayout(field("Identidad", self.positive))
         form.addLayout(row(field("Ropa original", self.outfit), field("Trajes alternativos (Escena)", self.outfits)))
@@ -260,12 +251,6 @@ class FichaDialog(QDialog):
         self.loras.layout_.itemAt(self.loras.layout_.count() - 1).widget().setParent(None)
         self.loras.layout_.addLayout(row(self.loras.add_button, self.search_lora, None))
         form.addLayout(field("LoRA (Anima)", self.loras))
-        form.addWidget(divider())
-        form.addWidget(label("WAI / Illustrious", "h2"))
-        form.addWidget(label("Se usa sola al elegir WAI en Crear. Si la editás, queda la tuya.", "faint", True))
-        form.addLayout(field("Etiquetas", self.illustrious))
-        form.addLayout(row(None, self.build_illustrious, grow=0))
-        form.addLayout(field("LoRA para WAI / Illustrious", self.loras_wai))
         form.addWidget(divider())
         medidas = MedidasFicha(self.entry.get("medidas"))
         form.addLayout(field("Medidas (cm)", medidas))
@@ -285,12 +270,8 @@ class FichaDialog(QDialog):
         layout.addLayout(right, 1)
 
     def all_loras(self):
-        return self.loras.loras() + self.loras_wai.loras()
-
-    def automatic_illustrious(self):
-        return para_illustrious.armar(dict(self.entry, nombre=self.name.text().strip(), positivo=self.positive.toPlainText(),
-                                           ropa=self.outfit.toPlainText(), danbooru=self.danbooru.toPlainText(),
-                                           loras=self.all_loras()), self.loras_folder)
+        """Las de la lista y, sin mostrarlas, las que la ficha trae de otro tipo de modelo: guardar no las borra."""
+        return self.loras.loras() + [dict(item) for item in self.entry["loras"] if not self.loras.muestra(item["nombre"])]
 
     def portrait_path(self):
         if self.new_portrait is not None:
@@ -331,7 +312,7 @@ class FichaDialog(QDialog):
         present = {item["nombre"] for item in self.all_loras()}
         for item in found["loras"]:
             if item["nombre"] not in present:
-                (self.loras_wai if self.loras_wai.muestra(item["nombre"]) else self.loras).add_row(item["nombre"], item["fuerza"])
+                self.loras.add_row(item["nombre"], item["fuerza"])
         notes = self.notes.toPlainText().strip()
         self.notes.setPlainText((notes + "\n\n" if notes else "") + found["notas"])
         if not self.danbooru.toPlainText().strip():
@@ -356,7 +337,7 @@ class FichaDialog(QDialog):
             self.message.setText("Completá el nombre y la identidad.")
             return
         fields = [positive, self.outfit.toPlainText(), self.negative.toPlainText(), self.outfit_negative.toPlainText(),
-                  self.danbooru.toPlainText(), self.illustrious.toPlainText()]
+                  self.danbooru.toPlainText()]
         if any(len(text) > 4000 for text in fields):
             self.message.setText("Cada campo admite hasta 4000 caracteres.")
             return
@@ -373,7 +354,6 @@ class FichaDialog(QDialog):
                           trajes=self.outfits.toPlainText().strip(), danbooru=tags,
                           negativo=self.negative.toPlainText().strip(),
                           ropa_negativo=self.outfit_negative.toPlainText().strip(),
-                          illustrious=self.illustrious.toPlainText().strip(),
                           loras=self.all_loras(), notas=self.notes.toPlainText().strip())
         if self.new_portrait is not None:
             saved = save_portrait(QImage(str(self.new_portrait)), Path(self.data_dir) / "retratos", self.entry["id"])
@@ -742,8 +722,6 @@ class Catalog(Page):
             text += "\n\nRopa: " + entry["ropa"]
         if entry.get("danbooru"):
             text += "\n\nDanbooru (Anima): " + entry["danbooru"]
-        if entry.get("illustrious"):
-            text += "\n\nWAI / Illustrious: " + entry["illustrious"]
         if entry["negativo"] or entry["ropa_negativo"]:
             text += "\n\nNegativo: " + ", ".join(part for part in (entry["negativo"], entry["ropa_negativo"]) if part)
         self.tags.setPlainText(text)

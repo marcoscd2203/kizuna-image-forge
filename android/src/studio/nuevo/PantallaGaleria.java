@@ -650,7 +650,7 @@ final class PantallaGaleria {
         e.capas.hoja(vista, e.capas.espacio(10), Estilo.h3(c, item.optString("nombre")), e.capas.espacio(4), restaurar, borrar);
     }
 
-    // Elegir una imagen para otra función (retrato, ControlNet) ----------------------------------------
+    // Elegir una imagen para otra función (retrato) ----------------------------------------
 
     void elegir(String texto, Consumer<JSONObject> fin) {
         elegir = fin;
