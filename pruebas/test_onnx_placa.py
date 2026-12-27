@@ -1,4 +1,6 @@
 """Los modelos que miran imágenes, en la placa: mismo resultado, y nunca durante un entrenamiento."""
+import os
+import json
 import struct
 import sys
 import tempfile
@@ -77,6 +79,27 @@ class EnLaPlaca(unittest.TestCase):
     def test_con_un_entrenamiento_no_se_usa(self):
         (self.h.parent / "entrenando.json").write_text("{}")
         self.assertIsNone(onnx_placa.abrir(self.onnx, self.h))
+
+    def test_el_entrenador_usa_la_placa_en_su_turno_y_la_suelta(self):
+        self.addCleanup(onnx_placa.turno, False)
+        marca = self.h.parent / "entrenando.json"
+        marca.write_text(json.dumps({"pid": os.getpid()}))
+        placa, normal = mock.Mock(), SesionFalsa()
+        placa.correr.return_value = [np.zeros((1, 2), dtype=np.float32)]
+        with mock.patch.object(onnx_placa, "abrir", side_effect=lambda _, h: None if onnx_placa.ocupada(h) else placa):
+            s = memoria_modelos.Sesion(normal, self.onnx)
+            onnx_placa.turno(True)
+            s.run(None, {"x": np.zeros((1, 2), dtype=np.float32)})
+            self.assertEqual((placa.correr.call_count, normal.veces), (1, 0))
+            onnx_placa.turno(False)   # empieza a entrenar: no queda nada en la memoria de video
+            self.assertIsNone(s._placa)
+            s.run(None, {"x": np.ones((1, 2), dtype=np.float32)})
+            self.assertEqual((placa.correr.call_count, normal.veces), (1, 1))
+            onnx_placa.turno(True)    # al medir la muestra vuelve
+            s.run(None, {"x": np.full((1, 2), 2, dtype=np.float32)})
+            self.assertEqual((placa.correr.call_count, normal.veces), (2, 1))
+        marca.write_text(json.dumps({"pid": os.getpid() + 1}))   # el entrenamiento es de otro proceso
+        self.assertTrue(onnx_placa.ocupada(self.h))
 
     def test_si_empieza_un_entrenamiento_se_suelta(self):
         placa, normal = mock.Mock(), SesionFalsa()

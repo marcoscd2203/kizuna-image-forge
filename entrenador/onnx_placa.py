@@ -3,6 +3,7 @@
 El onnxruntime instalado solo usa el procesador: revisar las 963 escenas de la web oficial de Karuizawa Kei llevó 25 minutos
 con la placa libre (26-12-2026). Acá se lee el archivo .onnx y se ejecutan las mismas operaciones con los mismos pesos, sin instalar
 nada. Una operación que no está en la lista, falta de memoria o un entrenamiento en curso: sigue el procesador, como siempre."""
+import json
 import os
 import struct
 from pathlib import Path
@@ -286,8 +287,28 @@ class Modelo:
 
 
 # Cuándo se usa ----------------------------------------------------------------------------------
+_turno = {"mio": False}
+
+
+def turno(mio):
+    """El entrenador avisa cuándo la placa le sobra (al preparar y al medir) y cuándo no (al entrenar y al pintar). La marca de
+    «entrenando» es suya: sin esto se bloqueaba solo y toda su preparación iba por el procesador (Shizuku, 26-12-2026: 211 de
+    943 segundos). Al terminar el turno se suelta la memoria de video de todos los modelos abiertos."""
+    _turno["mio"] = bool(mio)
+    import memoria_modelos
+    memoria_modelos.soltar_todas()   # también al empezar el turno: así vuelven a intentar la placa
+
+
 def ocupada(herramientas):
-    return (Path(herramientas).parent / "entrenando.json").exists()
+    marca = Path(herramientas).parent / "entrenando.json"
+    if not marca.exists():
+        return False
+    if _turno["mio"]:
+        try:
+            return json.loads(marca.read_text(encoding="utf-8")).get("pid") != os.getpid()
+        except (OSError, ValueError, AttributeError):
+            pass
+    return True
 
 
 def abrir(ruta, herramientas):

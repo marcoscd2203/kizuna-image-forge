@@ -2898,6 +2898,8 @@ def entrenar(o):
     sys.path.insert(0, str(carpeta))
     os.chdir(carpeta)
     fase("preparar")
+    liberar_comfy(o.puerto)   # si el programa dejó su modelo cargado, no quedaba lugar para los que miran las imágenes
+    turno_placa(True)
     RASGOS_FALSOS.update(clave(t) for t in o.rasgos_falsos.split(",") if t.strip())
     if RASGOS_FALSOS:
         nota = f"Rasgos que el personaje no tiene, errores del etiquetador: {', '.join(sorted(RASGOS_FALSOS))}."
@@ -2998,6 +3000,7 @@ def entrenar(o):
         modelo("text_encoders", "text_encoders", "qwen_3_06b_base.safetensors")
         modelo("vae", "vae", "qwen_image_vae.safetensors")
     fase("imagenes", 0, "Liberando la GPU")
+    turno_placa(False)
     liberar_comfy(o.puerto)
 
     fotos = []
@@ -3630,9 +3633,22 @@ def revisar_ropa(o, carpeta, pintar):
         Image.fromarray(pixeles).save(Path(carpeta) / f"prueba-{nombre}.png")
 
 
+def turno_placa(mio):
+    """Los modelos que miran las imágenes van en la placa solo mientras no se entrena ni se pinta (onnx_placa.turno)."""
+    try:
+        import onnx_placa
+        onnx_placa.turno(mio)
+    except Exception as error:  # noqa: BLE001 — sin esto siguen en el procesador, como siempre
+        print(f"DETALLE: los modelos de imagen siguen en el procesador ({error}).", flush=True)
+
+
 def generar_muestra(o, destino):
-    with pintar_rapido():
-        return _generar_muestra(o, destino)
+    turno_placa(False)
+    try:
+        with pintar_rapido():
+            return _generar_muestra(o, destino)
+    finally:
+        turno_placa(True)
 
 
 def _generar_muestra(o, destino):

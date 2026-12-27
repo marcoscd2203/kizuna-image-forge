@@ -7,11 +7,21 @@ guarda la salida de cada entrada, idéntica byte a byte, en datos/herramientas/m
 import hashlib
 import os
 import time
+import weakref
 import zlib
 from pathlib import Path
 
 TOPE = 200 * 1024 ** 2   # lo más viejo sale al pasarlo
 _revisadas = set()
+_abiertas = weakref.WeakSet()
+
+
+def soltar_todas():
+    """Ningún modelo de estos se queda en la memoria de video: lo pide el entrenador antes de entrenar y de pintar."""
+    for sesion in list(_abiertas):
+        if sesion._placa is not None:
+            sesion._soltar_placa()
+        sesion._probada = False   # en el próximo turno puede volver a la placa
 
 
 def _recortar(carpeta):
@@ -39,6 +49,7 @@ class Sesion:
     def __init__(self, sesion, modelo):
         self._sesion = sesion
         self._modelo, self._placa, self._probada = Path(modelo), None, False
+        _abiertas.add(self)
         modelo = Path(modelo)
         self._marca = f"{modelo.name}:{modelo.stat().st_size}".encode()
         raiz = next((p for p in modelo.parents if p.name == "herramientas"), None)
