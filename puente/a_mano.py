@@ -144,8 +144,15 @@ def choques(pedido, ficha):
         if donde == "arriba":   # las mangas y el cuello eran de la camisa que salió
             if any(d == "arriba" and x in fuera for x, d in de_ropa.items()) and prenda != "shirt":
                 fuera |= {x for x, d in de_ropa.items() if d == "detalle" and re.search(r"sleeves?|collar|cuffs?|frills?", x)}
+    if any(CERRADO.search(t) and not t.startswith(("open_", "no_")) for t in nuevas):   # el buzo tapa lo de abajo (Kanata, 27-12-2026)
+        fuera |= {x for x, d in de_ropa.items() if d in ("arriba", "abrigo", "cuello") and not x.endswith("choker")
+                  or d == "detalle" and re.search(r"sleeves?|collar|cuffs?|buttons?|brooch|trim$|^(?:[a-z]+_)?plaid$", x)}
+        fuera |= {x for x in ficha if re.search(r"(?:^|_)(?:armband|epaulettes|sash|capelet)$", x)}
+        if any(x.endswith("bowtie") for x in ficha):   # el moño del cuello, dicho también como «blue_bow»
+            fuera |= {x for x in ficha if re.fullmatch(r"(?:[a-z]+_)?bow", x)}
     if any(MANGA_LARGA.search(t) for t in nuevas):   # el buzo salía con las mangas cortas del uniforme (Ayumu, 26-12-2026)
-        fuera |= {t for t in ficha if t in ("short_sleeves", "sleeveless", "bare_arms", "bare_shoulders", "puffy_short_sleeves")}
+        fuera |= {t for t in ficha if t in ("short_sleeves", "sleeveless", "bare_arms", "bare_shoulders", "puffy_short_sleeves", "detached_sleeves",
+                                          "sleeveless_shirt", "sleeveless_dress")}
     if any(lugar(t) == "entero" for t in nuevas):   # la prenda nombrada junto al traje entero es de ese traje
         pass
     return fuera - set(pedido), entran
@@ -216,6 +223,7 @@ def a_escena(positivo, texto_personaje, escena):
     return positivo, escena
 
 
+CERRADO = re.compile(r"(?:^|_)(?:hoodie|sweater|turtleneck|sweatshirt)$")
 MANGA_LARGA = re.compile(r"(?:^|_)(?:hoodie|sweater|turtleneck|coat|jacket|cardigan|blazer|sweatshirt|raincoat)$")
 
 
@@ -231,6 +239,11 @@ def tope_lora(entry, positivo, texto_personaje):
             not RASGOS["expresión"].match(t) for t in fuera):
         return TOPE_DISENO
     return TOPE_ESCENA
+
+
+def tapa_el_traje(positivo, texto_personaje):
+    """¿Se pidió una prenda cerrada (buzo, pulóver) que la LoRA dibuja mezclada con el torso de su traje?"""
+    return any(CERRADO.search(to_tag(t)) and not to_tag(t).startswith(("open_", "no_")) for t in pedidas(positivo, texto_personaje))
 
 
 def otro_aspecto(entry, positivo, texto_personaje):

@@ -108,6 +108,35 @@ def _errata(palabra, conocidas):
     return halladas.pop() if len(halladas) == 1 else palabra
 
 
+SONIDOS = [(re.compile(a), b) for a, b in ((r"ch", "C"), (r"h", ""), (r"v|w", "b"), (r"ll", "y"), (r"qu(?=[ei])|c(?![eiC])|k", "K"), (r"z|c", "s"),
+    (r"g(?=[ei])|x", "j"), (r"gu(?=[ei])", "g"), (r"n(?=[bp])", "m"), (r"(.)\1", r"\1"))]
+_por_sonido = {}
+# Existen y quieren decir otra cosa que la palabra que suena igual
+BIEN_ESCRITAS = {"hola", "cocer", "cociendo", "asia", "ciento", "cien", "maza", "casa", "caza", "cazando", "valla", "vaya", "baca", "tuvo", "rallo", "botar",
+                 "votar", "cede", "pozo", "bello", "vello", "hasta", "asta", "honda", "onda", "errar", "herrar", "abrazar", "abrasar", "haya"}
+
+
+def _sonido(palabra):
+    """«bereda» y «vereda», «canpera» y «campera», «elado» y «helado»: la misma clave si suenan igual."""
+    for regla, por in SONIDOS:
+        palabra = regla.sub(por, palabra)
+    return palabra
+
+
+def _ortografia(palabra, conocidas):
+    """La palabra conocida que suena igual, si hay una sola. «caza» y «casa» existen las dos y no se tocan."""
+    if len(palabra) < 4 or palabra in conocidas or palabra in BIEN_ESCRITAS or not palabra.isalpha():
+        return palabra
+    if _por_sonido.get("de") != id(conocidas):
+        _por_sonido.clear()
+        _por_sonido["de"] = id(conocidas)
+        for conocida in conocidas:
+            if conocida.isalpha():
+                _por_sonido.setdefault("=" + _sonido(conocida), set()).add(conocida)
+    halladas = _por_sonido.get("=" + _sonido(palabra), ())
+    return next(iter(halladas)) if len(halladas) == 1 else palabra
+
+
 # Nexos que no dibujan nada y cortaban la lectura: «al lado de una fuente» es «una fuente»
 NEXOS = tuple(sorted((n.split() for n in ("al lado de", "al lado del", "arriba de", "arriba del", "encima de", "encima del", "cerca de", "cerca del",
     "adentro de", "adentro del", "dentro de", "dentro del", "en medio de", "en el medio de", "en medio del", "en el medio del", "enfrente de",
@@ -138,6 +167,9 @@ def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
     # «atándose» → «atando»: suelto lo entienden el diccionario y el traductor; «mirándome» lo resuelve FORMAS
     pares = [(PEGADO.match(p)[1],) * 2 if PEGADO.match(p) and p not in FORMAS and p not in lexico else (p, o) for p, o in pares]
     pares = [(CORTOS.get(p, p), o if p not in CORTOS else CORTOS[p]) for p, o in pares]
+    if conocidas:
+        pares = [(b, b) if o.islower() and o.casefold() not in nombres and p not in lexico and p not in ESTAR and p not in PEDIR
+                 and (b := _ortografia(p, conocidas)) != p else (p, o) for p, o in pares]
     pares = [(_chico(p, lexico), o) if p not in lexico and p not in FORMAS and o.casefold() not in nombres and o.islower() else (p, o) for p, o in pares]
     palabras = [p for p, _ in pares]
     fuera, i = [], 0
@@ -284,7 +316,8 @@ PRENDAS = {"jacket", "skirt", "dress", "shirt", "shorts", "pants", "boots", "coa
 ESTADOS = {"abierta": "open", "abierto": "open", "desabrochada": "unbuttoned", "desabrochado": "unbuttoned", "rota": "torn",
            "roto": "torn", "rotos": "torn", "rotas": "torn", "mojada": "wet", "mojado": "wet", "transparente": "transparent",
            "brillante": "shiny", "brillantes": "shiny"}
-TAMANOS = {"larga", "largo", "largas", "largos", "corta", "corto", "grande", "grandes", "linda", "lindo", "nueva", "nuevo", "comun"}
+TAMANOS = {"larga", "largo", "largas", "largos", "corta", "corto", "grande", "grandes", "linda", "lindo", "nueva", "nuevo", "comun", "elegante", "elegantes", "hermoso", "hermosa", "lindos", "lindas", "simple", "sencillo", "sencilla",
+           "suelto", "suelta", "apretado", "apretada", "finito", "finita"}
 
 
 def detalle(palabras, i, prenda):
@@ -467,6 +500,24 @@ ceja levantada|una ceja levantada|levantando una ceja ; cara ; raised eyebrow
 media sonrisa|una media sonrisa ; cara ; light smile, smirk
 hacia la camara|a la camara|mirando hacia la camara ; cara ; looking at viewer
 mano extendida hacia la camara|la mano extendida hacia la camara|estirando la mano hacia la camara ; pose ; reaching towards viewer, outstretched hand, foreshortening, looking at viewer
+boca abierta|la boca abierta|con la boca abierta ; cara ; open mouth
+boca cerrada|la boca cerrada|con la boca cerrada ; cara ; closed mouth
+ojos cerrados|los ojos cerrados|con los ojos cerrados ; cara ; closed eyes
+estirando|elongando|estirando antes de correr ; pose ; stretching
+antes de correr|despues de correr ; ropa ; sportswear
+volando con alas de angel ; pose ; flying, angel wings, feathered wings, white wings, sky
+alas de angel|con alas de angel ; ropa ; angel wings, feathered wings, white wings
+alas de demonio|alas de murcielago ; ropa ; demon wings
+alas de mariposa|alas de hada ; ropa ; butterfly wings, fairy wings
+cabeza en la mesa|la cabeza en la mesa|apoyando la cabeza en la mesa|la cabeza apoyada en la mesa ; pose ; head on table, head rest, leaning forward, table
+cabeza en el hombro|apoyando la cabeza en el hombro ; pose ; head on another's shoulder
+apoyando la cabeza ; pose ; head rest
+pegada al cuerpo|pegado al cuerpo|ajustada al cuerpo ; ropa ; tight clothes
+remera mojada|la remera mojada ; ropa ; wet shirt, wet clothes, t-shirt
+camisa mojada|la camisa mojada ; ropa ; wet shirt, wet clothes, white shirt
+ropa mojada|la ropa mojada ; ropa ; wet clothes, wet
+teatro vacio|un teatro vacio ; fondo ; theater, stage, no crowd
+bailando ballet|bailarina|bailarina de ballet ; pose ; ballet, dancing, tiptoes
 mejillas infladas|las mejillas infladas|cachetes inflados|inflando los cachetes|inflando las mejillas ; cara ; puffed cheeks, pout
 equilibrio|haciendo equilibrio|equilibrio en una pierna|haciendo equilibrio en una pierna|en una pierna|parada en una pierna|en un pie ; pose ; standing on one leg, leg up, outstretched arms
 algodon de azucar|un algodon de azucar ; pose ; cotton candy
@@ -645,6 +696,7 @@ pieza|habitacion|cuarto|dormitorio|en su pieza|en su cuarto ; fondo ; bedroom
 living|comedor ; fondo ; living room
 pileta|en la pileta|pileta de natacion ; fondo ; pool
 quincho|parrilla|asado|haciendo un asado ; fondo ; grill, food, outdoors
+parada del colectivo|en la parada del colectivo|parada de colectivo|parada del bondi|la parada del colectivo ; fondo ; bus stop, street, outdoors
 colectivo|en un colectivo|en el colectivo|micro|bondi|omnibus ; fondo ; bus interior, bus
 subte|en el subte ; fondo ; train interior, subway
 kiosco|quiosco|almacen ; fondo ; convenience store, shop
@@ -820,7 +872,7 @@ jugo|un jugo|exprimido ; pose ; juice, drinking glass
 leche ; pose ; milk
 agua mineral|botella de agua|botella ; pose ; water bottle
 tirada|tirado|echada ; pose ; lying
-labios pintados|labios rojos ; cara ; red lips, lipstick
+labios pintados|labios rojos|labios pintados de rojo|los labios pintados de rojo ; cara ; red lips, lipstick
 vincha|una vincha ; ropa ; hairband
 hebilla|hebillas ; pelo ; hairclip
 guantes sin dedos|mitones ; ropa ; fingerless gloves

@@ -70,3 +70,22 @@ def test_las_poses_de_cama_no_se_contradicen():
         pos, _ = e.condition_scene("1girl, solo, adult", "", {"pose": nombre}, 5, family="anima")
         pos = o.cumplir(pos, "1girl, solo, adult")
         assert "legs stretched out" not in pos and "overhead" not in pos and "arms up" not in pos, pos
+
+
+def test_el_abrigo_va_encima():
+    pos = o.cumplir("1girl, (black jacket:1.4), grey shirt", "1girl, grey shirt")
+    assert "(wearing a black jacket over her clothes:1.2)" in pos and "(long sleeves:1.2)" in pos
+    assert o.cumplir("1girl, black jacket", "1girl, black jacket") == "1girl, black jacket"   # el de su ficha no se toca
+    fuera, _ = a_mano.choques(["black jacket"], ["grey shirt", "detached sleeves", "sleeveless shirt", "black skirt"])
+    assert {"detached_sleeves", "sleeveless_shirt"} <= fuera and "black_skirt" not in fuera
+
+
+def test_el_buzo_tapa_lo_de_abajo():
+    ropa = ["grey jacket", "sailor collar", "blue bow", "blue bowtie", "plaid sleeves", "white shirt", "black skirt", "blue socks"]
+    fuera, _ = a_mano.choques(["pink hoodie"], ropa)
+    assert {"grey_jacket", "sailor_collar", "blue_bowtie", "plaid_sleeves", "white_shirt"} <= fuera
+    assert not fuera & {"black_skirt", "blue_socks"}
+    fuera, _ = a_mano.choques(["pink hoodie"], ["blue plaid", "yellow armband", "gold trim", "star halo", "angel wings", "plaid skirt", "hair bow"])
+    assert fuera == {"blue_plaid", "yellow_armband", "gold_trim"}
+    assert a_mano.tapa_el_traje("1girl, pink hoodie", "1girl") and not a_mano.tapa_el_traje("1girl, black jacket", "1girl")
+    assert "over her clothes" not in o.cumplir("1girl, (pink hoodie:1.4)", "1girl")

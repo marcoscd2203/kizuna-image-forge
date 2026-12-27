@@ -461,7 +461,7 @@ class Comfy:
             if family == "anima":
                 positive, scene = a_mano.a_escena(positive, character_text, scene)
             # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
-            hand_outfit, hand_limit, hand_look = False, None, False
+            hand_outfit, hand_limit, hand_look, hand_closed = False, None, False, False
             hand_body = [t for t in a_mano.pedidas(positive, character_text) if FIGURE_TAG.fullmatch(to_tag(t))]
             alone = chosen(character_text, fichas, lambda e: character_prompt(e, family))
             if len(alone) == 1:
@@ -469,6 +469,7 @@ class Comfy:
                     positive = a_mano.con_lugar(positive, character_text)
                 hand_limit = a_mano.tope_lora(alone[0], positive, character_text)
                 hand_look = a_mano.otro_aspecto(alone[0], positive, character_text)
+                hand_closed = family == "anima" and a_mano.tapa_el_traje(positive, character_text)
                 altered, positive, character_text, negative, dropped = a_mano.aplicar(
                     alone[0], positive, character_text, negative,
                     vestida=bool(scene.get("ropa")) and scene.get("ropa") not in ORIGINAL_OUTFITS)
@@ -554,6 +555,8 @@ class Comfy:
                             strength = min(strength if staged and lora_name in sprites else own[lora_name], measured)
                         elif hand_limit and mine:
                             strength = min(strength, hand_limit)
+                        if mine and hand_closed:   # el buzo de Kanata salía con el cuello y las mangas de su uniforme
+                            strength = min(strength, a_mano.TOPE_DISENO)
                         if mine and swapped and str(each_scene["ropa"]).startswith(TRAJE_ARMADO):
                             strength = min(strength, TRAJE_ARMADO_STRENGTH)
                             # Uniforme de gala sobre una LoRA con blazer: dibujaba la solapa del suyo (marrón en Alisa

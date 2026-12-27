@@ -116,6 +116,8 @@ CARA = {
     "one_eye_closed": "wink, one eye shut",
     "disgust": "frown, narrowed eyes, wrinkled nose",
 }
+# Un abrigo pedido va encima de la ropa del personaje: sin decirlo, Miku se quedaba con sus mangas sueltas (27-12-2026)
+ABRIGO = re.compile(r"(?:^|_)(jacket|coat|hoodie|cardigan|blazer|raincoat|sweatshirt)$")
 # Escena dice muchas poses como frase («Writing in a notebook», «lying on the bed»): vale la primera palabra
 DE_FRASE = {"dancing", "running", "jumping", "walking", "diving", "swimming", "floating", "skating", "climbing", "stretching", "sitting",
             "kneeling", "squatting", "crouching", "lying", "sleeping", "bowing", "waving", "pointing", "reading", "writing", "eating",
@@ -162,6 +164,15 @@ def cumplir(positivo, texto_personaje, tope=3):
         tag = _pelada(parte)
         clave = _clave(tag)
         donde = "cuerpo" if clave in CUERPO else "cara" if clave in CARA else ""
+        abrigo = ABRIGO.search(tag)
+        if abrigo and tag not in suyas and not tag.startswith("no_") and "encima" not in hay:
+            hay.add("encima")
+            nombre = tag.replace("_", " ")
+            salida.append(parte if re.search(r":1\.[4-9]\)$", parte.strip()) else f"({nombre}:{PESO})")
+            salida += [f"({x}:1.2)" for x in (f"wearing a {nombre}" + ("" if re.search(r"hoodie|sweatshirt", tag) and "open_" not in tag
+                                                                      else " over her clothes"), "long sleeves") if to_tag(x) not in hay]
+            hay.add("long_sleeves")
+            continue
         if not donde or tag in suyas or vistas[donde] >= tope:
             salida.append(parte)
             continue

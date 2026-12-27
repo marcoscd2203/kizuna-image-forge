@@ -122,3 +122,22 @@ def test_el_clima_no_trae_una_playa():
 def test_corregir_un_prompt_armado(orden, entra, sale):
     t = _tags(LISTO + orden)
     assert entra in t and sale not in t and "white shirt" in t, t
+
+
+@pytest.mark.parametrize("mal,etiqueta", [("en la bereda", "sidewalk"), ("comiendo un elado", "ice cream"), ("con una canpera negra", "black jacket"),
+    ("con sapatillas blancas", "white sneakers"), ("avrazando un peluche", "stuffed"), ("en la plasa", "park"), ("yoviendo", "rain")])
+def test_faltas_de_ortografia(mal, etiqueta):
+    assert etiqueta in _pos(mal)
+
+
+def test_la_ortografia_no_cambia_nombres_ni_etiquetas():
+    assert r.refine("Zenitsu en la calle", "anima", [], web=False)["positivo"].count("street") == 1
+    assert "hood up" in _pos("hood up, 1girl")
+    from puente import criollo
+    assert criollo._ortografia("cocer", r.KNOWN) == "cocer" and criollo._ortografia("maza", r.KNOWN) == "maza"
+
+
+def test_refinar_dos_veces_da_lo_mismo():
+    for idea in ("sentada en la plaza tomando mate", "con una campera negra y zapatillas blancas", "mirando para otro lado, enojada", "tirando un beso a la cámara"):
+        una = _pos(idea)
+        assert set(_pos(una).split(", ")) >= set(una.split(", ")) - {"blowing a kiss to the viewer"}, idea
