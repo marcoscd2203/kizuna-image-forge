@@ -776,16 +776,17 @@ def traje_del_anime(post):
 OUTFIT_QUERIES = ("anime_screenshot", "official_art", "official_alternate_costume")
 
 
-def outfit_catalog(character, series, official=(), wanted=8, pages=1):
+def outfit_catalog(character, series, official=(), wanted=8, pages=1, laminas=None):
     """Los trajes con nombre (uniforme, yukata, vestido…) que el personaje usa en el anime y en su arte oficial, para la
     lista de Escena. La ropa de cada uno sale de la imagen que lo muestra completo: la del anime antes que la de otro
-    medio y, a la par, la mejor puntuada. Visto en una sola imagen, entra si se ve entero."""
+    medio y, a la par, la mejor puntuada. Visto en una sola imagen, entra si se ve entero.
+    laminas: si se pasa un diccionario, queda {nombre del traje: dirección de esa imagen}, para compararlo al terminar."""
     official, counts, best = set(official or ()), {}, {}
     vistos = set()
     for origen, page in ((o, p) for o in OUTFIT_QUERIES for p in range(1, pages + 1)):
         rows = _get("/posts.json", {"tags": f"{character} {origen}", "limit": 200, "page": page,
                                     "only": "id,rating,score,tag_string_general,tag_string_character,"
-                                            "tag_string_copyright,tag_string_meta"})
+                                            "tag_string_copyright,tag_string_meta,large_file_url,file_url,file_ext"})
         if not isinstance(rows, list) or not rows:
             continue
         for post in rows:
@@ -811,8 +812,11 @@ def outfit_catalog(character, series, official=(), wanted=8, pages=1):
             shown = set(post.get("tag_string_general", "").split())
             rank = (traje_completo(shown), -tier(post), "full_body" in shown, post.get("score") or 0)
             if title not in best or rank > best[title][0]:
-                best[title] = (rank, line)
+                best[title] = (rank, line, (post.get("large_file_url") or post.get("file_url") or "")
+                               if post.get("file_ext") in ("jpg", "jpeg", "png", "webp") else "")
     ranked = sorted((title for title, n in counts.items() if n >= 2 or best[title][0][0]), key=lambda title: -counts[title])
+    if laminas is not None:
+        laminas.update({title: best[title][2] for title in ranked[:wanted] if best[title][2]})
     return [best[title][1] for title in ranked[:wanted]]
 
 
@@ -903,10 +907,39 @@ def outfits_in_dataset(folder, ignore=("Verano", "Conejita", "Pijama")):
     return lines
 
 
-def save_outfits(folder, lines):
+def save_outfits(folder, lines, laminas=None):
     text = merge_outfits(read_outfits(folder), lines) if lines else ""
     if text:
         (Path(folder) / "trajes.txt").write_text(text + "\n", encoding="utf-8")
+        guardar_laminas(folder, {n: u for n, u in (laminas or {}).items() if f"\n{n}:" in "\n" + text})
+
+
+def guardar_laminas(folder, laminas):
+    """La ilustración oficial de cada traje alternativo, en «trajes-laminas» del dataset: con ella el entrenador completa sus
+    prendas y mira si sale igual (entrenador/trajes_fieles.py)."""
+    if not laminas:
+        return
+    carpeta = Path(folder) / "trajes-laminas"
+    try:
+        indice = json.loads((carpeta / "indice.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        indice = {}
+
+    def bajar(par):
+        nombre, url = par
+        try:
+            datos = _download(url)
+            if len(datos) > MAX_BYTES:
+                return None
+            archivo = hashlib.sha1(url.encode()).hexdigest()[:12] + (Path(urlsplit(url).path).suffix or ".jpg")
+            (carpeta / archivo).write_bytes(datos)
+            return nombre, archivo
+        except (OSError, ValueError):   # sin su lámina, ese traje queda con la lista de prendas, como antes
+            return None
+    carpeta.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(4) as grupo:
+        indice.update(par for par in grupo.map(bajar, [(n, u) for n, u in laminas.items() if n not in indice]) if par)
+    (carpeta / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def search_images(query, count, add, existing=(), outfit="original"):
@@ -968,10 +1001,11 @@ def search_images(query, count, add, existing=(), outfit="original"):
     existing = {str(name).rsplit(".", 1)[0] for name in existing}
     posts = [post for post in posts if not {f"{prefix}danbooru-{post['id']}"
                                              for prefix in ("", "oficial-", "oficial-anime-", "obra-")} & existing]
-    added, skipped, outfits = [], 0, []
+    added, skipped, outfits, laminas = [], 0, [], {}
     if sheet and character != PEKORA_TAG:
         try:   # la lista de trajes de la ficha no depende de cuántas imágenes alternativas entren al dataset
-            outfits.extend(outfit_catalog(character, series, {t for t in sheet["ropa"] if t not in GENERIC_GARMENTS}))
+            outfits.extend(outfit_catalog(character, series, {t for t in sheet["ropa"] if t not in GENERIC_GARMENTS},
+                                          laminas=laminas))
         except (HTTPError, URLError, TimeoutError, OSError, ValueError):
             pass
     verified = {}
@@ -1063,5 +1097,5 @@ def search_images(query, count, add, existing=(), outfit="original"):
         added.append(add(f"{prefix}danbooru-{post['id']}", data, description))
     return {"personaje": character, "serie": series, "agregadas": len(added), "archivos": added,
             "omitidas": skipped, "disponibles": len(posts), "traje": sheet["traje"] if sheet else "",
-            "fuentes": sheet["fuentes"] if sheet else [], "trajes": merge_outfits("", outfits).splitlines(),
+            "fuentes": sheet["fuentes"] if sheet else [], "trajes": merge_outfits("", outfits).splitlines(), "laminas": laminas,
             **reference_links(character, series)}

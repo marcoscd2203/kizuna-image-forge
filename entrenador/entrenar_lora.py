@@ -1355,6 +1355,46 @@ def anotar_sobrantes(o, trabajo, resultado):
     print(o.notas[-1], flush=True)
 
 
+def revisar_trajes(o, trabajo, resultado):
+    """Pinta los trajes alternativos con la LoRA que quedó y los compara con su lámina (entrenador/trajes_fieles.py)."""
+    if es_wai(o) or not resultado.get("fuerza") or not (trabajo / "muestra.png").is_file():
+        return
+    try:
+        import numpy as np
+        import trajes_fieles
+        from PIL import Image
+        trajes = {n: (np.array(imagen_rgb(archivo)), tags) for n, (archivo, tags) in trajes_fieles.leer(o.dataset).items()}
+        if not trajes:
+            return
+        fase("retrato", 1, f"Comparando {len(trajes)} trajes alternativos con su lámina")
+        # la fuerza con la que el programa genera cuando se pide otra ropa
+        fuerza = min(resultado["fuerza"], (resultado.get("fuerza_cambios") or {}).get("ropa") or resultado["fuerza"])
+        rasgos = con_refuerzo(rasgos_y_ropa(o.etiquetas)[0])
+        sujeto = [t.strip() for t in o.base_texto.split(",") if t.strip().lower() in SUJETOS - {"solo"}]
+
+        def prompt(tags):
+            partes = ["masterpiece, best quality, score_7, safe", getattr(o, "estilo", ""), *sujeto, "adult", o.disparador, *rasgos,
+                      *getattr(o, "expresion", EXPRESION_POR_DEFECTO), *tags, trajes_fieles.ESCENA]
+            return ", ".join(dict.fromkeys(t.strip() for p in partes for t in p.split(",") if t.strip()))
+
+        def con_pintor(pintar):
+            wd = etiquetador_wd(o)
+
+            def mirar(pixeles):
+                return {clave(n): float(p) for n, c, p in zip(wd.nombres, wd.categorias, wd.probabilidades(pixeles)) if c == 0 and p > .1}
+            return trajes_fieles.revisar(trajes, mirar, lambda lista: pintar([prompt(tags) for _, tags in lista], fuerza), es_prenda,
+                                         color_prenda, lambda t: print(t, flush=True))
+        prueba = copy.copy(o)
+        prueba.con_pintor, prueba.notas = con_pintor, []
+        medidos, imagenes_ = generar_muestra(prueba, trabajo / "muestra.png")
+        for i, pixeles in enumerate(imagenes_.values(), 1):
+            Image.fromarray(pixeles).save(trabajo / f"traje-{i}.png")
+        resultado["trajes"] = medidos
+        resultado["trajes_fieles"] = {n: m["fiel"] for n, m in medidos.items() if m["fiel"] is not None}
+    except Exception:  # noqa: BLE001 — es una revisión extra: la LoRA y su ficha ya están
+        logging.exception("No se pudieron comparar los trajes alternativos")
+
+
 def ropa_con_peso(o, ropa):
     """Las prendas con el refuerzo que ya se probó en la muestra (reforzar_y_medir)."""
     peso = getattr(o, "ropa_peso", None) or ()
@@ -3699,7 +3739,7 @@ def _generar_muestra(o, destino):
             NEGATIVO, NEGATIVO_RETRATO, negativo_cuerpo(o.etiquetas))))))[0]
         vae = vae or nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
         libres_cambios = []   # cuánto deja cambiarle el diseño (entrenador/obediencia.py); con CFG alto alcanza el negativo
-        if turbo and not es_wai(o) and not getattr(o, "una_sola", None):
+        if turbo and not es_wai(o) and not getattr(o, "una_sola", None) and not getattr(o, "con_pintor", None):
             try:
                 import obediencia
                 rasgos_, ropa_ = rasgos_y_ropa(o.etiquetas)
@@ -3755,6 +3795,15 @@ def _generar_muestra(o, destino):
             for _ in escenas:
                 anotar(fuerza)
             return salida
+
+        if getattr(o, "con_pintor", None):   # solo lo que pida revisar_trajes, con la LoRA ya calibrada
+            def varias(prompts, fuerza):
+                listos = [nodes.CLIPTextEncode().encode(textos(), para_modelo(o, t, True))[0] for t in prompts]
+                return pintar_juntas([(fuerza, p, negativo, o.semilla + 60 + i) for i, p in enumerate(listos)])
+            hecho = o.con_pintor(varias)
+            cache.clear()
+            memoria.unload_all_models()
+            return hecho
 
         if getattr(o, "una_sola", None):   # solo la escena del traje propio, con una LoRA ya calibrada (contra_anterior)
             Image.fromarray(pintar(o.una_sola, positivos[0], negativo, o.semilla)).save(destino)
@@ -3985,6 +4034,7 @@ def una_vuelta(o, trabajo):
         if not es_wai(o):
             contra_anterior(o, trabajo, resultado)
         anotar_sobrantes(o, trabajo, resultado)   # sobre la muestra que quedó
+        revisar_trajes(o, trabajo, resultado)     # una sola vez, con la LoRA que ganó
     return resultado
 
 

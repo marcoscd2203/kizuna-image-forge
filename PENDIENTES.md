@@ -6,6 +6,9 @@
   - `comparador` / `mas_fiel`: si el segundo intento pierde, no pinta sus pruebas (30 a 109 s).
   - `obediencia.medir`: después de la fuerza más alta mira la más baja (4 a 10 imágenes menos). Verificado con siete LoRA reales: `build/verificar_atajo.py`.
 - [ ] **Uehara Ayumu** pedida a las 21:48 con `build/pedir_ayumu.py` (uniforme escolar del anime como diseño). Al terminar: comparar con las láminas, revisar los cinco objetivos (memoria `objetivos-del-entrenador`), agregar el traje de escenario de la imagen `1add99cd-image.jpg` como alternativo, corregir la ficha y mandar las imágenes sueltas.
+- [x] (programado, sin instalar) **Todos los objetivos revisados juntos al terminar** (`windows/objetivos.py`, `objetivos.json` en cada entrenamiento; `python -m windows.objetivos` para verlos). Primera pasada sobre 43 personajes: medidas, pelo y ojos y retrato, 43 de 43; trajes alternativos incompletos en 25 de 39; sin personalidad 17, sin rutina 10 (fichas viejas).
+- [x] (programado, sin instalar) **Trajes alternativos contra su lámina** (`entrenador/trajes_fieles.py`): al buscarlos se guarda su ilustración oficial (`trajes-laminas`), se completan prendas y colores, se pinta cada uno y se refuerza lo que falta. FALTA probarlo en la placa con Ayumu (`build/ayumu-trajes`, ocho láminas).
+- [x] (programado, sin instalar) No sale a la web general si falta menos del 10 % de las imágenes (`alcanzan`): con Ayumu fueron más de 50 s por una sola.
 - [ ] **Menos pasos:** Shizuku con 850 pasos ya medida (CCIP 0,018; ropa 76 %; detalles 95,7 %; traje 6,4; proporción +15 %). Falta entrenar la de 550 con `--suavizar 0.5`: `build/menos_pasos.py menos …`, con la placa libre.
 - [x] Detector de caras en la placa: descartado, 87 ms por imagen en el procesador (unos 5 s por personaje).
 

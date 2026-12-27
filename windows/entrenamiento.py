@@ -1483,7 +1483,7 @@ class Entrenador:
             try:
                 hallado = search_images(consulta, meta - len(actuales), agregar,
                                         [p.name for p in actuales])
-                save_outfits(carpeta, hallado.get("trajes"))
+                save_outfits(carpeta, hallado.get("trajes"), hallado.get("laminas"))
             except WebImagesError:
                 pass
         self._revisar()
@@ -2367,7 +2367,7 @@ class Entrenador:
         if info.get("descripcion"):
             try:
                 hallado = search_images(consulta, meta, agregar, [p.name for p in imagenes(carpeta)])
-                save_outfits(carpeta, hallado.get("trajes"))
+                save_outfits(carpeta, hallado.get("trajes"), hallado.get("laminas"))
             except WebImagesError:
                 pass
         sumadas = len(imagenes(carpeta)) - antes
@@ -2866,6 +2866,7 @@ class Entrenador:
         info["negativo"] = sin_calidad(unir_etiquetas(info.get("negativo_web"), result.get("negativo")))
         info["expresion"] = result.get("expresion") or []
         info["paleta"] = result.get("paleta") or {}
+        info["trajes_medidos"] = result.get("trajes") or {}
         if isinstance(result.get("fuerza"), (int, float)):
             info["fuerza"] = round(float(result["fuerza"]), 2)  # la calibrada, no la máxima pedida
         wai = result.get("wai") or {}
@@ -3050,6 +3051,15 @@ class Entrenador:
         return "\n".join(lineas)
 
     @staticmethod
+    def trajes_medidos(trajes, medidos):
+        """Cada traje con las prendas que el entrenador completó mirando su lámina oficial y probó pintándolo."""
+        lineas = []
+        for linea in str(trajes or "").splitlines():
+            prendas = ((medidos or {}).get(linea.partition(":")[0].strip()) or {}).get("prendas")
+            lineas.append(f"{linea.partition(':')[0].strip()}: {', '.join(prendas)}" if prendas else linea)
+        return "\n".join(lineas)
+
+    @staticmethod
     def trajes_de_ficha(entry, info):
         """Los trajes alternativos que quedan en la ficha. Con hoja de personaje mandan los de su sección «Trajes
         alternativos» («trajes-hoja.json»): los del dataset traían armaduras y enfermeras de fan art. El primero es
@@ -3140,7 +3150,17 @@ class Entrenador:
                     library.save_character(entry)
             except Exception:  # noqa: BLE001 — queda la parte de WAI automática
                 pass
-        threading.Thread(target=revisar, name="diseno-anime", daemon=True).start()
+
+        def revisar_todo():
+            revisar()
+            try:   # con la ficha terminada: qué objetivos cumplió y cuáles no (windows/objetivos.py)
+                from windows import objetivos
+                entry = library.character(ident)
+                if entry and info.get("trabajo_dir") and info.get("familia") != "checkpoint":
+                    objetivos.guardar(entry, info["trabajo_dir"])
+            except Exception:  # noqa: BLE001 — es un informe: la ficha y la LoRA ya están
+                pass
+        threading.Thread(target=revisar_todo, name="diseno-anime", daemon=True).start()
 
     @staticmethod
     def ficha_intacta(entry, info):
@@ -3217,7 +3237,7 @@ class Entrenador:
         etiquetas = info.get("etiquetas") or []
         # trajes alternativos que aparecieron en las imágenes: se suman a la lista de Escena de la ficha
         from puente.imagenes_web import merge_outfits, read_outfits, renombrar_viejos
-        trajes = Entrenador.trajes_del_anime(read_outfits(info.get("carpeta")))
+        trajes = Entrenador.trajes_medidos(Entrenador.trajes_del_anime(read_outfits(info.get("carpeta"))), info.get("trajes_medidos"))
         try:
             if target == "nueva":
                 # rasgos fijos en el positivo y la ropa aparte: las opciones de escena reemplazan la ropa y el

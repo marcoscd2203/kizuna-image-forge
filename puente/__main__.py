@@ -736,7 +736,7 @@ class Handler(BaseHTTPRequestHandler):
                 wanted = max(1, min(80, int(body.get("cantidad") or trainer.cantidad_imagenes())))
                 try:
                     result = search_images(query, wanted, add, existing)
-                    save_outfits(trainer.carpeta(ident), result.get("trajes"))
+                    save_outfits(trainer.carpeta(ident), result.get("trajes"), result.get("laminas"))
                 except WebImagesError as error:
                     result, missing = None, error
                 # Danbooru no lo encuentra o da pocas: Safebooru, Konachan, Yande.re, la web y Pinterest
