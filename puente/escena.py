@@ -472,7 +472,8 @@ LOOSE_HAIR = {"hair_down": 1.4, "wet_hair": 1.3}
 NUDE_OUTFIT = re.compile(r"\b(?:nude|naked|nudity)\b", re.I)  # vestimentas que ya son desnudo
 # Trajes alternativos de la ficha («Nombre: etiquetas», uno por línea): se resuelven al generar con la ficha elegida.
 # Diez trajes de la ficha elegibles uno por uno (Mutsumi tiene nueve); si la ficha tiene menos, queda el último.
-ALTERNATE_OUTFITS = tuple(f"Traje alternativo {n}" for n in range(1, 16))
+ALTERNATE_OUTFITS = tuple(name for name in CATALOG["ropa"][1] if re.fullmatch(r"Traje alternativo \d+", name))
+OUTFIT_PROMPT_LIMIT = 4000
 ALTERNATE_RANDOM = "Traje alternativo (aleatorio)"
 RANDOM_RANGES = {
     "Outfit de moda (aleatorio)": ("Balletcore", "Estilo costero"),
@@ -979,7 +980,10 @@ def resolve_alternate(choices, entries, rng):
     out = dict(choices)
     out.pop(CUSTOM_KEY, None)
     if picked:
-        out.update({"ropa": CUSTOM_OUTFIT, CUSTOM_KEY: ", ".join(dict.fromkeys(picked))[:600]})
+        text = ", ".join(dict.fromkeys(picked))
+        if len(text) > OUTFIT_PROMPT_LIMIT:
+            text = text[:OUTFIT_PROMPT_LIMIT + 1].rsplit(",", 1)[0][:OUTFIT_PROMPT_LIMIT]
+        out.update({"ropa": CUSTOM_OUTFIT, CUSTOM_KEY: text})
     else:
         out["ropa"] = "Diseño oficial"
     return out
@@ -1296,7 +1300,7 @@ def valid_scene(choices):
     if not isinstance(choices, dict) or choices.keys() - (SCENE_OPTIONS.keys() | {CUSTOM_KEY}):
         return False
     custom = choices.get(CUSTOM_KEY, "")
-    return (isinstance(custom, str) and len(custom) <= 600
+    return (isinstance(custom, str) and len(custom) <= OUTFIT_PROMPT_LIMIT
             and (not custom or choices.get("ropa") == CUSTOM_OUTFIT)
             and all(isinstance(value, str) and (not value or value == RANDOM_ANY or value in SCENE_OPTIONS[key][1])
                     for key, value in choices.items() if key != CUSTOM_KEY))

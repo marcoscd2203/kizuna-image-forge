@@ -9,6 +9,16 @@ from puente import escena  # noqa: E402
 
 
 class Trajes(unittest.TestCase):
+    def test_traje_16_sin_cortar_calzado(self):
+        ropa = "white_shirt, blue_jeans, " + "embroidered_cuffs, " * 32 + "(brown_loafers:1.2)"
+        ficha = {"trajes": "Otro: dress\n" * 15 + "Último: " + ropa}
+        op = {"ropa": "Traje alternativo 16"}
+        self.assertTrue(escena.valid_scene(op))
+        elegido = escena.resolve_alternate(op, [ficha], random.Random(1))
+        self.assertTrue(escena.valid_scene(elegido))
+        self.assertEqual(escena.scene_tags(elegido)["ropa"], ropa)
+        self.assertNotIn(op["ropa"], escena.RANDOM_POOL["ropa"])
+
     def resuelto(self, trajes, positivo="1girl"):
         return escena.resolve_alternate({"ropa": "Traje alternativo 1"}, [{"trajes": trajes, "positivo": positivo}],
                                         random.Random(1))[escena.CUSTOM_KEY]

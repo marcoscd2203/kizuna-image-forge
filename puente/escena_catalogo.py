@@ -99,6 +99,7 @@ CATALOG = {
         "Traje alternativo 13": "alternate outfit",
         "Traje alternativo 14": "alternate outfit",
         "Traje alternativo 15": "alternate outfit",
+        "Traje alternativo 16": "alternate outfit",
         "Traje alternativo (aleatorio)": "alternate outfit",
         "Fantasía medieval": "medieval fantasy outfit with a cloak and a corset",
         "Cyberpunk": "cyberpunk outfit with neon trim",
