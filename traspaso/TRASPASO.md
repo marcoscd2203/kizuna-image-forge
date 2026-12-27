@@ -4,7 +4,7 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026, 00:19 · 1.6.265 + APK 2.90 instaladas, sin publicar
+## 0. Última: 27/12/2026, 00:39 · 1.6.266 + APK 2.90 instaladas, sin publicar
 
 - **Prioridad: Anima Turbo.** Escena al pie de la letra (`puente/anima_orden.py`: pose y cara a 1,4 con la descripción del cuerpo) y Crear en castellano (`puente/criollo.py`, `refinador.refine` manda a Anima la frase entera traducida). Bancos en `build/criollo*.py`; imágenes con `build/probar_ideas.py casos.json salida`.
 - **Codex** trabaja en `build/kif-pose-v` (`integracion/pose-piernas-arriba`): unido hasta 2c6360d. Mirar si hay commits nuevos antes de cada versión.
