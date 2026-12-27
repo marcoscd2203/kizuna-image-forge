@@ -407,6 +407,9 @@ COLORS = {
     "castana": "brown", "celeste": "light blue", "celestes": "light blue", "turquesa": "aqua", "cian": "aqua",
     "aguamarina": "aqua", "rubio": "blonde", "rubia": "blonde", "pelirroja": "red", "pelirrojo": "red",
     "azul marino": "navy blue", "verde agua": "aqua", "azul oscuro": "dark blue", "azul claro": "light blue",
+    "marrones": "brown", "naranjas": "orange", "turquesas": "aqua", "doradas": "gold", "dorados": "gold", "plateadas": "silver",
+    "plateados": "silver", "moradas": "purple", "morados": "purple", "rosadas": "pink", "rosados": "pink", "violetas": "purple",
+    "lilas": "purple", "beige": "beige", "crema": "beige", "fucsia": "pink", "bordo": "dark red", "salmon": "pink", "cremita": "beige",
     "multicolor": "multicolored", "arcoiris": "rainbow",
 }
 HAIR_MODS = {"largo": "long hair", "larga": "long hair", "muy largo": "very long hair", "corto": "short hair",
@@ -423,7 +426,7 @@ HAIR_ADJECTIVES = {"rubia": "blonde hair", "rubio": "blonde hair", "pelirroja": 
 NUMBERS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}
 WOMEN = {"chica", "chicas", "mujer", "mujeres", "muchacha", "muchachas", "jovenes", "amigas", "hermanas", "ninas"}
 MEN = {"chico", "chicos", "hombre", "hombres", "muchacho", "muchachos", "amigos", "hermanos", "ninos"}
-STOP = {"de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "y", "e", "o", "en", "con", "por",
+STOP = {"arriba", "vez", "alrededor", "entrando", "saliendo", "largas", "largos", "hecho", "hecha", "puesto", "puesta", "medio", "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "y", "e", "o", "en", "con", "por",
         "para", "a", "al", "que", "se", "su", "sus", "mientras", "esta", "estan", "esta", "muy", "mas", "pero",
         "como", "sobre", "bajo", "lo", "le", "les", "mi", "tu", "es", "son", "hay", "junto", "entre", "frente",
         "cerca", "dentro", "fuera", "hacia", "desde", "hasta", "sin", "tiene", "tienen", "lleva", "llevando",
@@ -452,6 +455,10 @@ def _variants(form):
     return out
 
 
+# Lugares cuyo nombre en Escena solo se entiende con su grupo: «Playa · Con lluvia», «Bosque · De pinos»
+DE_GRUPO = {"playa", "bosque", "selva", "cueva", "pueblo"}
+
+
 def _build_lexicon():
     lexicon = {}
     # Opciones de Escena (sus nombres están en español): «Sentada», «Playa», «Contraluz»…
@@ -460,7 +467,10 @@ def _build_lexicon():
         for name, value in options.items():
             label = name.split("·")[-1]
             label = plain(re.sub(r"\(.*?\)", "", label))
-            if not label or "aleatori" in name.lower() or len(label.split()) > 5 or not value.strip():
+            grupo = plain(name.split("·")[0]) if "·" in name else ""
+            if grupo in DE_GRUPO and grupo not in label.split():   # «con lluvia» no es la playa: es «playa con lluvia»
+                label = f"{grupo} {label}"
+            if not label or "aleatori" in name.lower() or len(label.split()) > (7 if grupo in DE_GRUPO else 5) or not value.strip():
                 continue
             for form in _variants(label):
                 lexicon.setdefault(form, (category, value))
@@ -1381,7 +1391,9 @@ EYE_COLOR = re.compile(HAIR_COLOR.pattern.replace("_hair", "_eyes"))
 def _apply_changes(result, tag_parts):
     """Una orden escrita al lado de un prompt ya armado lo corrige: «sacale el sombrero» borra el «straw hat» que estaba,
     «cambiale el pelo a rosa» borra el «blonde hair» y «ponele una pollera negra», la «blue skirt»."""
+    from puente import personaje_web
     clothes = {to_tag(t).split("_")[-1] for t in result.parts["ropa"]} & criollo.PRENDAS
+    largo = any(personaje_web.PELO_LARGO.match(to_tag(t)) for t in result.parts["pelo"])
     hair = any(HAIR_COLOR.fullmatch(to_tag(t)) for t in result.parts["pelo"])
     eyes = any(EYE_COLOR.fullmatch(to_tag(t)) for t in result.parts["cara"])
     asked = {to_tag(piece) for key in ORDER if key != "otro" for t in result.parts[key]
@@ -1392,10 +1404,14 @@ def _apply_changes(result, tag_parts):
     for part in tag_parts:
         tag = to_tag(re.sub(r"^\(+|(?::[\d.]+)?\)+$", "", part.strip()))
         noun = tag.split("_")[-1]
+        if tag in criollo.HORAS and tag not in asked and asked & criollo.HORAS:
+            result.removed.add(tag)
+            noun = tag
         if result.order and tag not in asked and (tag in clash or noun in clash and noun in criollo.GRUPOS[0]):
             noun = "="
             result.removed.add(noun)
-        if noun in result.removed or noun in clothes or (hair and HAIR_COLOR.fullmatch(tag)) or (eyes and EYE_COLOR.fullmatch(tag)):
+        if noun in result.removed or noun in clothes or (largo and personaje_web.PELO_LARGO.match(tag)) or (
+                hair and HAIR_COLOR.fullmatch(tag)) or (eyes and EYE_COLOR.fullmatch(tag)):
             written = correct(part)
             result.parts["otro"] = [t for t in result.parts["otro"] if t != written]
 

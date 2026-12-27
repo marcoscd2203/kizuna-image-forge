@@ -18,7 +18,7 @@ trepar trepando|flotar flotando|posar posando|temblar temblando|soplar soplando|
 disparar disparando|acariciar acariciando|gatear gateando|maquillar maquillando
 sacudir sacudiendo|patear pateando|armar armando|pasear paseando|apoyar apoyando|revolver revolviendo|tirar tirando|lanzar lanzando|colgar colgando|arreglar arreglando|acomodar acomodando|abrir abriendo|cerrar cerrando|subir subiendo|bajar bajando
 buscar buscando|cortar cortando|servir sirviendo|girar girando|esconder escondiendo|espiar espiando|empujar empujando|tropezar tropezando
-caer cayendo|mostrar mostrando|morder mordiendo|secar secando|comprar comprando|coser cosiendo|tejer tejiendo|planchar planchando
+caer cayendo|mostrar mostrando|morder mordiendo|secar secando|comprar comprando|cruzar cruzando|juntar juntando|coser cosiendo|tejer tejiendo|planchar planchando
 pescar pescando|remar remando|surfear surfeando|bucear buceando|escalar escalando|aplaudir aplaudiendo|oler oliendo|ofrecer ofreciendo""".replace("\n", "|").split("|"):
     _infinitivo, _gerundio = _fila.split()
     VERBOS[_infinitivo.replace("ñ", "n")] = _gerundio.replace("ñ", "n")
@@ -69,6 +69,7 @@ CONTRARIO = {"sonriendo": "seria", "riendo": "seria", "llorando": "seria", "mira
 
 
 # Lo que no va junto: al pedir uno con una orden se borra el que estaba escrito
+HORAS = {"day", "night", "sunset", "sunrise", "evening", "morning", "dawn", "dusk"}   # una sola por imagen: manda la última
 GRUPOS = ({"skirt", "pants", "shorts", "jeans", "miniskirt", "leggings", "track_pants", "denim_shorts"},
           {"smile", "happy", "sad", "angry", "serious", "expressionless", "frown", "laughing", "crying", "annoyed", "scared",
            "surprised", "bored", "grin"},
@@ -165,6 +166,20 @@ def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
             fuera.extend(pares[i:i + n])
             i += n
             continue
+        if p == "sin" and sigue in ARTICULOS and i + 2 < len(palabras):   # «sin la corbata» ponía la corbata
+            poner("sin")
+            i += 1
+            while i < len(palabras) and palabras[i] in ARTICULOS:
+                i += 1
+            continue
+        if p in ("en", "por") and " ".join(palabras[i + 1:i + 3]) in ("vez de", "lugar de"):   # «enojada en vez de sonriendo»
+            if any(q != "que" for q, _ in fuera):
+                break
+            poner("sin")   # «en lugar de la pollera use un jean»
+            i += 3
+            while i < len(palabras) and palabras[i] in ARTICULOS:
+                i += 1
+            continue
         nexo = next((n for n in NEXOS if palabras[i:i + len(n)] == n and i + len(n) < len(palabras)
                      and not (n[0] == "cara" and i and palabras[i - 1] in ("la", "su"))), None)
         if nexo:
@@ -220,7 +235,9 @@ def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
                 while k < len(palabras) and palabras[k] in ARTICULOS | {"color", "otro", "otra"}:
                     k += 1
                 prenda = " ".join(palabras[k:k + 1])
-                if prenda in lexico and lexico[prenda][0] == "ropa":   # «la pollera por un pantalón»: solo la nueva
+                vieja = " ".join(palabras[i:j])
+                if prenda in lexico and (lexico[prenda][0] == "ropa" or vieja in lexico and lexico[vieja][0] == lexico[prenda][0]
+                                         and palabras[j] == "por"):   # «la pollera por un pantalón», «la playa por un bosque»: solo la nueva
                     i = k
                 else:
                     fuera.extend(pares[i:j])
@@ -428,6 +445,28 @@ levantando a un gato|levantando un gato ; pose ; holding cat, cat, holding anima
 luna llena|la luna llena|mirando la luna llena ; fondo ; full moon, looking up
 en el techo de una casa|techo de una casa ; fondo ; rooftop, house
 al costado de la pileta|al borde de la pileta ; fondo ; poolside, pool
+cruzando los brazos|cruzada de brazos|de brazos cruzados ; pose ; crossed arms
+cruzando las piernas|cruzada de piernas ; pose ; crossed legs
+cruzando la calle|cruzando ; fondo ; crosswalk, street, walking
+juntando ; pose ; picking up, bent over
+juntando nieve ; pose ; snow, holding snow, looking down
+juntando flores ; pose ; picking flowers, holding flower
+capuchino|un capuchino|cafecito|submarino ; pose ; coffee, cup, latte art
+luz calida|luces calidas ; luz ; warm lighting
+luz fria|luz azul ; luz ; cold lighting, blue theme
+luz de la luna|a la luz de la luna|la luz de la luna|bajo la luz de la luna|iluminada por la luna ; luz ; moonlight, night
+luz del sol|rayos de sol|la luz del sol ; luz ; sunlight, light rays
+luz tenue|poca luz|media luz ; luz ; dim lighting
+reflejo|reflejos|reflejada|reflejados|reflejadas|reflejada en el agua|reflejo en el agua ; efectos ; reflection
+flores alrededor|rodeada de flores|flores ; fondo ; flower
+hecha un lio|hecho un lio|desordenada|desordenado|un desastre|hecho un desastre ; fondo ; messy room
+top|un top|topcito ; ropa ; crop top
+recital|en un recital|concierto|en un concierto ; fondo ; concert, stage, stage lights, crowd
+alegria|de alegria|con alegria ; cara ; happy, smile
+ceja levantada|una ceja levantada|levantando una ceja ; cara ; raised eyebrow
+media sonrisa|una media sonrisa ; cara ; light smile, smirk
+hacia la camara|a la camara|mirando hacia la camara ; cara ; looking at viewer
+mano extendida hacia la camara|la mano extendida hacia la camara|estirando la mano hacia la camara ; pose ; reaching towards viewer, outstretched hand, foreshortening, looking at viewer
 mejillas infladas|las mejillas infladas|cachetes inflados|inflando los cachetes|inflando las mejillas ; cara ; puffed cheeks, pout
 equilibrio|haciendo equilibrio|equilibrio en una pierna|haciendo equilibrio en una pierna|en una pierna|parada en una pierna|en un pie ; pose ; standing on one leg, leg up, outstretched arms
 algodon de azucar|un algodon de azucar ; pose ; cotton candy

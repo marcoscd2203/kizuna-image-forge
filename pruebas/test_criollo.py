@@ -94,3 +94,31 @@ def test_a_anima_le_llega_la_frase_entera(monkeypatch):
     pedidas.clear()
     r.refine("sacale el malabarrr zurdo", "anima", [])   # al sacar algo la frase entera lo volvería a pintar
     assert not any("sacale" in p for p in pedidas)
+
+
+LISTO = ("1girl, solo, adult, blonde hair, long hair, smile, white shirt, black skirt, necktie, standing, beach, ocean, sunset, ")
+
+
+def _tags(idea):
+    return {t.strip() for t in _pos(idea).split(",")}
+
+
+def test_sin_la_prenda_no_la_pone():
+    assert "necktie" not in _tags("con el uniforme pero sin la corbata")
+    t = _tags(LISTO + "sin la corbata")
+    assert "necktie" not in t and "black skirt" in t
+
+
+def test_el_clima_no_trae_una_playa():
+    for idea in ("con lluvia", "al amanecer", "pescando en un muelle al amanecer", "con luna llena"):
+        assert "beach" not in _pos(idea), idea
+    assert "rainy beach" in _pos("playa con lluvia")
+
+
+@pytest.mark.parametrize("orden,entra,sale", [
+    ("cambiá la playa por un bosque", "forest", "beach"), ("con el pelo corto", "short hair", "long hair"),
+    ("que esté enojada en vez de sonriendo", "angry", "smile"), ("al amanecer", "sunrise", "sunset"),
+    ("que en lugar de la pollera use un jean", "jeans", "black skirt")])
+def test_corregir_un_prompt_armado(orden, entra, sale):
+    t = _tags(LISTO + orden)
+    assert entra in t and sale not in t and "white shirt" in t, t
