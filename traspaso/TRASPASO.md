@@ -4,7 +4,12 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 26/12/2026, 21:05 · cambio de cuenta. 1.6.261 + APK 2.90 instaladas, sin publicar
+## 0. Última: 26/12/2026, 23:55 · 1.6.263 + APK 2.90 instaladas, sin publicar
+
+- **Prioridad: Anima Turbo.** Escena al pie de la letra (`puente/anima_orden.py`: pose y cara a 1,4 con la descripción del cuerpo) y Crear en castellano (`puente/criollo.py`, `refinador.refine` manda a Anima la frase entera traducida). Bancos en `build/criollo*.py`; imágenes con `build/probar_ideas.py casos.json salida`.
+- **Falta:** Miku mirando para otro lado, equilibrio sobre un muro, borde blanco de Ayumu, y retomar WAI en 62 de 161.
+
+### Antes: 21:05 · cambio de cuenta, 1.6.261
 
 **Empezar por la primera sección de PENDIENTES («CAMBIO DE CUENTA»).** Ani y Yuki (Animates) ya están terminadas, con la ficha corregida y las imágenes enviadas. Queda el respaldo en D: y lo de abajo.
 
