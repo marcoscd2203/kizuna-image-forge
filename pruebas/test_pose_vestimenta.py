@@ -27,3 +27,16 @@ def test_pose_antes_del_traje():
 def test_sin_pose_y_pesos_explicitos():
     assert e.scene_parts_in_order({"ropa": "dancing, dress"}) == ["dancing", "dress"]
     assert e.scene_parts_in_order({"ropa": "dress", "pose": "(kneeling:1.6)"}) == ["(kneeling:1.6)", "dress"]
+
+
+def test_escena_completa():
+    choices = dict(ropa="Bailarina flamenca", pose="Sentada", fondo="Habitación",
+                   contexto="Posando para la foto · Brazos cruzados y sonrisa segura",
+                   expresion="Seria", camara="De perfil", luz="Amanecer",
+                   efectos="Alas de luz", paleta="Arcoíris vibrante", clima="Arcoíris")
+    for family in ("anima", "checkpoint"):
+        p, _ = e.condition_scene("1girl, solo, adult", "", choices, 18, family=family)
+        tags = e.tag_set_of(p)
+        assert {"sitting", "flamenco_dress", "crossed_arms", "serious", "bedroom", "profile"} <= tags
+        assert not tags & {"standing", "dancing", "smirk"}
+        assert "standing with" not in p.lower()

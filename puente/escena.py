@@ -1462,7 +1462,7 @@ def scene_parts_in_order(selected):
     pose = split(selected["pose"])
     first = [weighted(part, OUTFIT_OVERRIDE_WEIGHT) for part in pose[:4]]
     rest = [part for key, value in selected.items() if key not in ("pose", "ropa") for part in split(value)]
-    return first + split(selected.get("ropa", "")) + pose[4:] + rest
+    return list(dict.fromkeys(first + split(selected.get("ropa", "")) + pose[4:] + rest))
 
 
 def arrange(parts, character_text, scene_parts):
@@ -1615,6 +1615,32 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 bed_angle = (view, tags)
                 break
     selected = {key: value if (key, choices.get(key)) in VERBATIM else to_danbooru(value, family) for key, value in raw.items()}
+    # En las tomas fotográficas la frase mezcla postura, gesto y expresión.
+    # Si otro selector define uno de ellos, conservar los demás como etiquetas.
+    for key in ("pose", "contexto"):
+        if key not in selected:
+            continue
+        photo = str(choices.get(key, "")).startswith(PHOTO_POSE)
+        if not photo and not (key == "pose" and pose_name == "Acostada..."):
+            continue
+        if choices.get(key) in CUSTOM_STATE["data"].get(key, {}):
+            continue
+        omit = set()
+        if selected.get("expresion"):
+            omit.update(DEFAULT_EXPRESSIONS)
+            if any(GAZE_TAG.match(t) for t in tag_set_of(selected["expresion"])):
+                omit.update(t for t in tag_set_of(selected[key]) if GAZE_TAG.match(t))
+        if key == "contexto" and selected.get("pose"):
+            omit.update(REAR_BED_CLASH | ALL_FOURS | LYING)
+        if selected.get("luz"):
+            omit.add("soft_lighting")
+        if omit & tag_set_of(selected[key]):
+            parts = split(selected[key])
+            for phrase in split(raw[key]):
+                translated = DANBOORU.get(to_tag(phrase), "")
+                if tag_set_of(translated) & omit:
+                    omit.add(to_tag(_viewpoint(phrase, translated)))
+            selected[key] = ", ".join(t for t in parts if to_tag(t) not in omit)
     en_cama = estiramiento_cama(pose_name)
     if en_cama and "fondo" in selected and choices.get("fondo") not in CUSTOM_STATE["data"].get("fondo", {}):
         lugar_cama = raw.get("fondo", "")
