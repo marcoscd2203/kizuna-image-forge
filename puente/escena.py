@@ -1934,15 +1934,17 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if lora_bias and ("fondo" in selected or "contexto" in selected):
         negative_tags += [f"({tag}:{SPRITE_WEIGHT})" for tag in lora_bias
                           if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
-    if en_cama and "both feet flat on the mattress" in selected.get("pose", ""):
+    if en_cama and "each foot directly beneath its knee" in selected.get("pose", ""):
         have = {to_tag(tag) for tag in negative_tags} | asked
-        negative_tags += [tag for tag in ("legs up", "raised feet", "knees together", "straight legs", "extended legs")
+        negative_tags += [tag for tag in ("legs up", "raised feet", "knees together", "feet together", "crossed legs", "crossed ankles", "knees drawn to chest", "straight legs", "one knee up", "uneven knees")
                           if to_tag(tag) not in have]
     if en_cama and tag_set(selected.get("pose", "")) & {"hands_on_own_thighs", "arms_at_sides"}:
         have = {to_tag(tag) for tag in negative_tags} | asked
         avoid = ["holding feet", "grabbing ankles", "hands on shins"]
         if "arms_at_sides" in tag_set(selected["pose"]):
             avoid.extend(["hands on knees", "hands on thighs"])
+            if "each foot directly beneath its knee" in selected["pose"]:
+                avoid.extend(["peace sign", "victory sign", "double v", "v fingers"])
         negative_tags += [tag for tag in avoid
                           if to_tag(tag) not in have]
     for key, name in choices.items():  # negativo propio de la opción elegida («Masturbing»), tal cual
