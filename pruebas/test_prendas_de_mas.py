@@ -20,3 +20,8 @@ def test_no_sobra_lo_que_alguna_lamina_muestra_aunque_sea_dudoso():
 def test_ni_lo_dudoso_ni_lo_que_no_es_accesorio():
     vistas = {"chain": 0.4, "skirt": 0.9, "high_heels": 0.9, "hair_bell": 0.9, "red_belt": 0.9}
     assert e.prendas_de_mas(vistas, [{}], ESCRITAS) == []
+
+
+def test_el_vendaje_de_color_es_del_traje():
+    rasgos, ropa = e.rasgos_y_ropa(["blonde_hair", "black_bandages", "single_arm_wrap", "bandages", "white_shirt"])
+    assert "black_bandages" in ropa and "single_arm_wrap" in ropa and "bandages" in rasgos

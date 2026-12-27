@@ -3200,6 +3200,8 @@ ROPA = re.compile(r"(^|[_ ])((?<![_ ])miko|nontraditional[_ ]miko|hip[_ ]vent|dr
                   r"cleavage|cutout|neckline|plunging|warmers|beanie|breastplate|pauldrons|gauntlets|bracer|armlet|"
                   r"overalls|suspenders|denim|camisole|tank_top|crop_top|t-shirt|blouse|cardigan|parka|robe|nightgown|pajamas|"
                   r"pendant|buckle|gem|bell|o-ring|medal|tassel|"
+                  # el vendaje de color es parte del traje (Yuki de Animates lo llevaba con cualquier ropa); «bandages» sola, no
+                  r"arm_wraps?|(?:black|white|red|pink)_bandages|"
                   # lo que el traje deja ver (Tenka): con otra ropa el ombligo y los hombros salían igual
                   r"navel|midriff|see-through|bare_(?:shoulders|arms|legs|back)|backless|strapless|sleeveless|off_shoulder|"
                   r"off-shoulder|sideboob|underboob|armpits|stomach|"
