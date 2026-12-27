@@ -4,11 +4,13 @@ Con esa familia el prompt de la ficha es «positivo + ropa»: trae el disparador
 el modelo no conoce, y le falta la etiqueta de Danbooru del personaje («itsuka kotori, date a live»), que sí conoce y
 solo estaba en el campo Danbooru. Acá, al generar, entra la etiqueta y sale el disparador de la LoRA que no se usa.
 """
+import re
 from pathlib import Path
 
 from puente.anticlon import bare
 from puente.escena import split
 from puente.loras import family_of, header
+from puente.nombres_danbooru import nombres as nombres_danbooru
 
 # Etiquetas que en Anima describen y acá se dibujan al pie de la letra («round eyes» = dos círculos por ojos).
 LITERALES = {"round eyes"}
@@ -90,6 +92,95 @@ def _ajustado(partes, ajuste):
     refuerzo = {bare(t) for t in ajuste.get("reforzar") or []}
     return [f"({parte.strip()}:1.2)" if bare(parte) in refuerzo and "(" not in parte.replace("\\(", "") else parte
             for parte in partes]
+
+
+# WAI lee el prompt en tramos de 75 palabras y le hace más caso a lo primero de cada uno. Con la ficha entera adelante, la
+# Escena quedaba después de 29 etiquetas y no salía (Yuki, 26-12-2026): acá va quién es, sus rasgos principales, la Escena y
+# recién después el detalle del pelo y de la ropa.
+PERSONA = {"adult", "mature female", "solo", "1girl", "1boy", "1other", "2girls", "3girls", "multiple girls", "solo focus"}
+COLOR = r"(black|white|grey|gray|silver|brown|light brown|blonde|light blonde|red|orange|yellow|green|aqua|blue|light blue|purple|pink|multicolored|two-tone|gradient|streaked)"
+PRINCIPAL = re.compile(rf"^({COLOR} hair|{COLOR} eyes|(very |absurdly )?(long|short|medium) hair|twintails|low twintails|high twintails|ponytail|"
+                       r"side ponytail|braid|side braid|twin braids|hair bun|double bun|single side bun|animal ears|\w+ ears|oni horns|horns|halo|"
+                       r"\w+ wings|wings|\w+ tail|heterochromia|dark skin|flat chest|(small|medium|large|huge) breasts)$")
+ESTILO = {"anime screencap", "anime screenshot", "anime coloring", "official style", "flat color", "cel shading", "clean lineart"}
+PRINCIPALES, ESCENA_PESO, NEGATIVO_TOPE = 9, 1.2, 1.2
+
+
+def _con_tope(parte, tope):
+    m = re.fullmatch(r"\((.+):([\d.]+)\)", parte.strip())
+    return f"({m[1]}:{tope})" if m and float(m[2]) > tope else parte
+
+
+def nombres_de(entry):
+    """El personaje y su serie: el campo «identidad» de la ficha, lo que se deduce y la etiqueta que lleva su nombre (en las
+    fichas viejas está escrita entre los rasgos y WAI no la tenía en cuenta tan atrás)."""
+    nombres = {bare(t) for t in [*split(str(entry.get("identidad") or "")), *identidad(entry)]}
+    personajes, series = nombres_danbooru()
+    suyo = set(re.findall(r"\w+", bare(str(entry.get("nombre", ""))).split("(")[0]))
+    for parte in split(f"{entry.get('positivo', '')}, {entry.get('danbooru', '')}"):
+        palabras = set(re.findall(r"\w+", bare(parte).split("(")[0]))
+        if palabras and (palabras == suyo or len(palabras) > 1 and palabras <= suyo):
+            nombres.add(bare(parte))
+        elif bare(parte) in personajes or bare(parte) in series:
+            nombres.add(bare(parte))
+    return nombres
+
+
+def color_de_pelo(positive, negative, pedidas=()):
+    """(positivo, negativo) con el pelo a salvo: WAI le contagia el color de una cinta o un cinturón (Yuki, rubia, salía con el
+    pelo rosa). El color del pelo va reforzado y los otros colores de la ficha, como pelo, al negativo."""
+    partes = split(positive)
+    claves = [bare(p) for p in partes]
+    pelo = {m[1].split()[-1] for t in claves if (m := re.fullmatch(rf"{COLOR} (hair|inner hair|hair tips|streaks|bangs)", t))}
+    if not pelo or pelo & {"multicolored"}:
+        return positive, negative
+    otros = {m[1] for t in claves if (m := re.match(r"(?:light |dark )?(pink|red|blue|green|purple|orange|yellow|aqua|brown) (?!hair$|eyes?$)", t))}
+    cerca = {"blonde": {"yellow"}, "orange": {"red", "brown"}, "red": {"orange", "pink"}, "pink": {"red"}, "purple": {"blue"},
+             "blue": {"aqua"}, "aqua": {"blue", "green"}, "green": {"aqua"}, "brown": {"orange", "red"}}
+    otros -= pelo | set().union(*(cerca.get(c, set()) for c in pelo))
+    partes = [f"({p}:1.3)" if re.fullmatch(rf"{COLOR} hair", t) and "(" not in p and otros else p for p, t in zip(partes, claves)]
+    ya = {bare(p) for p in split(negative)} | {bare(p) for p in pedidas} | set(claves)
+    return ", ".join(partes), ", ".join([*split(negative), *(f"{c} hair" for c in sorted(otros) if f"{c} hair" not in ya)])
+
+
+ADORNO = re.compile(rf"^{COLOR} hair (ribbon|bow|tie|flower|bobbles|scrunchie|ornament|clip|band|bell)s?$")
+
+
+def separar_adorno(parte):
+    """«pink hair ribbon» → «pink ribbon», «hair ribbon»: WAI lee «pink hair» y tiñe el pelo."""
+    m = ADORNO.match(bare(parte))
+    if not m:
+        return [parte]
+    peso = re.search(r":([\d.]+)\)$", parte.strip())
+    nuevas = [f"{m[1]} {m[2]}", f"hair {m[2]}"]
+    return [f"({t}:{peso[1]})" for t in nuevas] if peso else nuevas
+
+
+def ordenar(positive, negative, entry, escena=(), a_mano=()):
+    """(positivo, negativo) en el orden que sigue WAI. escena y a_mano: las etiquetas pedidas, en la forma de «bare»."""
+    pedidas = {bare(nueva) for t in [*escena, *a_mano] for nueva in separar_adorno(str(t))}
+    nombres = nombres_de(entry)
+    grupos = {n: [] for n in ("persona", "nombre", "principal", "escena", "resto", "estilo")}
+    for parte in dict.fromkeys(nueva for vieja in split(positive) for nueva in separar_adorno(vieja)):
+        t = bare(parte)
+        if t in pedidas and t not in PERSONA:
+            m = re.fullmatch(r"\((.+):([\d.]+)\)", parte.strip())
+            peso = max(float(m[2]), ESCENA_PESO) if m else ESCENA_PESO
+            grupos["escena"].append(f"({m[1] if m else parte.strip()}:{peso})" if m or "(" not in parte else parte)
+        elif t in PERSONA:
+            grupos["persona"].append(parte)
+        elif t in nombres:
+            grupos["nombre"].append(parte)
+        elif t in ESTILO:
+            grupos["estilo"].append(parte)
+        elif len(re.sub(r"[()]", " ", t).split()) > 4:   # frase escrita para Anima, que lee inglés: WAI toma palabras sueltas
+            continue
+        elif PRINCIPAL.match(t) and len(grupos["principal"]) < PRINCIPALES:
+            grupos["principal"].append(parte)
+        else:
+            grupos["resto"].append(parte)
+    negative = ", ".join(dict.fromkeys(_con_tope(parte, NEGATIVO_TOPE) for parte in split(negative)))
+    return color_de_pelo(", ".join(parte for grupo in grupos.values() for parte in grupo), negative, pedidas)
 
 
 _disparador = {}

@@ -610,6 +610,10 @@ class Comfy:
                     retratos=Path(self.store).parent / "retratos" if self.store else None) if control_on else None
                 if len(picked) == 1 and family == "anima":
                     pos = sin_nombre_en_traje_oficial(pos, picked[0])
+                if family == "checkpoint" and len(picked) == 1 and not os.environ.get("KIF_WAI_VIEJO"):
+                    de_ficha = {to_tag(part) for part in split(character_text)}
+                    pos, neg = para_illustrious.ordenar(pos, neg, picked[0], asked_tags,
+                                                        [part for part in split(positive) if to_tag(part) not in de_ficha])
                 if parameters.get("calidad", False) is True:
                     pos = with_quality(pos, PROFILES[model["perfil"]])
                 pos = for_model(pos, family, rating=parameters.get("clasificacion", True) is not False)
