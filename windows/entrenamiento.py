@@ -221,6 +221,12 @@ def ceder_nucleos(proceso):
     return bool(poner(int(proceso._handle), mascara))
 
 
+def alcanzan(cantidad, meta, conocido):
+    """¿Se deja de buscar imágenes? A Ayumu (26-12-2026) le faltaba 1 de 60 y se salió a bajar otras 60 de la web, que es lo
+    menos fiel que hay. Con Danbooru sabiendo quién es, nueve de cada diez alcanzan."""
+    return cantidad >= (meta * 0.9 if conocido else meta)
+
+
 def pedir(data_dir, consulta, destino="anima"):
     """Pide un personaje sin tocar la cola del programa abierto: lo suma él solo a los pocos segundos (o al abrirse)."""
     carpeta = Path(data_dir) / "entrenamientos" / PEDIDOS
@@ -1491,7 +1497,7 @@ class Entrenador:
         self._apartar_ajenas(tarea, carpeta, nombre, bool(info.get("personaje")))
         cantidad = len(imagenes(carpeta))
         for ronda in range(3):
-            if cantidad >= meta:
+            if alcanzan(cantidad, meta, bool(info.get("personaje"))):
                 break
             self._etapa(f"Hay {cantidad} de {meta} imágenes: buscando más de «{nombre}» en otras "
                         f"fuentes{f' (ronda {ronda + 1})' if ronda else ''}…", nombre=nombre)

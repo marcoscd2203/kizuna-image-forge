@@ -7,7 +7,7 @@
   - `obediencia.medir`: después de la fuerza más alta mira la más baja (4 a 10 imágenes menos). Verificado con siete LoRA reales: `build/verificar_atajo.py`.
 - [ ] **Uehara Ayumu** pedida a las 21:48 con `build/pedir_ayumu.py` (uniforme escolar del anime como diseño). Al terminar: comparar con las láminas, revisar los cinco objetivos (memoria `objetivos-del-entrenador`), agregar el traje de escenario de la imagen `1add99cd-image.jpg` como alternativo, corregir la ficha y mandar las imágenes sueltas.
 - [ ] **Menos pasos:** Shizuku con 850 pasos ya medida (CCIP 0,018; ropa 76 %; detalles 95,7 %; traje 6,4; proporción +15 %). Falta entrenar la de 550 con `--suavizar 0.5`: `build/menos_pasos.py menos …`, con la placa libre.
-- [ ] Sumar a la placa las operaciones que le faltan a `model.onnx` (ConstantOfShape, Expand, Range): sigue en el procesador.
+- [x] Detector de caras en la placa: descartado, 87 ms por imagen en el procesador (unos 5 s por personaje).
 
 ## 26-12-2026, 21:05 · CAMBIO DE CUENTA: qué está en marcha y cómo seguir
 **Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`.** Todo commiteado y SIN subir (GitHub: v1.6.257; publicar o subir a main necesita un OK nuevo del usuario). En la PC: **1.6.261 + APK 2.90 instaladas** a las 20:59, 160 fichas verificadas.
