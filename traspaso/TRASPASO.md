@@ -4,7 +4,11 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.271 + APK 2.94: sin instalación por depuración inalámbrica
+## 0. Última: 27/12/2026 · 1.6.272: la conexión por internet no se reinicia sola
+
+- El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), sin publicar. APK 2.94 sin cambios.
+
+### Antes: 1.6.271 + APK 2.94: sin instalación por depuración inalámbrica
 
 - El actualizador de la APK volvió a ser el de la 2.87. La depuración inalámbrica (1.6.260) salió entera por pedido del usuario: no volver a sumarla.
 

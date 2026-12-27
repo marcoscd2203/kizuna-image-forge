@@ -388,6 +388,32 @@ class Puente(Base):
             with patch.object(r, "_abre", return_value=True):
                 self.assertEqual(r.conexion_internet(), ([], []))
 
+    def test_la_conexion_por_internet_se_prueba_por_la_direccion_publica(self):
+        # 27-12-2026: con Tailscale en la PC el nombre daba la dirección interna y se reiniciaba cada 21 minutos.
+        abre, url = reparar.Reparador._abre, "https://kizuna.ejemplo.ts.net"
+        with patch.object(reparar.Reparador, "_entra", side_effect=lambda host, ip, puerto: ip == "2.2.2.2") as entra:
+            with patch.object(reparar.Reparador, "_publicas", return_value=["1.1.1.1", "2.2.2.2"]):
+                self.assertTrue(abre(url))
+            self.assertEqual(entra.call_args.args, ("kizuna.ejemplo.ts.net", "2.2.2.2", 443))
+            with patch.object(reparar.Reparador, "_publicas", return_value=["1.1.1.1"]):
+                self.assertFalse(abre(url))                # publicada y no contesta: caída de verdad
+            with patch.object(reparar.Reparador, "_publicas", return_value=[]):
+                self.assertFalse(abre(url))                # el nombre ya no está en internet
+            with patch.object(reparar.Reparador, "_publicas", return_value=None):
+                self.assertTrue(abre(url))                 # no se pudo preguntar: no se da por caída
+
+    def test_las_direcciones_publicas_salen_de_afuera(self):
+        import io
+        import urllib.request
+        bien = b'{"Status":0,"Answer":[{"type":5,"data":"otro."},{"type":1,"data":"2.2.2.2"}]}'
+        publicas = reparar.Reparador._publicas
+        for respuestas, esperado in (([bien, bien], ["2.2.2.2"]), ([OSError(), bien], ["2.2.2.2"]),
+                                     ([b'{"Status":3}', OSError()], []), ([b'{"Status":2}', b"<html>"], None),
+                                     ([OSError(), OSError()], None)):
+            efectos = [r if isinstance(r, Exception) else io.BytesIO(r) for r in respuestas]
+            with patch.object(urllib.request, "urlopen", side_effect=efectos):
+                self.assertEqual(publicas("kizuna.ejemplo.ts.net"), esperado)
+
     def test_el_guardian_del_puente_solo(self):
         from windows import guardian
         texto = guardian.script(1, self.datos, self.datos / "t.log", "C:/k.exe", solo_puente=True)

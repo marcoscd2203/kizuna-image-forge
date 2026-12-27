@@ -1,5 +1,9 @@
 # Pendientes de desarrollo
 
+## 27-12-2026 · 1.6.272: la conexión por internet ya no se reinicia sola
+- [x] `Reparador._abre` probaba con el DNS de Windows, que en una PC con Tailscale da la dirección interna (el conector es `FunnelOnly` y ahí no atiende): 43 reinicios en un día, uno cada 21 minutos. Ahora pregunta afuera (1.1.1.1 y 8.8.8.8 por HTTPS) y entra por la IP pública; si no puede preguntar, no reinicia.
+- [ ] Comprobar que no vuelva a reiniciarse: `python -m puente.registro errores`.
+
 ## 27-12-2026 · 1.6.271 + APK 2.94: sin depuración inalámbrica (pedido del usuario)
 - [x] Fuera `PorPC.java`, `puente/instalar_adb.py`, `/api/movil/instalar` y el interruptor de Ajustes. `Actualizador.java` quedó idéntico al de la APK 2.87. No volver a sumarla.
 - [ ] Confirmar en el teléfono la 2.94: que aparezca el instalador y que Crear muestre los modelos.

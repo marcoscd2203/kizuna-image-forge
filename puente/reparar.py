@@ -21,6 +21,7 @@ ENTRENO_TRABADO = 2700   # un entrenamiento sin usar el procesador ni escribir n
 MOTOR_TRABADO = 300    # motor abierto que no contesta
 INTENTOS, VENTANA = 3, 900
 DISCO_MINIMO = 3 * 1024 ** 3
+RESOLVEDORES = ("https://1.1.1.1/dns-query", "https://8.8.8.8/resolve")   # por IP: no pasan por el DNS de Windows
 AJENOS = ("entrenando.json", "relevo.json")   # marcas de otros procesos: no se copian ni se restauran
 
 
@@ -475,17 +476,56 @@ class Reparador:
         conector.iniciar()
         return ["La conexión por internet del celular no respondía: se reinició"], []
 
+    @classmethod
+    def _abre(cls, url):
+        """Si la dirección responde desde internet. En una PC con Tailscale el DNS de Windows da la dirección interna del
+        equipo, que no atiende: se pregunta afuera y se entra por la pública. Sin respuesta de afuera no hay con qué
+        probar, y no se da por caída."""
+        from urllib.parse import urlsplit
+        partes = urlsplit(url)
+        ips = cls._publicas(partes.hostname or "")
+        return ips is None or any(cls._entra(partes.hostname, ip, partes.port or 443) for ip in ips)
+
     @staticmethod
-    def _abre(url):
-        import urllib.error
+    def _publicas(host):
+        """Las direcciones públicas del nombre, según resolvedores de afuera. None si ninguno contestó."""
+        import urllib.parse
         import urllib.request
+        ips = None
+        for resolvedor in RESOLVEDORES:
+            pedido = urllib.request.Request(f"{resolvedor}?type=A&name={urllib.parse.quote(host)}",
+                                            headers={"Accept": "application/dns-json"})
+            try:
+                with urllib.request.urlopen(pedido, timeout=8) as r:
+                    dato = json.loads(r.read(1 << 16))
+                if dato.get("Status") not in (0, 3):   # 3: el nombre no existe; otro: falló el resolvedor
+                    continue
+                nuevas = [a["data"] for a in dato.get("Answer") or [] if a.get("type") == 1]
+            except (OSError, ValueError, KeyError, AttributeError):
+                continue
+            ips = [*(ips or []), *(ip for ip in nuevas if ip not in (ips or []))]
+        return ips
+
+    @staticmethod
+    def _entra(host, ip, puerto=443):
+        """Pide la portada a esa IP con el nombre del equipo, verificando su certificado."""
+        import http.client
+        import socket
+        import ssl
+        conexion = http.client.HTTPSConnection(host, puerto, timeout=12)
         try:
-            urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "reparador"}), timeout=12).close()
-            return True
-        except urllib.error.HTTPError as error:
-            return error.code < 500
-        except (OSError, ValueError):
+            crudo = socket.create_connection((ip, puerto), timeout=12)
+            try:
+                conexion.sock = ssl.create_default_context().wrap_socket(crudo, server_hostname=host)
+            except BaseException:
+                crudo.close()
+                raise
+            conexion.request("GET", "/", headers={"User-Agent": "reparador"})
+            return conexion.getresponse().status < 500
+        except (OSError, ValueError, http.client.HTTPException):
             return False
+        finally:
+            conexion.close()
 
     @staticmethod
     def _hay_internet():
