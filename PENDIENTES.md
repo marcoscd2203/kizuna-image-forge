@@ -10,7 +10,8 @@
 - [x] (programado, sin instalar) **Trajes alternativos contra su lámina** (`entrenador/trajes_fieles.py`): al buscarlos se guarda su ilustración oficial (`trajes-laminas`), se completan prendas y colores, se pinta cada uno y se refuerza lo que falta. FALTA probarlo en la placa con Ayumu (`build/ayumu-trajes`, ocho láminas).
 - [x] (programado, sin instalar) No sale a la web general si falta menos del 10 % de las imágenes (`alcanzan`): con Ayumu fueron más de 50 s por una sola.
 - [x] (programado, sin instalar) **Etiquetador Camie en la placa** (`onnx_placa.py`, ocho operaciones más; `Sesion(..., salida=1)`): 0,13 s contra 0,95 s por mirada, 0 etiquetas distintas de 2.420 (`build/camie_placa.py`). El «escaneo a fondo» de Ayumu tardó 100 s por el procesador. FALTA medir el escaneo completo con la placa libre (copia en `build/ayumu-copia`, borrar antes su `escaneo.json`).
-- [ ] Ayumu: el pedido dice `large_breasts` y el negativo web también lo trae; sus medidas son 82-58-84. Ver con qué quedó la ficha y corregir la contradicción en el entrenador.
+- [x] Ayumu y `large_breasts`: falsa alarma. Las 58 descripciones llevan `medium_breasts` (82-58-84) y el negativo es correcto; lo viejo es solo el texto base del pedido, que se usa únicamente si una imagen no tiene descripción.
+- [ ] **Stable Diffusion (consulta del usuario, 26-12-2026):** ya está: el motor es ComfyUI 0.47.0 y WAI-Illustrious-17 es SDXL. Un checkpoint SDXL nuevo entra en `models/checkpoints` sin tocar código. SD 1.5 y SD 3.5 no tienen perfil en la app. Falta que elija si quiere sumar alguno.
 - [ ] **Menos pasos:** Shizuku con 850 pasos ya medida (CCIP 0,018; ropa 76 %; detalles 95,7 %; traje 6,4; proporción +15 %). Falta entrenar la de 550 con `--suavizar 0.5`: `build/menos_pasos.py menos …`, con la placa libre.
 - [x] Detector de caras en la placa: descartado, 87 ms por imagen en el procesador (unos 5 s por personaje).
 

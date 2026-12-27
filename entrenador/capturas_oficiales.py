@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import sys
+import threading
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -46,7 +47,18 @@ def etapa(texto):
     print("ETAPA: " + texto, flush=True)
 
 
+DE_A_POCAS = threading.BoundedSemaphore(4)   # Danbooru limita al que pide mucho junto; las webs oficiales, no
+
+
 def bajar(url):
+    """Con diez a la vez: cada escena tarda 1,5 s en llegar y mirarla 0,1 (Ayumu, 263 escenas: 26-12-2026)."""
+    if "donmai.us/" in url:
+        with DE_A_POCAS:
+            return _bajar(url)
+    return _bajar(url)
+
+
+def _bajar(url):
     # direcciones con espacios o letras japonesas: codificadas, urlopen no las acepta tal cual
     url = urllib.parse.quote(str(url).strip(), safe="%/:=&?~#+!$,;'@()*[]")
     # Danbooru rechaza (403) al que dice ser un navegador y no lo es
@@ -77,7 +89,7 @@ def grande(url):
     return [url]
 
 
-def adelantar(tareas, hacer, juntas=4, ventana=8):
+def adelantar(tareas, hacer, juntas=10, ventana=16):
     """(tarea, resultado) en el mismo orden, bajando las siguientes mientras se mira la actual. Nunca más de «ventana» en
     memoria: hay láminas de 4096 px."""
     import collections
