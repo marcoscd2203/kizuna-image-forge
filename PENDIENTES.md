@@ -1,5 +1,10 @@
 # Pendientes de desarrollo
 
+## 27/12/2026 · 1.6.278 instalada
+
+- [x] Filtro final de vistas repetidas y viñetas. Evitar un perfil automático con cámara vertical. Verificado el grafo de 161 fichas.
+- [ ] Comparar renders con una sola figura y con grupos. Revisar duplicados invertidos en el borde y cuadrículas.
+
 ## 27/12/2026 · Escena 1.6.277
 
 - [x] Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.

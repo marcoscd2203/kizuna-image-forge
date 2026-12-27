@@ -4,7 +4,15 @@ Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Escena · 1.6.277
+## 0. Composición única
+
+1.6.278 instalada en segundo plano el 27/12/2026. APK 2.94. Sin publicar en GitHub. Código `dcf607a`, rama `integracion/escena-1.6.273` en `build/kif268`.
+
+En la imagen de Alina Clover había una copia invertida abajo. El PNG coincidente de la galería pedía una sola persona con CFG 1 y combinaba una cámara desde abajo con un perfil añadido por la mirada. No se aisló una causa única del render. Ahora `puente/anima_orden.py` no agrega un perfil a una vista vertical. `puente/anticlon.py` y `puente/comfy.py` filtran etiquetas de composición múltiple al construir el grafo y piden una escena continua sin eliminar personajes distintos elegidos juntos.
+
+Pasaron 27 pruebas, incluido el caso de Alina. Se verificó el conteo y el filtrado en los grafos de 161 fichas individuales. Pendiente: comparar renders con semillas fijas. El filtro de texto no detecta duplicados en los píxeles.
+
+### Escena · 1.6.277
 
 Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.
 
