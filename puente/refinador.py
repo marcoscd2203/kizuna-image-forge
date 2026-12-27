@@ -429,6 +429,7 @@ STOP = {"de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "y",
         "cerca", "dentro", "fuera", "hacia", "desde", "hasta", "sin", "tiene", "tienen", "lleva", "llevando",
         "usando", "usa", "viste", "vistiendo", "vestida", "vestido_", "estilo", "imagen", "foto", "dibujo",
         "anime", "tipo", "algo", "muy", "bien", "mucho", "mucha", "otra", "otro", "ella", "el", "ellos", "ellas",
+        "mirando", "viendo", "haciendo", "estando", "yendo",
         "the", "a", "an", "of", "and", "with", "in", "on", "at", "to", "is", "are"}
 CATEGORY = {"ropa": "ropa", "expresion": "cara", "pose": "pose", "fondo": "fondo", "contexto": "fondo",
             "camara": "camara", "luz": "luz", "clima": "luz", "paleta": "estilo", "efectos": "efectos"}
@@ -1399,6 +1400,9 @@ def _apply_changes(result, tag_parts):
             result.parts["otro"] = [t for t in result.parts["otro"] if t != written]
 
 
+SINGLE_OK = {"knitting", "sewing", "crying", "blushing", "drawing", "painting", "fishing", "surfing", "skiing", "yawning"}
+
+
 def refine(text, family="anima", fichas=None, selected_text="", web=True):
     """Concepto → {'positivo', 'personajes', 'entendido', 'sin_traducir', 'web'}.
 
@@ -1514,7 +1518,11 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             result.add("otro", ", ".join(tag.replace("_", " ") for tag in tags), chunk)
         else:
             result.understood.append((chunk, english if family == "anima" else ""))
-        sentence.append(english.strip().rstrip(".") + ".")
+        # Una palabra suelta («looking.», «throw.») no le dice nada a Anima; un sustantivo sí, y va como etiqueta
+        if len(english.split()) > 1:
+            sentence.append(english.strip().rstrip(".") + ".")
+        elif not tags and not english.strip().lower().endswith(("ing", "ing.")) or to_tag(english) in SINGLE_OK:
+            result.add("otro", english.strip().rstrip(".").lower(), chunk)
     # Lo que ya parecía una etiqueta puede ser un nombre («ganyu», «Yor Forger»): lo que Danbooru no tiene se busca.
     if web and _online():
         for part, hallado in _tag_names(tag_parts, named):

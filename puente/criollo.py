@@ -267,6 +267,15 @@ brazos en jarra|manos en la cintura ; pose ; hands on own hips
 agarrando la pollera|levantando la punta de la pollera ; pose ; skirt hold
 contra la pared|contra una pared ; pose ; against wall
 en brazos|a upa ; pose ; holding, carrying
+escondida atras de un arbol|escondida detras de un arbol|escondida tras un arbol ; pose ; hiding, tree, peeking out
+escondida|espiando|asomada ; pose ; hiding, peeking out
+mirando por la ventana de un tren|mirando por la ventanilla ; pose ; looking outside, train interior, window
+mano en la cadera|una mano en la cadera|mano en la cintura ; pose ; hand on own hip
+sosteniendo un helado|la otra sosteniendo un helado|con un helado|helado en la mano|tomando un helado|comiendo un helado ; pose ; ice cream, ice cream cone, holding
+callejero|callejera ; otro ; animal
+ropa callejera|estilo callejero|vestida de calle ; ropa ; streetwear
+gato callejero|perro callejero ; otro ; stray cat, cat
+dandole de comer a un gato|dando de comer a un gato|alimentando a un gato ; pose ; feeding, cat, holding food
 gato en brazos|gatito en brazos|gato a upa ; pose ; cat, holding cat, holding animal
 perro en brazos|perrito en brazos|perro a upa ; pose ; dog, holding dog, holding animal
 manejando|conduciendo ; pose ; driving
@@ -473,6 +482,14 @@ arena|en la arena ; fondo ; sand, beach
 capucha|una capucha ; ropa ; hood
 apoyando la cabeza en la mano|cabeza apoyada en la mano ; pose ; head rest
 tejiendo ; pose ; knitting, yarn
+tejiendo una bufanda|tejiendo un pulover|tejiendo un gorro ; pose ; knitting, yarn, knitting needle
+lavando la ropa|colgando la ropa|tendiendo la ropa ; pose ; laundry, clothesline
+planchando|planchando la ropa|planchando una camisa ; pose ; ironing
+mirando el atardecer|mirando la puesta de sol ; fondo ; sunset, looking afar
+mirando la luna ; fondo ; moon, looking up
+mirando la tele|mirando television|viendo la tele ; pose ; watching television, television
+mirando una pelicula|viendo una pelicula ; pose ; watching television, dark
+carteles de neon|cartel de neon|luces de neon ; fondo ; neon lights, sign
 chimenea|al lado de la chimenea|hogar a lena ; fondo ; fireplace
 sushi ; pose ; sushi
 palitos|palitos chinos ; pose ; chopsticks

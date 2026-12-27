@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
 from puente.anticlon import bare, chosen, gender, no_clones
-from puente import a_mano, autocontrol, gemini, gemini_pulido
+from puente import a_mano, anima_orden, autocontrol, gemini, gemini_pulido
 from puente.escena import (es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, sin_nombre_en_traje_oficial, valid_scene)
 from puente.proporciones import actualizar as aplicar_proporciones
@@ -458,6 +458,8 @@ class Comfy:
             if parameters.get("refinar", True) is not False:
                 positive, character_text, negative, chain = self.refine_prompt(
                     positive, character_text, negative, chain, family, fichas, available)
+            if family == "anima":
+                positive, scene = a_mano.a_escena(positive, character_text, scene)
             # Lo escrito a mano le gana a la ficha en esta imagen: «con ojos verdes», «con un vestido rojo» (puente/a_mano).
             hand_outfit, hand_limit, hand_look = False, None, False
             hand_body = [t for t in a_mano.pedidas(positive, character_text) if FIGURE_TAG.fullmatch(to_tag(t))]
@@ -614,6 +616,8 @@ class Comfy:
                     de_ficha = {to_tag(part) for part in split(character_text)}
                     pos, neg = para_illustrious.ordenar(pos, neg, picked[0], asked_tags,
                                                         [part for part in split(positive) if to_tag(part) not in de_ficha])
+                if family == "anima" and not os.environ.get("KIF_ANIMA_VIEJO"):   # la pose y la cara pedidas, al pie de la letra
+                    pos = anima_orden.cumplir(pos, character_text)
                 if parameters.get("calidad", False) is True:
                     pos = with_quality(pos, PROFILES[model["perfil"]])
                 pos = for_model(pos, family, rating=parameters.get("clasificacion", True) is not False)

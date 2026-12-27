@@ -1,0 +1,53 @@
+import random
+
+from puente import a_mano, anima_orden as o, criollo, escena as e, refinador as r
+
+FICHA = "1girl, adult, yuki, blonde hair, smile"
+
+
+def test_la_pose_pedida_va_con_peso_y_descripcion():
+    pos = o.cumplir(FICHA + ", (Dancing:1.15), (beach:1.15)", FICHA)
+    assert "(Dancing:1.4)" in pos and "(arms up:1.2)" in pos and "(leg up:1.2)" in pos and "(beach:1.15)" in pos
+
+
+def test_lo_de_la_ficha_no_se_toca():
+    assert o.cumplir(FICHA, FICHA) == FICHA
+
+
+def test_de_cerca_no_describe_las_piernas():
+    pos = o.cumplir("1girl, (jumping:1.15), (close-up:1.3)", "1girl")
+    assert "midair" not in pos and "(jumping:1.4)" in pos
+
+
+def test_no_se_contradice():
+    pos = o.cumplir("1girl, (laughing:1.3), (closed mouth:1.1), (waving:1.15), (holding umbrella:1.1)", "1girl")
+    assert "(open mouth" not in pos and pos.count("arms up") == 0
+
+
+def test_la_pose_al_azar_cabe_en_el_lugar():
+    for i in range(150):
+        op = e.resolve_random({"pose": e.RANDOM_ANY, "fondo": "Cafetería acogedora"}, random.Random(i))
+        texto = e.SCENE_OPTIONS["pose"][1][op["pose"]].lower()
+        assert not any(p in texto for p in (" bed", "diving", "bathtub", "shower", "horse")), op
+
+
+def test_la_camara_escrita_usa_la_de_escena():
+    pos, escena = a_mano.a_escena("1girl, yuki, from behind, beach", "1girl, yuki", {})
+    assert escena["camara"] == "Toma desde atrás" and "from behind" not in pos
+    pos, escena = a_mano.a_escena("1girl, yuki, from behind", "1girl, yuki", {"camara": "Picado"})
+    assert escena["camara"] == "Picado" and "from behind" in pos
+
+
+def test_buzo_sin_mangas_cortas():
+    fuera, _ = a_mano.choques(["grey hoodie"], ["white shirt", "short sleeves", "plaid skirt"])
+    assert "short_sleeves" in fuera and "plaid_skirt" not in fuera
+
+
+def test_tejer_una_bufanda_no_es_ponersela():
+    pos = r.refine("que esté tejiendo una bufanda", "anima", [], web=False)["positivo"]
+    assert "knitting" in pos and "scarf" not in pos
+
+
+def test_gato_callejero_no_cambia_la_ropa():
+    pos = r.refine("dándole de comer a un gato callejero en la vereda", "anima", [], web=False)["positivo"]
+    assert "feeding" in pos and "streetwear" not in pos
