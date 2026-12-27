@@ -1,5 +1,6 @@
 """Al reentrenar, el prompt de la ficha se rehace con la ropa nueva y los trajes con nombre viejo se ordenan."""
 import ast
+import json
 import re
 import tempfile
 import unittest
@@ -76,6 +77,46 @@ class Reentreno(unittest.TestCase):
         entry = self.yuki(["light_brown_hair", "(blue_eyes:1.3)"], "yuki_(animates)")
         self.assertIn("blue_eyes", entry["positivo"])
         self.assertNotIn("aqua eyes", entry["positivo"])
+
+    def con_diseno(self, ropa_anterior):
+        """Reentreno con imágenes del usuario (una, de playa) y un entrenamiento anterior ya procesado."""
+        ropa = "white_shirt, black_ribbon, (pink_belt:1.2)"
+        biblio = Biblioteca({"id": "a", "nombre": "Yuki", "identidad": "", "negativo": "red_eyes", "trajes": "", "notas": "",
+                             "ropa": ropa, "positivo": "1girl, adult, yuki, blonde_hair, (aqua_eyes:1.3), (side_braid:1.2)",
+                             "ropa_negativo": "", "danbooru": "", "medidas": {"altura": 157},
+                             "loras": [{"nombre": "Yuki.safetensors", "fuerza": 0.45}]})
+        with tempfile.TemporaryDirectory() as tmp:
+            datos, viejo, nuevo = (Path(tmp) / n for n in ("Yuki", "1-Yuki", "2-Yuki"))
+            for carpeta in (datos, viejo, nuevo):
+                carpeta.mkdir()
+            if ropa_anterior:
+                (viejo / "trabajo.json").write_text(json.dumps(
+                    {"archivo": "Yuki.safetensors", "procesado": True, "ropa": ropa_anterior}), encoding="utf8")
+            info = {"ficha": "a", "archivo": "Yuki.safetensors", "fuerza": 0.55, "disparador": "yuki", "nombre": "Yuki",
+                    "carpeta": str(datos), "trabajo_dir": str(nuevo), "rasgos": ["blonde_hair", "(blue_eyes:1.3)", "braid"],
+                    "ropa": ["white_shirt", "bikini", "cleavage"], "negativo": "plump"}
+            with mock.patch.object(danbooru, "build", lambda name, *t, **k: (danbooru.offline(*t), [])), \
+                    mock.patch("puente.imagenes_web.character_source", lambda *_: None), \
+                    mock.patch.object(entrenamiento, "con_diseno", return_value=True), \
+                    mock.patch.object(Entrenador, "diseno_del_anime"), \
+                    mock.patch.object(Entrenador, "poner_retrato", return_value=True):
+                self.assertIn("Asignada", Entrenador.asignar(info, biblio, lambda: None))
+        return ropa, biblio.entry
+
+    def test_la_ficha_corregida_a_mano_manda_sobre_el_reentreno(self):
+        ropa, entry = self.con_diseno(["white_shirt", "crop_top"])
+        self.assertEqual((entry["ropa"], entry["negativo"]), (ropa, "red_eyes"))
+        for bien in ("(aqua_eyes:1.3)", "(side_braid:1.2)"):
+            self.assertIn(bien, entry["positivo"])
+        for mal in ("bikini", "cleavage", "blue_eyes"):
+            self.assertNotIn(mal, entry["positivo"] + entry["danbooru"])
+        self.assertEqual(entry["loras"], [{"nombre": "Yuki.safetensors", "fuerza": 0.55}])
+
+    def test_la_que_escribio_el_entrenador_se_renueva(self):
+        for anterior in (["white_shirt", "black_ribbon", "pink_belt"], None):   # intacta, o sin saber quién la escribió
+            _, entry = self.con_diseno(anterior)
+            self.assertIn("bikini", entry["ropa"])
+            self.assertIn("blue_eyes", entry["positivo"])
 
     def test_el_prompt_sigue_a_la_ropa_nueva(self):
         entry = self.asignar(["grey_jacket", "red_bowtie"], "adult, alisa, white hair, grey jacket, red bow, wing collar")

@@ -17,7 +17,7 @@
 **No pedir a Ani ni a Yuki por nombre:** vuelve a bajar los dibujos apartados (están en `apartadas` dentro de cada dataset, sin borrar). `reentrenar.py` usa `/api/entrenar/iniciar` con la carpeta curada.
 
 **Falta programar (próxima versión):**
-- [ ] Un reentreno no tiene que pisar una ficha mejor: a la de Yuki le puso `bikini` y `cleavage` y le sacó la trenza (rama `intacta` de `windows/entrenamiento.py`, cerca de la línea 3316). Pedido del usuario: manda la ficha existente.
+- [x] (programado y probado, sin instalar: `ficha_corregida`) Un reentreno no tiene que pisar una ficha mejor: a la de Yuki le puso `bikini` y `cleavage` y le sacó la trenza (rama `intacta` de `windows/entrenamiento.py`, cerca de la línea 3316). Pedido del usuario: manda la ficha existente.
 - [ ] El autocontrol tiene que mirar las prendas que sobran o faltan contra la lámina, no solo CCIP.
 - [ ] Buscar solo en las cuentas y tiendas oficiales de la obra (App Store y Google Play), recortando los carteles.
 - [ ] Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).

@@ -3151,6 +3151,26 @@ class Entrenador:
         return False
 
     @staticmethod
+    def ficha_corregida(entry, info):
+        """La LoRA ya se entrenó antes y la ropa de la ficha no es la que escribió ninguno de esos entrenamientos: alguien
+        la corrigió. Sin entrenamientos anteriores a la vista no se sabe, y no cuenta como corregida."""
+        actual = Path(str(info.get("trabajo_dir") or ""))
+        base = lambda t: str(t).strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")  # noqa: E731
+        ropa = {base(t) for t in str(entry.get("ropa") or "").split(",") if t.strip()}
+        if not ropa or not info.get("trabajo_dir"):
+            return False
+        hubo = False
+        for archivo in actual.parent.glob("*/trabajo.json"):
+            previo = (leer_json(archivo) or {}) if archivo.parent != actual else {}
+            if previo.get("archivo") != info.get("archivo") or not previo.get("procesado") or not previo.get("ropa"):
+                continue
+            hubo = True
+            escrita = {base(t) for t in previo["ropa"]}
+            if ropa in (escrita, escrita - {base(t) for t in previo.get("ropa_negativo") or []}):
+                return False
+        return hubo
+
+    @staticmethod
     def adornos_a_mano(entry, info):
         """Los adornos chicos que alguien sumó a la ropa de la ficha y ningún entrenamiento de esa LoRA había escrito: el
         etiquetador no los ve, así que la ropa nueva no los trae (Alina Clover perdía blue_gem y o-ring_belt)."""
@@ -3256,6 +3276,10 @@ class Entrenador:
             from puente.mismo_personaje import es_otro
             sin_prueba = reentreno and not disenada and not info.get("identidad")
             manda_ficha = sin_prueba and bool(es_otro(entry.get("positivo"), ", ".join(info.get("rasgos") or [])))
+            # corregida a mano después de un entrenamiento anterior: manda la ficha, aunque haya imágenes del usuario
+            # (a Yuki de Animates le puso «bikini» y «cleavage», de su foto de playa, y le sacó la trenza)
+            if disenada and Entrenador.ficha_corregida(entry, info):
+                disenada, sin_prueba, manda_ficha = False, True, True
             intacta = reentreno and not manda_ficha and (disenada or Entrenador.ficha_intacta(entry, info))
             def pelada(t):   # «(neck_ribbon:1.2)», reforzada por el entrenador, es la misma prenda que «neck ribbon»
                 return t.strip().strip("()").split(":")[0].strip().lower().replace(" ", "_")
