@@ -1,5 +1,13 @@
 # Pendientes de desarrollo
 
+## 26-12-2026, 21:50 · 1.6.262 instalada (sin publicar) y Ayumu en marcha
+- **Instalada la 1.6.262** (21:48, 160 fichas intactas, suite completa: 406 pasaron). Trae todo lo «programado, sin instalar» de la sección de abajo y además:
+  - `onnx_placa.turno`: el entrenador leía su propia marca `entrenando.json` como si la placa estuviera ocupada, y toda su preparación y sus medidas iban por el procesador (Shizuku: 211 de 943 s; Kei: 391 s). Ahora usa la placa y la suelta antes de entrenar y de pintar.
+  - `comparador` / `mas_fiel`: si el segundo intento pierde, no pinta sus pruebas (30 a 109 s).
+  - `obediencia.medir`: después de la fuerza más alta mira la más baja (4 a 10 imágenes menos). Verificado con siete LoRA reales: `build/verificar_atajo.py`.
+- [ ] **Uehara Ayumu** pedida a las 21:48 con `build/pedir_ayumu.py` (uniforme escolar del anime como diseño). Al terminar: comparar con las láminas, revisar los cinco objetivos (memoria `objetivos-del-entrenador`), agregar el traje de escenario de la imagen `1add99cd-image.jpg` como alternativo, corregir la ficha y mandar las imágenes sueltas.
+- [ ] **Menos pasos:** Shizuku con 850 pasos ya medida (CCIP 0,018; ropa 76 %; detalles 95,7 %; traje 6,4; proporción +15 %). Falta entrenar la de 550 con `--suavizar 0.5`: `build/menos_pasos.py menos …`, con la placa libre.
+- [ ] Sumar a la placa las operaciones que le faltan a `model.onnx` (ConstantOfShape, Expand, Range): sigue en el procesador.
 
 ## 26-12-2026, 21:05 · CAMBIO DE CUENTA: qué está en marcha y cómo seguir
 **Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`.** Todo commiteado y SIN subir (GitHub: v1.6.257; publicar o subir a main necesita un OK nuevo del usuario). En la PC: **1.6.261 + APK 2.90 instaladas** a las 20:59, 160 fichas verificadas.
