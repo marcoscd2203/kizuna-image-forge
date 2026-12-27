@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.92",
+   "codigo": 292,
+   "fecha": "27-12-2026",
+   "cambios": [
+    {
+     "titulo": "Vuelven los modelos en Crear",
+     "detalle": "La 2.91 no terminaba de cargar la lista de modelos y no dejaba generar."
+    }
+   ]
+  },
+  {
    "version": "2.91",
    "codigo": 291,
    "fecha": "27-12-2026",

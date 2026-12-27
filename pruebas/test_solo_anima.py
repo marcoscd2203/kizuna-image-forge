@@ -19,6 +19,14 @@ CARPETAS = {"/models/diffusion_models": ["anima-turbo-v1.1.safetensors", "anima-
             "/models/vae": ["qwen_image_vae.safetensors"]}
 
 
+class CargaDeLaApk(unittest.TestCase):
+    def test_cada_espera_cuenta_los_pedidos_que_hace(self):
+        """La 2.91 esperaba tres respuestas y pedía dos: Crear quedaba sin modelos y sin poder generar."""
+        java = (Path(__file__).resolve().parents[1] / "android/src/studio/nuevo/EstudioNativo.java").read_text(encoding="utf8")
+        cuerpo = java.split("void cargarModelos(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertEqual(int(cuerpo.split("new Espera(", 1)[1].split(",", 1)[0]), cuerpo.count("api.get("))
+
+
 class SoloAnima(unittest.TestCase):
     def test_el_modelo_wai_instalado_no_aparece(self):
         motor = Comfy()

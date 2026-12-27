@@ -1,6 +1,7 @@
 # Pendientes de desarrollo
 
-## 27-12-2026 · 1.6.270 + APK 2.91: se quitó WAI (pedido del usuario)
+## 27-12-2026 · 1.6.270 + APK 2.92: se quitó WAI (pedido del usuario)
+- [x] La APK 2.91 dejaba Crear sin modelos: `cargarModelos` esperaba tres respuestas y, sin ControlNet, llegan dos. Corregido en la 2.92, con prueba.
 - [x] Fuera de la app WAI / Illustrious y ControlNet Canny (no funciona con Anima): Crear, fichas, Personaje express, Ajustes, Entrenar, galería, visor y APK. `pruebas/test_solo_anima.py`.
 - [x] Anima no cambió: 322 pedidos (161 fichas, con y sin Escena) idénticos a los de la 1.6.269.
 - [ ] Archivos sin uso en la carpeta de ComfyUI: el modelo WAI (6,46 GB), su ControlNet (2,33 GB) y ocho LoRA de Illustrious / WAI. Borrarlos solo con el OK del usuario; ocho fichas nombran esas LoRA.

@@ -587,7 +587,7 @@ final class EstudioNativo extends FrameLayout {
     }
 
     void cargarModelos(JSONObject sesion, Runnable fin) {
-        Espera e = new Espera(3, () -> {
+        Espera e = new Espera(2, () -> {   // modelos y LoRA
             crear.modelosCargados(sesion);
             ajustes.modelosCargados();
             if (fin != null) fin.run();
