@@ -21,6 +21,7 @@ CUERPO = {
     "diving": "underwater, swimming, bubble, floating hair, ~legs together, outstretched arms",
     "swimming": "in water, partially submerged, outstretched arms, wet hair",
     "floating": "~midair, ~feet off the ground, floating hair, weightless",
+    "standing_split": "~balancing on one foot, ~one leg extended vertically, flexible",
     "skating": "ice skates, ~gliding on one leg, arms outstretched for balance",
     "climbing": "both hands gripping, arms up, ~one knee raised",
     "stretching": "arms up, both arms stretched overhead, arched back",
@@ -53,6 +54,7 @@ CUERPO = {
     "holding_book": "open book in both hands",
     "reading": "holding an open book, looking down at the book",
     "writing": "holding pen, open notebook in one hand, pen touching the paper, looking down",
+    "typing_on_a_laptop": "both hands on the laptop keyboard, fingers pressing keys, looking at screen",
     "eating": "food near her mouth, holding food, open mouth",
     "drinking": "cup raised to her lips, holding cup",
     "drinking_straw": "straw between her lips",
@@ -123,7 +125,7 @@ DE_FRASE = {"dancing", "running", "jumping", "walking", "diving", "swimming", "f
             "kneeling", "squatting", "crouching", "lying", "sleeping", "bowing", "waving", "pointing", "reading", "writing", "eating",
             "drinking", "singing", "cooking"}
 SINONIMOS = {"determination": "determined", "boredom": "bored", "sleepiness": "sleepy", "curtsying": "curtsy", "yawning": "sleepy",
-             "pirouette": "dancing", "twirling": "dancing", "standing_split": "dancing", "hands_on_hips": "hands_on_own_hips",
+             "pirouette": "dancing", "twirling": "dancing", "hands_on_hips": "hands_on_own_hips",
              "standing_still": "stand_still", "umbrella": "", "hand_up": "", "laughing_loudly": "laughing", "startled": "surprised",
              "praying": "own_hands_clasped", "hands_on_hip": "hands_on_own_hips", "military_salute": "salute", "holding_an_umbrella": "holding_umbrella"}
 CERCA = {"portrait", "close-up", "upper_body", "bust_shot", "face", "extreme_close-up", "medium_close-up", "chest-up_framing"}
@@ -140,7 +142,39 @@ def _clave(tag):
     if clave in CUERPO or clave in CARA:
         return clave
     primera = tag.split("_")[0]
+    # El participio también puede describir un objeto del entorno.
+    if tag.startswith(("reading_desk", "reading_room", "reading_table", "climbing_ivy", "climbing_vine",
+                       "running_track", "swimming_pool", "cooking_pot", "drinking_glass")):
+        return ""
+    if primera == "floating" and not tag.startswith(("floating_in_", "floating_on_", "floating_above_", "floating_over_")):
+        return ""
     return primera if primera in DE_FRASE and "_" in tag else ""
+
+
+def _detalle(clave, hay):
+    """La descripción de la variante concreta manda también sobre su etiqueta genérica."""
+    if clave == "kneeling":
+        if "on_one_knee" in hay or any(t.startswith("kneeling_on_one_knee") for t in hay):
+            return "~one knee down, ~other foot planted, ~opposite knee raised"
+        if "on_bed" in hay or any(t.startswith("kneeling_on_a_paddleboard") for t in hay):
+            return "~on her knees, ~lower legs folded under her"
+    if clave in {"lying", "lying_down"} and hay & {"on_bed", "bed", "pillow", "bedsheet"}:
+        return "on back, ~whole body horizontal, hair spread out, ~legs stretched out"
+    if clave == "floating" and ("in_water" in hay or "floating_in_the_water" in hay):
+        return "afloat on the water surface, ripples around the body, floating hair"
+    if clave == "waving" and any("waving" in t and "both_hands" in t for t in hay):
+        return "both hands raised, both palms facing the viewer"
+    if clave == "writing" and hay & {"laptop", "writing_on_a_laptop"}:
+        return "typing, fingers on laptop keyboard, looking at screen"
+    if clave == "stretching":
+        if "side_stretching_with_one_arm_up" in hay:
+            return "leaning sideways, one arm reaching overhead, other hand on hip"
+        if hay & {"leg_up", "legs_up", "holding_own_foot", "stretching_one_leg_straight_forward_at_hip_height"}:
+            return "leg stretch"
+    if clave == "standing_on_one_leg" and hay & {"standing_split", "leg_lift", "holding_own_leg",
+                                                 "stretching_one_leg_straight_forward_at_hip_height"}:
+        return "~balancing on one foot"
+    return CUERPO[clave] if clave in CUERPO else CARA[clave]
 
 
 def cumplir(positivo, texto_personaje, tope=3):
@@ -162,6 +196,8 @@ def cumplir(positivo, texto_personaje, tope=3):
     salida, vistas = [], {"cuerpo": 0, "cara": 0}
     for parte in partes:
         tag = _pelada(parte)
+        if tag == "writing_on_a_laptop" and tag not in suyas:
+            parte, tag = "typing on a laptop", "typing_on_a_laptop"
         clave = _clave(tag)
         donde = "cuerpo" if clave in CUERPO else "cara" if clave in CARA else ""
         abrigo = ABRIGO.search(tag)
@@ -179,7 +215,7 @@ def cumplir(positivo, texto_personaje, tope=3):
         vistas[donde] += 1
         peso = re.search(r":([\d.]+)\)$", parte.strip())
         salida.append(parte if peso and float(peso[1]) >= PESO else f"({re.sub(r'^[(]+|(?::[0-9.]+)?[)]+$', '', parte.strip())}:{PESO})")
-        for trozo in (CUERPO if donde == "cuerpo" else CARA)[clave].split(", "):
+        for trozo in _detalle(clave, hay).split(", "):
             piernas, trozo = trozo.startswith("~"), trozo.lstrip("~")
             trozo, _, propio = trozo.partition(":")   # «profile:1.1»: con su propio peso
             k = to_tag(trozo)

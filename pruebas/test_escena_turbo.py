@@ -1,0 +1,38 @@
+from puente import anima_orden as turbo, escena as sc
+from puente.etiquetas import for_model
+
+
+def final(key, name):
+    sujeto = "1girl, solo, adult"
+    p, _ = sc.condition_scene(sujeto, "", {key: name}, 37, character_text=sujeto, family="anima", guidance=1)
+    return for_model(turbo.cumplir(p, sujeto), "anima").lower()
+
+
+def test_objetos_del_entorno_no_imponen_acciones():
+    for k, n, unwanted in [
+        ("pose", "Cabello al viento de perfil", "midair"),
+        ("fondo", "Bosque · Mágico con árboles luminosos", "weightless"),
+        ("fondo", "Biblioteca antigua", "holding an open book"),
+        ("fondo", "Club escolar de deportes", "running stride"),
+        ("fondo", "Piscina cubierta", "partially submerged"),
+        ("fondo", "Selva · Con ruinas mayas", "both hands gripping"),
+        ("efectos", "Burbujas flotantes", "midair"),
+    ]:
+        assert unwanted not in final(k, n), n
+    assert "midair" in final("pose", "Flotando")
+
+
+def test_acciones_concretas():
+    for n, wanted, unwanted in [
+        ("Flotando en el agua", "water surface", "midair"),
+        ("Arrodillada sobre una rodilla", "one knee down", "both knees"),
+        ("Arrodillada sobre la cama", "on bed", "on the ground"),
+        ("Estirando una pierna hacia arriba", "standing split", "spinning"),
+        ("Estiramiento lateral con un brazo arriba", "one arm", "both arms"),
+        ("Tierna · Saludando con las dos manos", "both palms", "one hand raised"),
+        ("Escribiendo en una laptop", "typing", "holding pen"),
+        ("Escribiendo en un cuaderno", "holding pen", "typing"),
+        ("Acostada sobre la cama", "on bed", "on the ground"),
+    ]:
+        p = final("pose", n)
+        assert wanted in p and unwanted not in p, (n,p)
