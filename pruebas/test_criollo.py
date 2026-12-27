@@ -17,6 +17,8 @@ def refinar(texto, fichas=()):
     ("que corra bajo la lluvia", "running, rain", ""),
     ("quiero q este sentda en el piso", "sitting, on floor", ""),
     ("mirándome", "looking at viewer", ""),
+    ("que mire a la cámara", "looking at viewer", ""),
+    ("que la cámara esté más lejos", "wide shot", ""),
     ("que no sonría", "serious", "smile"),
     ("que no lleve guantes ni sombrero", "no gloves, no hat", "gloves, hat"),
     ("no quiero que tenga anteojos", "", "glasses"),

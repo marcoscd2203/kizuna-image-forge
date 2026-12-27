@@ -43,7 +43,7 @@ for _infinitivo, _gerundio in VERBOS.items():
 for _gerundio, _formas in IRREGULARES.items():
     FORMAS.update(dict.fromkeys(_formas.split(), _gerundio))
 
-PEDIR = {"camara", "parezca", "parece", "quiero", "donde", "verla", "verlo", "ver", "imagen", "llevala", "llevalo", "quisiera", "queria", "necesito", "haceme", "hace", "hacela", "hacelo", "haz", "hazla", "hazlo", "hacer", "pone",
+PEDIR = {"parezca", "parece", "quiero", "donde", "verla", "verlo", "ver", "imagen", "llevala", "llevalo", "quisiera", "queria", "necesito", "haceme", "hace", "hacela", "hacelo", "haz", "hazla", "hazlo", "hacer", "pone",
          "ponele", "poneme", "ponela", "ponelo", "pon", "ponle", "ponla", "agrega", "agregale", "agregame", "suma", "sumale",
          "sumame", "dale", "dibuja", "dibujame", "dibujala", "genera", "generame", "crea", "creame", "mostra", "mostrame",
          "mostrala", "imagina", "vestila", "vestilo", "haga", "ponga", "porfa", "porfi", "favor", "please", "che", "gustaria",
@@ -182,7 +182,7 @@ def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
                     fuera.extend(pares[i:j])
                     i = k
             continue
-        if p in PEDIR and p not in lexico and original.casefold() not in nombres:
+        if (p in PEDIR or p == "camara" and sigue in ESTAR) and p not in lexico and original.casefold() not in nombres:
             i += 1
             continue
         if p in ESTAR and p not in lexico and (p != "vista" or (i and palabras[i - 1] == "que")):
