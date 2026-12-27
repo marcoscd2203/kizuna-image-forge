@@ -22,7 +22,7 @@
 - [ ] Buscar solo en las cuentas y tiendas oficiales de la obra (App Store y Google Play), recortando los carteles.
 - [x] (programado, sin instalar) Color del traje: no castigar la luz de la escena (Kei gastó un segundo intento por eso).
 - [ ] Completar la ropa de la ficha si el diseño aprendido trae más y no contradice (Shizuku).
-- [ ] Experimento `--suavizar 0.5` con Nia; activarlo solo si mejora.
+- [ ] **Menos pasos (pedido del usuario: más velocidad):** los pasos son el 67 % del tiempo. `build/menos_pasos.py` compara a Osaka Shizuku con 850 pasos (la actual) contra 550 con `--suavizar 0.5`, misma medida. La carpeta de Nia ya no está en la PC. Se activa solo si no pierde parecido, detalles, ropa ni proporciones, y a la vista. Correrlo con la placa libre, después de Yuki.
 - [ ] «Agregar un traje» pierde los moños de los guantes.
 - [ ] Personalidad y rutina de las fichas viejas: revisar `build/perf4.json` antes de guardar.
 - [ ] Ver en el registro si los teléfonos instalaron la 2.90 sin fallas.
