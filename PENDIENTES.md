@@ -4,7 +4,7 @@
 ## 26-12-2026, 21:05 · CAMBIO DE CUENTA: qué está en marcha y cómo seguir
 **Trabajar en `F:\Kizuna Image Forge\build\kif221`, rama `claude/version-1.6.223`.** Todo commiteado y SIN subir (GitHub: v1.6.257; publicar o subir a main necesita un OK nuevo del usuario). En la PC: **1.6.261 + APK 2.90 instaladas** a las 20:59, 160 fichas verificadas.
 
-**Estado a las 21:45:** Ani y Yuki terminadas y con su ficha corregida (pasos 1 a 5 hechos). Falta el respaldo en D: (paso 6), la comparación de menos pasos, la suite completa y compilar e instalar la próxima versión.
+**Estado a las 21:39:** Ani y Yuki terminadas y con su ficha corregida (pasos 1 a 5 hechos). Falta el respaldo en D: (paso 6), la comparación de menos pasos, la suite completa y compilar e instalar la próxima versión.
 
 **Pasos, en orden:**
 1. `python -X utf8 build/cola.py` (0 = libre, 3 = ocupado). Cuando termine Ani, mirar `muestra.png`, `retrato.png` y las `prueba-*.png` **contra las láminas** `referencia-usuario-*` de `datos\datasets\Ani`. El CCIP bajo no alcanza: el usuario rechazó la anterior con 0,037. Tiene que verse: vestido negro sin hombros, corsé con ojales, cinturón de hebilla dorada, cuello alto de encaje atado, cintas cruzadas en los brazos, guantes negros, liga de encaje, media negra en una pierna y de red en la otra con moños. Sin cadena, cruces, collar con hebilla ni breteles.
