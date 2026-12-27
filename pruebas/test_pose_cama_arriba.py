@@ -29,3 +29,16 @@ class PoseCama(unittest.TestCase):
             self.assertNotIn("arms at sides", p)
             self.assertNotIn("palms down", p)
             self.assertIn("on bed", p)
+
+    def test_dos_estiramientos(self):
+        alta = "Acostada en la cama sosteniendo las piernas elevadas en V"
+        baja = "Acostada en la cama con rodillas en V y pies apoyados en el colchón"
+        for familia in ("anima", "checkpoint"):
+            for pose in (alta, baja):
+                op = dict(pose=pose, fondo="Habitación", camara="Cuerpo completo de perfil")
+                p, n = escena.condition_scene("1girl, solo, adult", "", op, 193744, family=familia)
+                for tag in ("on bed", "on back", "hands on own shins"):
+                    self.assertIn(tag,p)
+                self.assertEqual("legs up" in p, pose==alta)
+                self.assertEqual("feet flat on the mattress" in p, pose==baja)
+                self.assertNotIn("arms at sides",p)

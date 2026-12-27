@@ -807,6 +807,8 @@ CATALOG = {
         "Recostada contra la cabecera": "reclining against the headboard",
         "Acostada de lado en la cama": "lying on side in bed",
         "Acostada en la cama con las piernas abiertas hacia arriba": "lying, on back, on bed, head resting on a pillow, both legs raised upward in a V shape, legs up, legs apart, stretching, arms at sides, both hands resting flat on the mattress beside the body, palms down, bedsheet",
+        "Acostada en la cama sosteniendo las piernas elevadas en V": "lying, on back, on bed, head on pillow, stretching, legs up, legs apart, each hand holding the corresponding leg just below the knee, (hands on own shins:1.2), elbows bent, bedsheet",
+        "Acostada en la cama con rodillas en V y pies apoyados en el colchón": "lying, on back, on bed, head on pillow, stretching, bent knees, knees apart, feet apart, (both feet flat on the mattress:1.35), knees bent outward, each hand resting just below the corresponding knee, hands on own shins, bedsheet",
         "Acostada boca arriba": "lying on back",
         "Acostada de lado": "lying on side",
         "Arrodillada junto a la cama": "kneeling beside the bed",
