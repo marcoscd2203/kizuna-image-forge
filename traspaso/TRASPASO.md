@@ -1,10 +1,21 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.272: la conexión por internet no se reinicia sola
+## 0. Escena · 1.6.277
+
+Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.
+
+- 1.6.273–275 incorporaron 17 opciones personales, adaptaron «Acostada...» al vestuario y sumaron 12 vestidos cortos y 10 conjuntos de lencería. Los sorteos incluyen 12 y 19 diseños respectivamente.
+- 1.6.276–277 en `puente/escena.py` adelantan la postura, filtran acciones del traje y conservan instrucciones de piernas y pies. En tomas fotográficas se separan los gestos compatibles de la postura y la expresión predeterminadas.
+- Criterio del usuario: las opciones de Escena deben trabajar juntas. Al resolver conflictos conservar los detalles compatibles de cada selección. Ejemplo de regresión en `pruebas/test_pose_vestimenta.py`: Sentada + Bailarina flamenca + brazos cruzados + Seria + De perfil.
+- Verificación: 107 pruebas aprobadas, 1 omitida. Se comprobaron la presencia y el orden de la pose en 586 × 448 combinaciones de selectores, y prompts con las diez categorías activas. La matriz no equivale a renders ni cubre cada resultado de cada sorteo.
+
+Pendiente: validación visual con semilla fija.
+
+### Estado anterior
 
 - El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), instalada el 27/12 a las 18:25, sin publicar. APK 2.94 sin cambios.
 

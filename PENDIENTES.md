@@ -1,5 +1,11 @@
 # Pendientes de desarrollo
 
+## 27/12/2026 · Escena 1.6.277
+
+- [x] Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.
+- [x] Verificados los selectores de vestimenta y pose, y una escena con las diez categorías.
+- [ ] Validar visualmente con semilla fija, distintas LoRA y trajes largos, poses sentadas y acostadas. Comparar manos, pies, ropa, expresión y encuadre.
+
 ## 27-12-2026 · 1.6.272: la conexión por internet ya no se reinicia sola
 - [x] `Reparador._abre` probaba con el DNS de Windows, que en una PC con Tailscale da la dirección interna (el conector es `FunnelOnly` y ahí no atiende): 43 reinicios en un día, uno cada 21 minutos. Ahora pregunta afuera (1.1.1.1 y 8.8.8.8 por HTTPS) y entra por la IP pública; si no puede preguntar, no reinicia.
 - [ ] Comprobar que no vuelva a reiniciarse: `python -m puente.registro errores`.
