@@ -1,5 +1,9 @@
 # Pendientes de desarrollo
 
+## 27/12/2026 · Nueva compilación
+
+- [x] 1.6.279 instalada el 27/12/2026 en segundo plano. Recompilación de 1.6.278 con las mismas mejoras contra duplicados y viñetas, sin cambios de lógica. Código `abbd669` en `build/kif268`. Pasaron 30 pruebas. Queda pendiente la validación visual. Setup local sin publicar.
+
 ## 27/12/2026 · 1.6.278 instalada
 
 - [x] Filtro final de vistas repetidas y viñetas. Evitar un perfil automático con cámara vertical. Verificado el grafo de 161 fichas.

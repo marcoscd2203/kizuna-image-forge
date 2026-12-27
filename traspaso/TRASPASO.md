@@ -4,7 +4,11 @@ Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Composición única
+## 0. Nueva compilación
+
+1.6.279 instalada el 27/12/2026 en segundo plano. Recompilación de 1.6.278 con las mismas mejoras contra duplicados y viñetas, sin cambios de lógica. Código `abbd669` en `build/kif268`. Pasaron 30 pruebas. Queda pendiente la validación visual. Setup local sin publicar.
+
+### Composición única
 
 1.6.278 instalada en segundo plano el 27/12/2026. APK 2.94. Sin publicar en GitHub. Código `dcf607a`, rama `integracion/escena-1.6.273` en `build/kif268`.
 
