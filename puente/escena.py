@@ -1380,6 +1380,33 @@ def valid_scene(choices):
 PHOTO_POSE = "Posando para la foto"
 
 
+def _acostada_con_ropa(pose, outfit):
+    """Conservar el gesto de la pose con la prenda real del diseño sorteado."""
+    parts = split(pose)
+    posture = {"lying", "on_back", "legs_apart", "knees_up"}
+    defaults = {"looking_at_viewer", "open_mouth", "blush", "indoors", "bed", "soft_lighting"}
+    result = [part for part in parts if to_tag(part) in posture]
+    garment = re.search(r"\b(bodysuit|shorts|briefs|thong)\b", outfit.replace("_", " "), re.I)
+    if re.search(r"\blingerie\b", outfit.replace("_", " "), re.I):
+        # Reutilizar la acción original sin depender de los saltos de línea del catálogo.
+        active = False
+        for part in parts:
+            key = to_tag(part)
+            if key == "panty_pull":
+                active = True
+            if not active:
+                continue
+            if key in defaults or key == "skirt_lifted":
+                break
+            if key == "she_hand_pulling_panties":
+                part = part.removeprefix("she ")
+            if garment:
+                part = re.sub(r"\b(?:panty|panties|underwear)\b", garment.group().lower(), part)
+            result.append(part)
+    result.extend(part for part in parts if to_tag(part) in defaults)
+    return ", ".join(result)
+
+
 def scene_tags(choices, rng=None, routine=(), figure=()):
     if not valid_scene(choices):
         raise ValueError("Opción de escena inválida.")
@@ -1412,13 +1439,9 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
         # Las escenas de baño conservan su prompt personalizado como base para la toma sorteada.
         if rng is not None and key == "fondo" and choice in SCENE_SHOTS:
             tags[key] = f"{tags[key]}, {rng.choice(SCENE_SHOTS[choice])}"
-    # La pose importada trae un atuendo y acciones que presuponen prendas concretas.
-    # Con vestuario elegido, la pose solo aporta postura, expresión y entorno.
     if (choices.get("pose") == "Acostada..." and "pose" in tags and "ropa" in tags
             and "Acostada..." not in CUSTOM_STATE["data"].get("pose", {})):
-        keep = {"lying", "on_back", "legs_apart", "knees_up", "looking_at_viewer",
-                "open_mouth", "blush", "indoors", "bed", "soft_lighting"}
-        tags["pose"] = ", ".join(part for part in split(tags["pose"]) if to_tag(part) in keep)
+        tags["pose"] = _acostada_con_ropa(tags["pose"], tags["ropa"])
     return tags
 
 
