@@ -1374,6 +1374,13 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
         # Las escenas de baño conservan su prompt personalizado como base para la toma sorteada.
         if rng is not None and key == "fondo" and choice in SCENE_SHOTS:
             tags[key] = f"{tags[key]}, {rng.choice(SCENE_SHOTS[choice])}"
+    # La pose importada trae un atuendo y acciones que presuponen prendas concretas.
+    # Con vestuario elegido, la pose solo aporta postura, expresión y entorno.
+    if (choices.get("pose") == "Acostada..." and "pose" in tags and "ropa" in tags
+            and "Acostada..." not in CUSTOM_STATE["data"].get("pose", {})):
+        keep = {"lying", "on_back", "legs_apart", "knees_up", "looking_at_viewer",
+                "open_mouth", "blush", "indoors", "bed", "soft_lighting"}
+        tags["pose"] = ", ".join(part for part in split(tags["pose"]) if to_tag(part) in keep)
     return tags
 
 
