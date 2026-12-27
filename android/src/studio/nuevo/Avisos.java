@@ -40,7 +40,7 @@ final class Avisos {
 
     static boolean activo(Context context, String clave) {
         SharedPreferences prefs = ajustes(context);
-        boolean predeterminado = !"segundo_plano".equals(clave) && !"por_pc".equals(clave);
+        boolean predeterminado = !"segundo_plano".equals(clave);
         return prefs.getBoolean(clave, predeterminado);
     }
 

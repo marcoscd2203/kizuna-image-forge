@@ -60,8 +60,7 @@ final class PantallaAjustes {
     private final FrameLayout actProgreso;
     private final View actBarra;
     private final TextView actInstalar, actPermisoBoton, actLimites;
-    private final CheckBox actAutomatica, actPorPc;
-    private final TextView actVincular;
+    private final CheckBox actAutomatica;
     private boolean pintandoAvisos;
     private final TextView limpiezaEstado, limpiezaLibre, limpiezaAlerta, limpiezaLimpiar, limpiezaAnalizar;
     private final CheckBox limpiezaAvisar, limpiezaAuto;
@@ -430,23 +429,6 @@ final class PantallaAjustes {
         t.addView(Estilo.nota(c, "Para que se actualice con la app cerrada: el primer toque quita el límite de batería; el segundo abre el «inicio automático» de tu marca, donde hay que activar Kizuna Image Forge."), Estilo.arriba(c, 6));
         t.addView(Estilo.nota(c, "Con el permiso, cada versión nueva que publique la PC se descarga, se verifica y se instala sola cuando no estás usando la app. Después te avisa y sigue en segundo plano. Si el teléfono no lo permite, se abre el instalador para tocar «Actualizar»."), Estilo.arriba(c, 8));
 
-        actPorPc = Estilo.interruptor(c, "Instalar desde la PC (Xiaomi, Redmi y POCO)", false);
-        actPorPc.setTag("por_pc");
-        actPorPc.setOnCheckedChangeListener((x, si) -> {
-            guardarAviso("por_pc", si);
-            if (!pintandoAvisos) buscarActualizacion(false);
-        });
-        avisos.add(actPorPc);
-        t.addView(actPorPc, Estilo.arriba(c, 12));
-        actVincular = Estilo.secundarioChico(c, "Vincular con la PC");
-        actVincular.setVisibility(View.GONE);
-        actVincular.setOnClickListener(v -> {
-            JSONObject r = e.inicio.accionNativa("vincular_pc", null);
-            if (r.has("error")) e.tostada(r.optString("error"));
-        });
-        t.addView(actVincular, Estilo.margen(c, -2, -2, 8, 0));
-        t.addView(Estilo.nota(c, "Opcional, para teléfonos que no dejan que la app se actualice sola. Activá las Opciones de desarrollador, «Depuración inalámbrica» e «Instalar vía USB», y vinculá una vez. Con la depuración prendida, una PC que vincules puede manejar el teléfono: apagala si no la usás. Si está apagada, se pide un toque."), Estilo.arriba(c, 6));
-
         // Acerca de ----------------------------------------------------------------------------------------
         t = tarjeta(col, "Acerca de");
         versionPc = valor();
@@ -809,10 +791,7 @@ final class PantallaAjustes {
             actPermiso.setTextColor(permiso ? Estilo.OK : Estilo.ORO);
             actPermisoBoton.setVisibility(permiso ? View.GONE : View.VISIBLE);
             boolean sola = a.optBoolean("silenciosa");
-            boolean porPc = a.optBoolean("por_pc"), vinculado = a.optBoolean("por_pc_vinculado");
-            actVincular.setVisibility(porPc ? View.VISIBLE : View.GONE);
-            actVincular.setText(vinculado ? "Vincular otra vez" : "Vincular con la PC");
-            String textoSil = !sola && porPc && vinculado ? "La instala la PC, sin tocar nada" : sola ? "Se instala sola, sin tocar nada" : android.os.Build.VERSION.SDK_INT < 31
+            String textoSil = sola ? "Se instala sola, sin tocar nada" : android.os.Build.VERSION.SDK_INT < 31
                     ? "Este Android (anterior al 12) pide un toque en «Actualizar»" : "Este teléfono no deja instalar sin preguntar: pide un toque en «Actualizar»";
             if (!permiso) textoSil += ". Falta el permiso «Instalar apps desconocidas».";
             actSilenciosa.setText(textoSil);

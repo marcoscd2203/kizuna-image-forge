@@ -4,7 +4,11 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.270 + APK 2.92: solo Anima, sin WAI (instalada 17:15, sin subir ni publicar)
+## 0. Última: 27/12/2026 · 1.6.271 + APK 2.94: sin instalación por depuración inalámbrica
+
+- El actualizador de la APK volvió a ser el de la 2.87. La depuración inalámbrica (1.6.260) salió entera por pedido del usuario: no volver a sumarla.
+
+### 1.6.270 + APK 2.92: solo Anima, sin WAI
 
 - **Rama con lo último: `claude/version-1.6.270`** (`build/kif268`). WAI / Illustrious y ControlNet Canny salieron de la PC y la APK. Las LoRA se entrenan solo para Anima. No volver a sumar WAI salvo que lo pida.
 - Las fichas ya no tienen `illustrious` ni `illustrious_ajuste` (estaban vacíos en las 161). `/api/controlnet` contesta vacío y `destino` es siempre `anima`, para las APK viejas.

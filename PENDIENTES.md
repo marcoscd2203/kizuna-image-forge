@@ -1,5 +1,9 @@
 # Pendientes de desarrollo
 
+## 27-12-2026 · 1.6.271 + APK 2.94: sin depuración inalámbrica (pedido del usuario)
+- [x] Fuera `PorPC.java`, `puente/instalar_adb.py`, `/api/movil/instalar` y el interruptor de Ajustes. `Actualizador.java` quedó idéntico al de la APK 2.87. No volver a sumarla.
+- [ ] Confirmar en el teléfono la 2.94: que aparezca el instalador y que Crear muestre los modelos.
+
 ## 27-12-2026 · 1.6.270 + APK 2.92: se quitó WAI (pedido del usuario)
 - [x] La APK 2.91 dejaba Crear sin modelos: `cargarModelos` esperaba tres respuestas y, sin ControlNet, llegan dos. Corregido en la 2.92, con prueba.
 - [x] Fuera de la app WAI / Illustrious y ControlNet Canny (no funciona con Anima): Crear, fichas, Personaje express, Ajustes, Entrenar, galería, visor y APK. `pruebas/test_solo_anima.py`.
@@ -75,7 +79,6 @@
 - **Hecho e instalado en la 1.6.261:** `entrenador/onnx_placa.py` corre CCIP, el etiquetador y el separador en la placa si está libre; con un entrenamiento, vuelve al procesador. Buscador de escenas con descargas adelantadas: 40 escenas en 15 s (la versión vieja no llegó en 80) y las 22 elegidas idénticas byte por byte. Suite: 317 pasaron.
 - **APK 2.90 entregada a los teléfonos (26-12, 20:15), probada en teléfono virtual.** Quieta en pantalla: 2.080 → 20 ms de procesador en 8 s (el logo se redibujaba siempre). Oculta: 60 → 51 MB. Bitmaps HARDWARE probados y descartados (52 contra 39 MB en Personajes). Medir: `build/emu_prep.sh`, `emu_medir.sh`, `emu_fino.sh`, con `-gpu guest` (con swiftshader se cae). El AVD `redsos` es de otro proyecto: no tocarlo.
 - **Karuizawa Kei lista** (CCIP 0,023; ropa 100 %; detalles 94 %; proporción +3 %). El color del traje dio 13,1 (límite 6,2) en los dos intentos: la muestra es a contraluz; revisar que la medida no castigue la luz de la escena, porque costó un segundo intento entero.
-- La instalación por depuración inalámbrica queda opcional y sin más trabajo, por decisión del usuario (funcionó en el 24116RACCG; el 24095PCADG no aparece en la red).
 - **Osaka Shizuku (CCIP 0,018) y Ani (0,037) listas**, fichas corregidas a mano. Ani había tomado datos de Eren Yeager (AniList): arreglado en `es_el_mismo` (medidas.py). Sus descripciones decían `small_breasts` por eso; corregidas, sin reentrenar.
 - **Ani y Yuki (Animates) NO quedaron fieles (el usuario lo vio en Ani): reentrenar las dos** con la carpeta curada, por /api/entrenar/iniciar con `preparado` (pedirlas por nombre vuelve a bajar lo apartado). Fuentes oficiales: x.com/AniAnimates, x.com/YukiAnimates y las capturas de App Store y Google Play de Animates (Animation Inc). El CCIP bajo no alcanza: mirar siempre la muestra contra la lámina.
 - FALTA: al reentrenar, la ficha de Shizuku conservó un uniforme incompleto (sin saco ni moño) aunque el diseño aprendido los tenía: completar la ropa si no contradice.
@@ -122,7 +125,6 @@ El detalle de cada versión y lo hecho antes está en [traspaso/HISTORIAL.md](tr
 - [x] Pedido del usuario: no perder ni el personaje ni la vestimenta. `que_pierde`: al reentrenar, la nueva no se queda si empeora el parecido, las prendas, los colores, los detalles o las proporciones, aunque el puntaje junto sea mejor.
 - [x] Calibración agrupada medida entera: muestra y retrato idénticos, 77 → 72 s. **Mirar `entrenando.json` durante toda la medición**: el 26-12 chocó con el arranque de Yuki y lo demoró unos dos minutos.
 - [ ] Completar las fichas viejas sin personalidad o rutina (`build/perf3.py`, de a una: Fandom frena si se pide mucho seguido). Yuki (Animates) no: «Yuki» trae a otra.
-- [ ] El usuario vincula los dos Xiaomi; después mandar una 2.89 de prueba y leer `act_por-pc…` en `datos\\puente.log`. Sin confirmar: que HyperOS no pida confirmar la instalación por ADB.
 - [x] `act_actualizada` funciona: el 24116RACCG lo mandó con la 2.87 (18:01:35).
 
 ## 1.6.259 + APK 2.85 (26-12-2026): sin dibujos cabezones, preparación más liviana y la app se actualiza sola; instalada (17:55), sin publicar

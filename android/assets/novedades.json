@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.94",
+   "codigo": 294,
+   "fecha": "27-12-2026",
+   "cambios": [
+    {
+     "titulo": "El actualizador, como estaba",
+     "detalle": "Se quitó «Instalar desde la PC» por depuración inalámbrica: demoraba el instalador y a veces no aparecía. Ahora se abre apenas termina la descarga."
+    }
+   ]
+  },
+  {
    "version": "2.92",
    "codigo": 292,
    "fecha": "27-12-2026",

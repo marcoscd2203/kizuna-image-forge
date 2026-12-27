@@ -73,7 +73,7 @@ final class Actualizador {
         new Thread(() -> revisar(app, false), "revision-actualizacion").start();
     }
 
-    static void anotarMotivo(Context context, String motivo) {
+    private static void anotarMotivo(Context context, String motivo) {
         Avisos.ajustes(context).edit().putString("actualizacion_motivo", motivo).apply();
     }
 
@@ -142,11 +142,9 @@ final class Actualizador {
     private static boolean entregar(Context context, Progreso progreso, boolean aMano) throws IOException {
         File archivo = new File(new File(context.getCacheDir(), Archivos.CARPETA), APK);
         if (!archivo.isFile()) return false;
-        if (Silenciosa.enCurso() || PorPC.enCurso()) return true;
+        if (Silenciosa.enCurso()) return true;
         boolean generando = pcGenerando && Avisos.activo(context, "segundo_plano");
-        // La opción de instalar desde la PC reemplaza a la silenciosa solo donde el teléfono no la deja.
-        boolean porPC = PorPC.activa(context) && !Silenciosa.disponible(context);
-        String camino = Silenciosa.camino(porPC ? 31 : Build.VERSION.SDK_INT, !porPC && Silenciosa.rechazada(context), aMano, Inicio.visible, generando);
+        String camino = Silenciosa.camino(Build.VERSION.SDK_INT, Silenciosa.rechazada(context), aMano, Inicio.visible, generando);
         esperaSola = Silenciosa.ESPERA.equals(camino);
         if (esperaSola) {
             registrar(context, "espera");
@@ -156,10 +154,6 @@ final class Actualizador {
         if (Silenciosa.SOLA.equals(camino)) {
             avisar(progreso, "silenciosa", 100);
             mirando = progreso;
-            if (porPC) {
-                PorPC.instalar(context);
-                return true;
-            }
             try {
                 Silenciosa.instalar(context, archivo);
                 return true;
@@ -182,11 +176,6 @@ final class Actualizador {
     }
 
     static void pasarAUnToque(Context context) {
-        if (PorPC.activa(context)) PorPC.instalar(context);
-        else unToque(context);
-    }
-
-    static void unToque(Context context) {
         Progreso quien = mirando;
         mirando = null;
         enviadoEn = System.currentTimeMillis();
@@ -261,7 +250,6 @@ final class Actualizador {
                 .put("instalando", instalando || enviada(codigo)).put("permiso", permiso(context))
                 .put("sin_limites", SegundoPlano.sinLimites(context))
                 .put("silenciosa", Silenciosa.disponible(context))
-                .put("por_pc", Avisos.activo(context, "por_pc")).put("por_pc_vinculado", PorPC.vinculado(context))
                 .put("automatica", Avisos.activo(context, "instalacion_automatica"))
                 .put("motivo", Avisos.ajustes(context).getString("actualizacion_motivo", ""));
     }
@@ -311,7 +299,7 @@ final class Actualizador {
 
     /** Verificada y entregada al instalador de Android, pero sigue la versión vieja: falta abrirlo o tocar «Actualizar». */
     static boolean faltaElToque(Context context) {
-        return !instalando && !Silenciosa.enCurso() && !PorPC.enCurso() && !pcGenerando && codigoEnviado > codigoActual(context)
+        return !instalando && !Silenciosa.enCurso() && !pcGenerando && codigoEnviado > codigoActual(context)
                 && new File(new File(context.getCacheDir(), Archivos.CARPETA), APK).isFile();
     }
 
