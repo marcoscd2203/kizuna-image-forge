@@ -1105,6 +1105,19 @@ def indoor_scene(choices):
     return bool(text and INDOOR.search(text) and not OUTDOOR.search(text))
 
 
+ESTIRAMIENTOS_CAMA = {
+    "Acostada en la cama con las piernas abiertas hacia arriba",
+    "Acostada en la cama sosteniendo las piernas elevadas en V",
+    "Acostada en la cama con rodillas en V y pies apoyados en el colchón",
+}
+CAMARAS_CAMA = {"Cuerpo completo desde arriba", "Cuerpo completo en tres cuartos"}
+CONTEXTOS_CAMA = {"Descansando", "Día de lluvia en casa", "Mañana tranquila con desayuno", "Navidad en casa"}
+
+
+def estiramiento_cama(nombre):
+    return nombre in ESTIRAMIENTOS_CAMA and _scene_text("pose", nombre) == BASE_OPTIONS["pose"].get(nombre)
+
+
 def resolve_random(choices, rng):
     """Reemplaza cada «Aleatorio» por una opción concreta, coherente con el fondo.
 
@@ -1116,15 +1129,20 @@ def resolve_random(choices, rng):
     choices = moved_camera(choices)
     out = dict(choices)
     if out.get("fondo") == RANDOM_ANY and RANDOM_POOL.get("fondo"):
-        out["fondo"] = rng.choice(RANDOM_POOL["fondo"])
+        fondos = RANDOM_POOL["fondo"]
+        if estiramiento_cama(out.get("pose")):
+            fondos = [n for n in fondos if cabe("on bed", _scene_text("fondo", n))] or fondos
+        out["fondo"] = rng.choice(fondos)
     # Resolver el grupo antes del clima y la luz para evaluar el lugar concreto una sola vez.
     grupo = out.get("fondo")
     disponibles = SCENE_OPTIONS["fondo"][1]
     if grupo in disponibles and grupo not in CUSTOM_STATE["data"].get("fondo", {}):
         lugares = [n for n in RANDOM_CHOICES.get(grupo, ()) if n in disponibles]
         if lugares:
+            if estiramiento_cama(out.get("pose")):
+                lugares = [n for n in lugares if cabe("on bed", _scene_text("fondo", n))] or lugares
             out["fondo"] = rng.choice(lugares)
-    indoor = indoor_scene(out)
+    indoor = indoor_scene(out) or estiramiento_cama(out.get("pose"))
     # La cámara va al final: depende de la pose y el contexto ya sorteados
     for key in sorted(choices, key=lambda k: k == "camara"):
         if key == "fondo" or choices[key] != RANDOM_ANY or not RANDOM_POOL.get(key):
@@ -1134,6 +1152,9 @@ def resolve_random(choices, rng):
             pool = [name for name in pool if not OUTDOOR.search(_scene_text(key, name))] or pool
         if key == "pose":   # sin «al borde de la cama» en una cafetería
             pool = [name for name in pool if cabe(_scene_text(key, name), _scene_text("fondo", out.get("fondo")))] or pool
+        if estiramiento_cama(out.get("pose")) and key in ("camara", "contexto"):
+            compatibles = CAMARAS_CAMA if key == "camara" else CONTEXTOS_CAMA
+            pool = [n for n in pool if n in compatibles] or pool
         if key == "camara":
             pool = [name for name in pool if not PROP_SHOT.search(_scene_text(key, name))] or pool
             if _faces_camera(out):
@@ -1493,7 +1514,12 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 bed_angle = (view, tags)
                 break
     selected = {key: value if (key, choices.get(key)) in VERBATIM else to_danbooru(value, family) for key, value in raw.items()}
-    if "clima" in selected and indoor_scene(choices) and OUTDOOR.search(_scene_text("clima", choices.get("clima"))):
+    en_cama = estiramiento_cama(pose_name)
+    if en_cama and "fondo" in selected and choices.get("fondo") not in CUSTOM_STATE["data"].get("fondo", {}):
+        lugar_cama = raw.get("fondo", "")
+        if not cabe("on bed", lugar_cama) and floor_surface(lugar_cama) and not indoor_scene(choices):
+            selected["fondo"] = "bedroom, view through a panoramic window of " + selected["fondo"]
+    if "clima" in selected and (indoor_scene(choices) or en_cama) and OUTDOOR.search(_scene_text("clima", choices.get("clima"))):
         selected["clima"] = f"{selected['clima']}, {THROUGH_WINDOW}"
     if "clima" in selected and "ropa" in selected:
         # La estación del Clima manda sobre la de la vestimenta: «winter» del uniforme de invierno con «Verano»
@@ -1540,10 +1566,13 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 gone |= {to_tag(phrase) for phrase in phrases}
         selected[key] = ", ".join(part for part in split(selected[key]) if to_tag(part) not in gone)
     # En el estiramiento la postura de manos es un valor por defecto, no una orden contra lo escrito.
-    if pose_name == "Acostada en la cama con las piernas abiertas hacia arriba" and "pose" in selected:
+    if en_cama and "pose" in selected:
         gesto = re.compile(r"(?:^|_)(?:hands?|arms?|palms?|holding|waving|reaching|manos?|brazos?)(?:_|$)")
-        if any(gesto.search(t) for t in user):
-            defaults = {"arms_at_sides", "both_hands_resting_flat_on_the_mattress_beside_the_body", "palms_down"}
+        if any(gesto.search(t) for t in user | tag_set(selected.get("contexto", ""))):
+            defaults = {"arms_at_sides", "both_hands_resting_flat_on_the_mattress_beside_the_body", "palms_down",
+                        "hands_on_own_thighs", "hands_on_own_knees", "elbows_bent", "holding",
+                        "each_hand_supporting_the_same_side_thigh_just_above_the_knee",
+                        "each_hand_holding_the_same_side_knee"}
             selected["pose"] = ", ".join(t for t in split(selected["pose"]) if to_tag(t) not in defaults)
     if rear_bed and user & REAR_BED_CLASH:
         # Escribiste otra postura en Crear («sitting», «standing»…): manda lo escrito y la pose en cuatro sale.
@@ -1905,6 +1934,10 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     if lora_bias and ("fondo" in selected or "contexto" in selected):
         negative_tags += [f"({tag}:{SPRITE_WEIGHT})" for tag in lora_bias
                           if to_tag(tag) not in {*map(to_tag, negative_tags), *asked}]
+    if en_cama and tag_set(selected.get("pose", "")) & {"hands_on_own_thighs", "hands_on_own_knees"}:
+        have = {to_tag(tag) for tag in negative_tags} | asked
+        negative_tags += [tag for tag in ("holding feet", "grabbing ankles", "hands on shins")
+                          if to_tag(tag) not in have]
     for key, name in choices.items():  # negativo propio de la opción elegida («Masturbing»), tal cual
         if (key, name) in OPTION_NEGATIVE:
             have = {to_tag(tag) for tag in negative_tags}

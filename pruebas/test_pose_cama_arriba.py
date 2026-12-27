@@ -37,8 +37,28 @@ class PoseCama(unittest.TestCase):
             for pose in (alta, baja):
                 op = dict(pose=pose, fondo="Habitación", camara="Cuerpo completo de perfil")
                 p, n = escena.condition_scene("1girl, solo, adult", "", op, 193744, family=familia)
-                for tag in ("on bed", "on back", "hands on own shins"):
+                for tag in ("on bed", "on back", "hands on own knees" if pose==baja else "hands on own thighs"):
                     self.assertIn(tag,p)
                 self.assertEqual("legs up" in p, pose==alta)
+                self.assertIn("holding feet", n)
+                self.assertIn("grabbing ankles", n)
                 self.assertEqual("feet flat on the mattress" in p, pose==baja)
                 self.assertNotIn("arms at sides",p)
+
+    def test_sorteo_y_elecciones(self):
+        import random
+        for n in escena.ESTIRAMIENTOS_CAMA:
+            azar = escena.RANDOM_ANY
+            op = dict(pose=n, fondo=azar, camara=azar, contexto=azar)
+            for i in range(30):
+                res = escena.resolve_random(op, random.Random(i))
+                self.assertIn(res["camara"], escena.CAMARAS_CAMA)
+                self.assertIn(res["contexto"], escena.CONTEXTOS_CAMA)
+                self.assertTrue(escena.cabe("on bed", escena._scene_text("fondo", res["fondo"])))
+            op = dict(pose=n, fondo="Playa", camara="Cuerpo completo de perfil", ropa="Pijama")
+            self.assertEqual(op, escena.resolve_random(op, random.Random(1)))
+            ficha = "1girl, solo, adult"
+            p,_ = escena.condition_scene(ficha+", waving", "",op,42,character_text=ficha)
+            for tag in ("on bed","window","beach","profile","pajamas","waving"):
+                self.assertIn(tag,p)
+            self.assertNotIn("hands on own",p)
