@@ -3733,7 +3733,8 @@ def _generar_muestra(o, destino):
         lora = comfy.utils.load_torch_file(str(o.salida), safe_load=True)
         clip = clip or nodes.CLIPLoader().load_clip("qwen_3_06b_base.safetensors")[0]
         positivos = [nodes.CLIPTextEncode().encode(clip, para_modelo(o, prompt_muestra(o, e), True))[0] for e in ESCENAS]
-        negativo = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (NEGATIVO, negativo_cuerpo(o.etiquetas))))))[0]
+        negativo = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (NEGATIVO, negativo_cuerpo(o.etiquetas),
+            "multiple_views, 2girls, multiple_girls" if getattr(o, "con_pintor", None) else "")))))[0]
         positivo_retrato = nodes.CLIPTextEncode().encode(clip, para_modelo(o, prompt_retrato(o), True))[0]
         negativo_retrato = nodes.CLIPTextEncode().encode(clip, para_anima(", ".join(filter(None, (
             NEGATIVO, NEGATIVO_RETRATO, negativo_cuerpo(o.etiquetas))))))[0]

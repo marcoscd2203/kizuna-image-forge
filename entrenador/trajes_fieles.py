@@ -11,6 +11,9 @@ import re
 from pathlib import Path
 
 CARPETA = "trajes-laminas"
+# la ficha no los toma (windows/entrenamiento.trajes_del_anime): pintarlos gastaba dos de los seis lugares con Ayumu
+FUERA = re.compile(r"bikini|swimsuit|bra$|panties|underwear|lingerie")
+NO_ES = re.compile(r"^holding_|_ball$")   # «holding_ball» pasaba por prenda
 MAXIMO = 6            # trajes que se pintan: unos 5 segundos cada uno
 CLARO = 0.5           # certeza para dar una prenda de la lámina por segura
 SUMAR = 0.6           # y para agregarla a la ficha
@@ -36,7 +39,7 @@ def leer(carpeta):
     for linea in lineas:
         titulo, _, tags = linea.partition(":")
         archivo = carpeta / CARPETA / str(indice.get(titulo.strip()) or "-")
-        if archivo.is_file() and tags.strip():
+        if archivo.is_file() and tags.strip() and not any(FUERA.search(_clave(t)) for t in tags.split(",")):
             salida[titulo.strip()] = (archivo, [_clave(t) for t in tags.split(",") if t.strip()])
     return dict(list(salida.items())[:MAXIMO])
 
@@ -51,7 +54,7 @@ def completar(tags, lamina, es_prenda, color):
         return t[len(c) + 1:] if c and t.startswith(c + "_") else t
     con_color = {base(t) for t in tags if color(t)}
     for t, p in sorted(lamina.items(), key=lambda x: -x[1]):
-        if p < SUMAR or t in tags or not es_prenda(t):
+        if p < SUMAR or t in tags or NO_ES.search(t) or not es_prenda(t):
             continue
         if color(t):
             if base(t) in con_color:
@@ -65,16 +68,18 @@ def completar(tags, lamina, es_prenda, color):
 
 def comparar(lamina, pintada, es_prenda):
     """(parte de las prendas claras de la lámina que se ven en la imagen, las que faltan)."""
-    pedidas = [t for t, p in lamina.items() if p >= CLARO and es_prenda(t)]
+    pedidas = [t for t, p in lamina.items() if p >= CLARO and es_prenda(t) and not NO_ES.search(t)]
     if len(pedidas) < 2:
         return None, []
     faltan = sorted((t for t in pedidas if pintada.get(t, 0) < VISTO), key=lambda t: -lamina[t])
     return round(1 - len(faltan) / len(pedidas), 2), faltan
 
 
-def con_peso(tags, faltan):
-    """Las que faltan, reforzadas; la que no estaba en la lista entra también."""
-    faltan = faltan[:REFUERZOS]
+def con_peso(tags, faltan, color=lambda t: ""):
+    """Las que faltan, reforzadas; la que no estaba en la lista entra también, salvo que la prenda ya tenga su color: con
+    «red_socks» escrito no se suma ni «white_socks» ni «socks» a secas."""
+    prendas = {t[len(color(t)) + 1:] for t in tags if color(t)}
+    faltan = [t for t in faltan if t in tags or (t[len(color(t)) + 1:] if color(t) else t) not in prendas][:REFUERZOS]
     return [f"({t}:{PESO})" if t in faltan else t for t in tags] + [f"({t}:{PESO})" for t in faltan if t not in tags]
 
 
@@ -85,7 +90,7 @@ def revisar(trajes, mirar, pintar, es_prenda, color, avisar=print):
     listas = {n: completar(tags, laminas[n], es_prenda, color) for n, (_, tags) in trajes.items()}
     imagenes = dict(zip(listas, pintar(list(listas.items()))))
     medidas = {n: comparar(laminas[n], mirar(imagenes[n]), es_prenda) for n in listas}
-    flojos = {n: con_peso(listas[n], faltan) for n, (cubre, faltan) in medidas.items() if cubre is not None and cubre < FIEL}
+    flojos = {n: con_peso(listas[n], faltan, color) for n, (cubre, faltan) in medidas.items() if cubre is not None and cubre < FIEL}
     if flojos:
         avisar(f"Trajes que no salen como en su lámina: {', '.join(flojos)}. Se prueba con más peso en lo que falta.")
         for (nombre, tags), pixeles in zip(flojos.items(), pintar(list(flojos.items()))):

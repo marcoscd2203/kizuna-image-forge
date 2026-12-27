@@ -70,3 +70,10 @@ def test_objetivos():
     assert [n for n, bien in revision.items() if bien is False] == ["traje original fiel", "trajes alternativos completos", "trajes alternativos fieles",
                                                                     "proporciones"]
     assert revision["expresiones"] and revision["fidelidad del personaje"] and revision["deja cambiar la ropa"] is None
+
+
+def test_no_contradice_el_color_ni_toma_objetos():
+    assert t.con_peso(["red_socks", "dress"], ["white_socks", "socks", "dress", "white_apron"], color) \
+        == ["red_socks", "(dress:1.2)", "(white_apron:1.2)"]
+    assert t.comparar({"holding_ball": 0.9, "black_dress": 0.9, "red_shoes": 0.9}, {"black_dress": 0.9, "red_shoes": 0.9},
+                      lambda x: True) == (1.0, [])
