@@ -15,19 +15,26 @@ manejar manejando|esperar esperando|escuchar escuchando|jugar jugando|tocar toca
 sostener sosteniendo|estirar estirando|sonreir sonriendo|reir riendo|pensar pensando|guiñar guiñando|susurrar susurrando
 lavar lavando|barrer barriendo|regar regando|peinar peinando|patinar patinando|meditar meditando|festejar festejando
 trepar trepando|flotar flotando|posar posando|temblar temblando|soplar soplando|levantar levantando|tapar tapando|atar atando|fumar fumando|estornudar estornudando|apuntar apuntando
-disparar disparando|acariciar acariciando|gatear gateando|maquillar maquillando""".replace("\n", "|").split("|"):
+disparar disparando|acariciar acariciando|gatear gateando|maquillar maquillando
+tirar tirando|lanzar lanzando|colgar colgando|arreglar arreglando|acomodar acomodando|abrir abriendo|cerrar cerrando|subir subiendo|bajar bajando
+buscar buscando|cortar cortando|servir sirviendo|girar girando|esconder escondiendo|espiar espiando|empujar empujando|tropezar tropezando
+caer cayendo|mostrar mostrando|morder mordiendo|secar secando|comprar comprando|coser cosiendo|tejer tejiendo|planchar planchando
+pescar pescando|remar remando|surfear surfeando|bucear buceando|escalar escalando|aplaudir aplaudiendo|oler oliendo|ofrecer ofreciendo""".replace("\n", "|").split("|"):
     _infinitivo, _gerundio = _fila.split()
     VERBOS[_infinitivo.replace("ñ", "n")] = _gerundio.replace("ñ", "n")
 IRREGULARES = {
     "leyendo": "lee lea leela", "durmiendo": "duerme duerma dormi dormite", "volando": "vuela vuele", "jugando": "juega juegue",
-    "sosteniendo": "sostiene sostenga sostene", "sonriendo": "sonrie sonria sonrei", "riendo": "rie ria",
+    "tirando": "tirandole", "colgando": "cuelgue", "sirviendo": "sirve sirva", "cayendo": "cae caiga caigan", "mostrando": "muestre",
+    "mordiendo": "muerde muerda", "oliendo": "huele huela", "ofreciendo": "ofrezca", "cerrando": "cierra", "tropezando": "tropieza tropiece",
+    "subida": "subite subila subirse", "sosteniendo": "sostiene sostenga sostene", "sonriendo": "sonrie sonria sonrei", "riendo": "rie ria",
     "pensando": "piensa piense", "regando": "riega riegue", "temblando": "tiembla tiemble", "rezando": "reza rece",
     "tomando": "tomate", "abrazando": "abrace", "bostezando": "bostece", "tocando": "toque", "sentada": "siente sentate sentala sentarse sentar",
     "acostada": "acueste acuesta acostate acostala acostarse acostar", "arrodillada": "arrodille arrodilla arrodillate arrodillarse",
     "parada": "pare parate parala pararse", "apoyada": "apoye apoya apoyate apoyarse"}
 # Sustantivos o palabras de otra cosa: «la cocina», «nada de gente», «un beso», «toque», «pinta»
 NO_VERBO = {"nada", "cocina", "cocine", "toque", "pare", "para", "espera", "pinta", "pinte", "tome", "pose", "rio", "ria", "siente",
-            "come", "leo", "saludo", "salta"}
+            "come", "leo", "saludo", "salta", "tira", "tire", "tiras", "cuelga", "corta", "corte", "cortar", "seca", "seque", "cierre", "baje", "baja", "sube", "caen", "compra",
+            "busca", "muestra", "gire", "pesca", "rema", "reme", "arregle", "lanza", "abre", "bajan"}
 PEGADO = re.compile(r"^(.{2,}(?:ando|iendo|yendo))(?:mel|sel|tel)?(?:se|me|te|le|les|la|las|lo|los|nos|a|o)$")
 PEGADOS = ("mela", "melo", "sela", "selo", "la", "lo", "las", "los", "le", "les", "se", "me", "nos", "te")
 FORMAS = {}
@@ -100,11 +107,37 @@ def _errata(palabra, conocidas):
     return halladas.pop() if len(halladas) == 1 else palabra
 
 
+# Nexos que no dibujan nada y cortaban la lectura: «al lado de una fuente» es «una fuente»
+NEXOS = tuple(sorted((n.split() for n in ("al lado de", "al lado del", "arriba de", "arriba del", "encima de", "encima del", "cerca de", "cerca del",
+    "adentro de", "adentro del", "dentro de", "dentro del", "en medio de", "en el medio de", "en medio del", "en el medio del", "enfrente de",
+    "enfrente del", "frente a", "frente al", "cara de", "con cara de", "un dia de", "rodeada de", "rodeado de", "rodeada por", "junto a",
+    "junto al", "en el cordon de", "al borde de", "al borde del", "en el borde de", "iluminada por", "vestida con", "vestida de", "disfrazada de", "un monton de", "un poco de",
+    "como si estuviera", "algo de", "un par de", "una especie de")), key=len, reverse=True))
+DIMINUTIVO = re.compile(r"^(.{2,}?)(?:e?c)?(it[oa]s?)$")
+
+
+def _chico(palabra, lexico):
+    """«velitas» → «velas», «florcita» → «flor», «vestidito» → «vestido». Lo que no se reconoce queda igual."""
+    m = DIMINUTIVO.match(palabra)
+    if not m:
+        return palabra
+    raiz, fin = m[1], m[2]
+    raices = [raiz] + ([raiz[:-2] + "c", raiz[:-2] + "g"] if raiz.endswith(("qu", "gu")) else [raiz[:-1] + "z"] if raiz.endswith("c") else [])
+    plural = "s" if fin.endswith("s") else ""
+    for r in raices:
+        for candidata in (r + fin[2] + plural, r + plural, r + "e" + plural, r + "es" * bool(plural), r + fin[2], r,
+                          r + ("a" if fin[2] == "o" else "o") + plural):
+            if len(candidata) > 2 and candidata in lexico:
+                return candidata
+    return palabra
+
+
 def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
     """[(sin tildes, original)] → lo mismo con las órdenes y los verbos en la forma que entiende el refinador."""
     # «atándose» → «atando»: suelto lo entienden el diccionario y el traductor; «mirándome» lo resuelve FORMAS
     pares = [(PEGADO.match(p)[1],) * 2 if PEGADO.match(p) and p not in FORMAS and p not in lexico else (p, o) for p, o in pares]
     pares = [(CORTOS.get(p, p), o if p not in CORTOS else CORTOS[p]) for p, o in pares]
+    pares = [(_chico(p, lexico), o) if p not in lexico and p not in FORMAS and o.casefold() not in nombres and o.islower() else (p, o) for p, o in pares]
     palabras = [p for p, _ in pares]
     fuera, i = [], 0
 
@@ -121,10 +154,21 @@ def normalizar(pares, lexico, conocidas=frozenset(), nombres=frozenset()):
     while i < len(palabras):
         p, original = pares[i]
         sigue = palabras[i + 1] if i + 1 < len(palabras) else ""
+        gerundio = FORMAS.get(p)
+        if gerundio and gerundio != p and not frase(i):   # «que se tape la cara» es «tapando la cara», entera
+            resto = palabras[i + 1:i + 8]
+            if any(" ".join([gerundio, *resto[:n]]) in lexico for n in range(len(resto), 0, -1)) and not (
+                    i and palabras[i - 1] in ("no", "sin") or i > 1 and palabras[i - 2] == "no"):
+                palabras[i], pares[i] = gerundio, (gerundio, gerundio)
         if frase(i):   # una frase del diccionario queda entera: «mirando por la ventana», «sin zapatos»
             n = next(n for n in range(min(8, len(palabras) - i), 1, -1) if " ".join(palabras[i:i + n]) in lexico)
             fuera.extend(pares[i:i + n])
             i += n
+            continue
+        nexo = next((n for n in NEXOS if palabras[i:i + len(n)] == n and i + len(n) < len(palabras)
+                     and not (n[0] == "cara" and i and palabras[i - 1] in ("la", "su"))), None)
+        if nexo:
+            i += len(nexo)
             continue
         if p == "no" and sigue in ("quiero", "quisiera"):   # «no quiero que tenga anteojos» → «que no tenga anteojos»
             i += 2 + (palabras[i + 2:i + 3] == ["que"])
@@ -265,10 +309,217 @@ manos atras de la espalda|manos detras de la espalda|manos en la espalda|manos a
 manos en los bolsillos|manos en el bolsillo ; pose ; hands in pockets
 brazos en jarra|manos en la cintura ; pose ; hands on own hips
 agarrando la pollera|levantando la punta de la pollera ; pose ; skirt hold
+tirando ; pose ; throwing
+lanzando ; pose ; throwing
+colgando ; pose ; hanging
+piernas colgando|las piernas colgando|pies colgando|los pies colgando ; pose ; dangling legs
+arreglando el pelo|acomodando el pelo|arreglandose el pelo|acomodandose el pelo ; pose ; adjusting hair, hand in own hair
+acomodando los anteojos|arreglando los anteojos|acomodandose los anteojos ; pose ; adjusting eyewear, glasses
+acomodando la ropa|arreglando la ropa ; pose ; adjusting clothes
+tapando el sol|tapando el sol con la mano|tapandose del sol con la mano|tapando del sol con la mano|tapandose del sol|tapando del sol|cubriendose del sol ; pose ; shading eyes, arm up, sunlight
+tapando los oidos|tapandose los oidos ; pose ; covering own ears
+manos juntas|las manos juntas|juntando las manos ; pose ; own hands together
+con las dos manos|las dos manos|con ambas manos|dos manos ; pose ; holding with both hands
+con una mano ; pose ; holding
+subida a un arbol|arriba de un arbol|sentada en un arbol|en la rama de un arbol|trepada a un arbol|trepando un arbol|trepando a un arbol ; pose ; tree, sitting in tree, branch
+subida|subiendo|subiendo la escalera|subiendo las escaleras ; pose ; climbing, stairs
+subiendo una montana|escalando una montana|escalando ; pose ; climbing, mountain, rock
+bajando la escalera|bajando las escaleras|bajando ; pose ; stairs, walking
+abriendo ; pose ; opening
+abriendo un regalo ; pose ; opening gift, gift, holding gift
+abriendo la ventana ; pose ; window, open window
+abriendo el paraguas ; pose ; holding umbrella, umbrella
+cerrando ; pose ; closing
+buscando|buscando algo ; pose ; looking around
+cortando ; pose ; cutting, knife
+cortando el pasto ; pose ; grass, lawn mower
+cortando verduras|cortando verdura|picando verdura ; pose ; cutting board, kitchen knife, vegetable, cooking
+sirviendo ; pose ; pouring
+sirviendo te|sirviendo cafe|sirviendo el te ; pose ; pouring, teapot, cup
+girando|dando vueltas ; pose ; spinning, floating hair
+escondiendo ; pose ; hiding
+espiando ; pose ; peeking out
+empujando ; pose ; pushing
+tropezando ; pose ; tripping, falling
+cayendo ; pose ; falling
+mostrando ; pose ; showing
+mostrando los musculos|sacando musculo ; pose ; flexing
+mostrando el celular ; pose ; holding phone, showing phone screen
+mordiendo ; cara ; biting
+mordiendo el labio|mordiendose el labio|mordiendo los labios ; cara ; biting own lip
+secando el pelo|secandose el pelo ; pose ; drying hair, towel
+secando ; pose ; towel
+comprando ; pose ; shopping
+cosiendo ; pose ; sewing, needle, thread
+pescando ; pose ; fishing, fishing rod
+remando ; pose ; rowboat, oar
+surfeando ; pose ; surfing, surfboard, waves
+buceando ; pose ; diving, underwater
+aplaudiendo ; pose ; clapping
+oliendo ; pose ; smelling
+oliendo una flor|oliendo flores ; pose ; smelling flower, holding flower
+ofreciendo|dandole un regalo ; pose ; offering, outstretched hand
+ramo|un ramo|ramo de flores|un ramo de flores|ramo de rosas ; pose ; bouquet, holding bouquet
+auriculares|unos auriculares|con auriculares ; ropa ; headphones
+por llorar|a punto de llorar ; cara ; tearing up, sad
+velas de una torta|soplando velas|soplando las velas|apagando las velas ; pose ; blowing, candle, birthday cake
+torta de cumpleanos|una torta de cumpleanos ; pose ; birthday cake, cake, candle
+soplando las velas de una torta de cumpleanos|soplando las velas de la torta ; pose ; blowing, candle, birthday cake
+cueva|en una cueva|caverna ; fondo ; cave
+cueva oscura|una cueva oscura ; fondo ; cave, dark
+oscura|oscuro|a oscuras ; luz ; dark
+edificio|un edificio ; fondo ; building
+terraza de un edificio|la terraza de un edificio ; fondo ; rooftop, building
+con la ciudad atras|la ciudad atras|la ciudad de fondo|ciudad de fondo ; fondo ; cityscape, city lights
+la playa atras|la playa de fondo ; fondo ; beach, ocean
+montanas atras|montanas de fondo|las montanas de fondo ; fondo ; mountain, mountainous horizon
+unas rojo|unas pintadas de rojo|las unas rojo|las unas pintadas de rojo ; cara ; red nails, nail polish
+unas rojas|unas pintadas de rojas|las unas rojas|las unas pintadas de rojas ; cara ; red nails, nail polish
+unas negro|unas pintadas de negro|las unas negro|las unas pintadas de negro ; cara ; black nails, nail polish
+unas negras|unas pintadas de negras|las unas negras|las unas pintadas de negras ; cara ; black nails, nail polish
+unas rosa|unas pintadas de rosa|las unas rosa|las unas pintadas de rosa ; cara ; pink nails, nail polish
+unas blanco|unas pintadas de blanco|las unas blanco|las unas pintadas de blanco ; cara ; white nails, nail polish
+unas blancas|unas pintadas de blancas|las unas blancas|las unas pintadas de blancas ; cara ; white nails, nail polish
+unas azul|unas pintadas de azul|las unas azul|las unas pintadas de azul ; cara ; blue nails, nail polish
+unas azules|unas pintadas de azules|las unas azules|las unas pintadas de azules ; cara ; blue nails, nail polish
+unas violeta|unas pintadas de violeta|las unas violeta|las unas pintadas de violeta ; cara ; purple nails, nail polish
+unas verde|unas pintadas de verde|las unas verde|las unas pintadas de verde ; cara ; green nails, nail polish
+unas verdes|unas pintadas de verdes|las unas verdes|las unas pintadas de verdes ; cara ; green nails, nail polish
+arriba de un caballo|montada a caballo|montando a caballo|arriba de un caballo blanco ; pose ; horseback riding, horse
+punos apretados|los punos apretados|apretando los punos ; pose ; clenched hands
+haciendo dedo ; pose ; hitchhiking, thumbs up, outstretched arm
+timbre|tocando el timbre ; pose ; pressing doorbell, doorbell, reaching
+agarrando el sombrero|sosteniendo el sombrero ; pose ; hand on headwear, hat
+enroscada en una frazada|envuelta en una frazada|envuelta en una manta|envuelta en una toalla ; pose ; wrapped in blanket, blanket
+lupa|una lupa ; pose ; magnifying glass, holding magnifying glass
+canasto|un canasto|canasta|una canasta ; pose ; basket, holding basket
+casco de astronauta|traje de astronauta|astronauta ; ropa ; spacesuit, space helmet
+espacio|en el espacio ; fondo ; space, starry sky, planet
+arriba de un muro|parada en un muro|parada arriba de un muro|subida a un muro|trepada a un muro ; pose ; standing on wall, outdoors
+sacudiendo la nieve del pelo|sacudiendose la nieve del pelo|sacudiendo el pelo|sacudiendose el pelo ; pose ; hands in own hair, snow on hair, snowflakes, messy hair
+probando un sombrero|probandose un sombrero|probando sombreros ; pose ; trying on clothes, hat, hand on headwear
+muro|un muro|paredon ; fondo ; stone wall
+mejillas infladas|las mejillas infladas|cachetes inflados|inflando los cachetes|inflando las mejillas ; cara ; puffed cheeks, pout
+equilibrio|haciendo equilibrio|equilibrio en una pierna|haciendo equilibrio en una pierna|en una pierna|parada en una pierna|en un pie ; pose ; standing on one leg, leg up, outstretched arms
+algodon de azucar|un algodon de azucar ; pose ; cotton candy
+manzana acaramelada ; pose ; candy apple
+calabaza|una calabaza|calabazas ; pose ; pumpkin, jack-o'-lantern
+en el agua|adentro del agua|en el agua hasta la cintura|agua hasta la cintura|con el agua hasta la cintura|metida en el agua ; fondo ; in water, water, wading
+agua ; fondo ; water
+unas pintadas|las unas pintadas|unas largas ; cara ; nail polish, fingernails
+mirando las unas|mirandose las unas ; pose ; looking at hand, fingernails
+corona de flores|una corona de flores|corona de rosas ; pelo ; flower wreath, head wreath
+corona|una corona ; pelo ; crown
+haciendo mimos|haciendole mimos|mimos|dandole mimos|mimando ; pose ; petting
+calle vacia|una calle vacia ; fondo ; street, no crowd
+paraguas transparente|un paraguas transparente ; pose ; transparent umbrella, transparent, holding umbrella
+cartas|jugando a las cartas|naipes ; pose ; playing card, holding card
+ajedrez|jugando al ajedrez ; pose ; chess piece, chessboard
+microfono|un microfono|microfono en la mano|un microfono en la mano ; pose ; microphone, holding microphone
+transpirada|transpirando|sudada|sudando|toda transpirada ; cara ; sweat
+amasando|amasando pan|amasando la masa ; pose ; dough, kneading, flour, bread
+baranda|en la baranda|barandilla ; fondo ; railing
+arbol de navidad|un arbol de navidad|arbol navideno ; fondo ; christmas tree, christmas
+muelle|en un muelle|en el muelle ; fondo ; pier, water
+casa japonesa|una casa japonesa|en una casa japonesa ; fondo ; east asian architecture, tatami, sliding doors
+sirviendo un te|sirviendo un cafe ; pose ; pouring, teapot, cup
+te|un te|taza de te|una taza de te ; pose ; tea, teacup, holding cup
+tostada|una tostada ; pose ; toast
+tostada en la boca|una tostada en la boca|con una tostada en la boca ; pose ; toast, food in mouth, mouth hold
+en la boca ; pose ; mouth hold
+manos en la cabeza|las manos en la cabeza|agarrandose la cabeza|agarrando la cabeza ; pose ; hands on own head
+manos en la cara|las manos en la cara|manos en las mejillas|manos en los cachetes ; pose ; hands on own face, hands on own cheeks
+manos en las rodillas|las manos en las rodillas ; pose ; hands on own knees
+mano en el menton|la mano en el menton|mano en la pera ; pose ; hand on own chin
+mano en la frente ; pose ; hand on own forehead
+desesperada|desesperado|en panico ; cara ; panicking, wide-eyed, open mouth
+preocupada|preocupado ; cara ; worried, frown
+furiosa|re enojada|sacada|recaliente ; cara ; angry, clenched teeth, glaring
+celosa ; cara ; jealous, pout
+orgullosa ; cara ; smug, smile
+enamorada|embobada ; cara ; in love, blush, smile
+sorprendida|re sorprendida|con cara de sorpresa|sorpresa ; cara ; surprised, wide-eyed, open mouth
+confundida|sin entender nada ; cara ; confused, raised eyebrow
+decepcionada ; cara ; disappointed, frown
+relajada|tranquila ; cara ; relaxed, light smile
+emocionada|ilusionada ; cara ; excited, sparkling eyes, open mouth
+burlona|cara de burla|con cara de burla ; cara ; smirk
+apurada|apurado|llegando tarde ; pose ; running, sweatdrop
+roca|una roca|piedra|rocas|piedras ; fondo ; rock
+mirando el horizonte|mirando al horizonte|mirando a lo lejos|mirando lejos ; cara ; looking afar, horizon
+horizonte ; fondo ; horizon
+gato dormido en la falda|un gato dormido en la falda|gato en la falda|un gato en la falda|gato en el regazo ; pose ; cat on lap, cat, sleeping animal
+perro en la falda|un perro en la falda ; pose ; dog, animal on lap
+en la falda|en el regazo ; pose ; on lap
+chicle|un chicle|masticando chicle ; pose ; chewing gum
+burbuja con el chicle|burbuja de chicle|una burbuja con el chicle|una burbuja de chicle|globo de chicle|un globo con el chicle|globo con el chicle ; pose ; bubble blowing, chewing gum
+gritando|gritando a alguien|gritandole a alguien|a los gritos ; cara ; shouting, open mouth
+hablando|charlando|hablando con alguien ; pose ; talking, open mouth
+en patas|descalza|descalzo|pies descalzos ; ropa ; barefoot
+orilla|en la orilla|la orilla del mar|en la orilla del mar|orilla del mar ; fondo ; shore, beach, ocean
+bandeja|una bandeja ; pose ; tray, holding tray
+medialuna|medialunas|facturas ; pose ; croissant
+tarea|haciendo la tarea|haciendo los deberes ; pose ; studying, writing, notebook, pencil
+lampara|una lampara|velador ; fondo ; lamp
+mesa de luz ; fondo ; nightstand
+estrellas|mirando las estrellas|bajo las estrellas|cielo estrellado ; fondo ; starry sky, star (sky)
+fogata|fogon|una fogata|alrededor del fuego ; fondo ; campfire, night
+carpa|en una carpa|acampando ; fondo ; tent, camping
+fuente|una fuente ; fondo ; fountain
+banco|un banco|en un banco|banco de plaza ; fondo ; bench
+balcon|en el balcon|en un balcon ; fondo ; balcony
+cocina|en la cocina ; fondo ; kitchen
+bano|en el bano ; fondo ; bathroom
+banera|en la banera ; fondo ; bathtub
+callejon|en un callejon ; fondo ; alley
+mercado|feria|en la feria ; fondo ; market stall, market
+oficina|en la oficina ; fondo ; office
+laboratorio ; fondo ; laboratory
+castillo|en un castillo ; fondo ; castle
+ruinas ; fondo ; ruins
+barco|en un barco|velero ; fondo ; ship, boat
+moto|en moto|andando en moto|una moto ; pose ; motorcycle, riding
+patineta|skate|andando en skate ; pose ; skateboard, skateboarding
+rollers|patines|andando en rollers ; pose ; roller skates, skating
+monopatin ; pose ; scooter
+bola de nieve|una bola de nieve|tirando una bola de nieve|tirando bolas de nieve ; pose ; snowball, throwing
+muneco de nieve|un muneco de nieve|haciendo un muneco de nieve ; fondo ; snowman, snow
+valija|una valija ; pose ; suitcase
+diario|leyendo el diario ; pose ; newspaper, reading
+revista|una revista ; pose ; magazine
+carta|una carta ; pose ; letter, holding letter
+cuaderno|un cuaderno ; pose ; notebook
+lapiz|birome|lapicera ; pose ; pencil, holding pen
+pincel|un pincel ; pose ; paintbrush, holding paintbrush
+pintando un cuadro|pintando un lienzo ; pose ; painting (action), canvas (object), easel, paintbrush
+abanico|un abanico ; pose ; hand fan, holding fan
+mariposa|mariposas ; efectos ; butterfly
+luciernagas ; efectos ; fireflies
+hojas cayendo|hojas secas|hojas de otono ; efectos ; autumn leaves, falling leaves
+fuegos artificiales|mirando los fuegos artificiales ; fondo ; fireworks, night sky
+conejo|un conejo ; otro ; rabbit
+pajaro|pajaros|un pajaro ; otro ; bird
+caballo|un caballo ; otro ; horse
+oveja|ovejas ; otro ; sheep
+pato|patos ; otro ; duck
+dragon|un dragon ; otro ; dragon
+traje de enfermera|de enfermera|enfermera ; ropa ; nurse, nurse cap
+traje de policia|de policia ; ropa ; policewoman, police uniform
+traje de sirvienta|de sirvienta|de mucama|mucama ; ropa ; maid, maid headdress, maid apron
+traje de bruja|de bruja|bruja ; ropa ; witch, witch hat
+traje de novia|de novia ; ropa ; wedding dress, bridal veil
+guardapolvo|guardapolvo blanco|delantal blanco de medico ; ropa ; lab coat
+uniforme escolar|uniforme de colegio|uniforme del colegio ; ropa ; school uniform
+ropa de gimnasia|ropa deportiva|ropa de deporte ; ropa ; sportswear, gym uniform
+ropa de invierno|bien abrigada|abrigada ; ropa ; winter clothes, coat, scarf
+ropa de verano ; ropa ; summer clothes, sundress
+de fiesta|vestido de fiesta|vestido de noche ; ropa ; evening gown
+poniendose las zapatillas|poniendo las zapatillas|poniendose los zapatos ; pose ; putting on shoes, sneakers
+poniendose la campera ; pose ; dressing, jacket
 contra la pared|contra una pared ; pose ; against wall
 en brazos|a upa ; pose ; holding, carrying
 escondida atras de un arbol|escondida detras de un arbol|escondida tras un arbol ; pose ; hiding, tree, peeking out
-escondida|espiando|asomada ; pose ; hiding, peeking out
+escondida|asomada ; pose ; hiding, peeking out
 mirando por la ventana de un tren|mirando por la ventanilla ; pose ; looking outside, train interior, window
 mano en la cadera|una mano en la cadera|mano en la cintura ; pose ; hand on own hip
 sosteniendo un helado|la otra sosteniendo un helado|con un helado|helado en la mano|tomando un helado|comiendo un helado ; pose ; ice cream, ice cream cone, holding

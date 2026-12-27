@@ -1400,6 +1400,8 @@ def _apply_changes(result, tag_parts):
             result.parts["otro"] = [t for t in result.parts["otro"] if t != written]
 
 
+# Con estas palabras la frase entera dice lo contrario de lo que se ve («sacale el gorro» traduce un gorro)
+NIEGA = {"no", "sin", "ni", "nada", "nunca", "tampoco", "menos", *criollo.SACAR, *criollo.CAMBIAR}
 SINGLE_OK = {"knitting", "sewing", "crying", "blushing", "drawing", "painting", "fishing", "surfing", "skiing", "yawning"}
 
 
@@ -1461,7 +1463,7 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             if sumar(_web_design(name), source):
                 text = text.replace(source, " ", 1)
     # 2) partes ya escritas como etiquetas quedan; el resto se interpreta
-    tag_parts = []
+    tag_parts, enteras = [], {}   # resto sin entender → la frase completa de donde salió
     for part in split(re.sub(r"(?<=\w\w)\.(?=\s|$)", ",", text).replace(";", ",")):
         if selected and to_tag(part) in selected:
             continue
@@ -1476,8 +1478,13 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         pairs = criollo.normalizar(pairs, LEXICON, KNOWN,
                                    {str(e.get("nombre", "")).split(" ")[0].casefold() for e in fichas or ()})
         if pairs:
+            antes = len(result.leftover)
             _parse([w for w, _ in pairs], result, [o.strip("¿?¡!\"'") for _, o in pairs])
+            if not set(cleaned) & NIEGA and not any(o[:1].isupper() for _, o in pairs[1:]):
+                for chunk in result.leftover[antes:]:
+                    enteras[chunk] = " ".join(w if w in criollo.FORMAS else o for w, o in pairs)
     _apply_changes(result, tag_parts)
+    contadas = set()
     # 3) lo que quedó: nombres propios (personajes de Danbooru) y traducción web
     leftovers, sentence, failures, unknown = [], [], _failures, 0
     for chunk in result.leftover:
@@ -1518,8 +1525,21 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
             result.add("otro", ", ".join(tag.replace("_", " ") for tag in tags), chunk)
         else:
             result.understood.append((chunk, english if family == "anima" else ""))
+        # A Anima la frase entera, no el pedazo: «balancing on one leg» dice más que «on one leg»
+        entera = enteras.get(chunk, "") if family == "anima" and web and not tags else ""
+        if entera and entera != chunk and len(entera.split()) <= 25:
+            if entera in contadas:
+                continue
+            completa = translate(entera).strip().rstrip(".").replace(",", " and")
+            completa = re.sub(r"^(?:than|that|to|let|with it|and)\s+", "", completa, flags=re.I)
+            completa = re.sub(r"\b(?:my|your|his)\b", "her", completa)   # «tears in my eyes»
+            if completa and plain(completa) != plain(entera):
+                contadas.add(entera)
+                english = completa
         # Una palabra suelta («looking.», «throw.») no le dice nada a Anima; un sustantivo sí, y va como etiqueta
-        if len(english.split()) > 1:
+        if 1 < len(english.split()) <= 2:   # «puffed cheeks»: una etiqueta, no una oración
+            result.add("otro", english.strip().rstrip(".").lower())
+        elif len(english.split()) > 1:
             sentence.append(english.strip().rstrip(".") + ".")
         elif not tags and not english.strip().lower().endswith(("ing", "ing.")) or to_tag(english) in SINGLE_OK:
             result.add("otro", english.strip().rstrip(".").lower(), chunk)

@@ -56,3 +56,41 @@ def test_una_descripcion_no_borra_lo_escrito():
 def test_sin_gente_con_un_personaje_no_lo_borra():
     ficha = {"id": "a", "nombre": "Hatsune Miku", "prompt": "hatsune miku", "danbooru": "hatsune_miku"}
     assert "no humans" not in refinar("Miku en la playa sin gente", [ficha])
+
+
+def _pos(idea, **mas):
+    return r.refine(idea, "anima", [], web=False, **mas)["positivo"]
+
+
+def test_diminutivos():
+    assert "yellow dress" in _pos("con un vestidito amarillo") and "hair flower" in _pos("con una florcita en el pelo")
+    assert "candle" in _pos("con velitas") and "hoodie" in _pos("con un buzo, chiquita")
+
+
+def test_los_nexos_no_cortan():
+    pos = _pos("parada arriba de una roca al lado de una fuente")
+    assert "rock" in pos and "fountain" in pos and "standing" in pos
+
+
+def test_la_orden_encuentra_la_frase_entera():
+    assert "looking back" in _pos("que mire por encima del hombro") and "covering face" in _pos("que se tape la cara de la vergüenza")
+
+
+def test_color_de_unas():
+    assert "red nails" in _pos("con las uñas pintadas de rojo") and "black nails" in _pos("uñas negras")
+
+
+def test_a_anima_le_llega_la_frase_entera(monkeypatch):
+    pedidas = []
+
+    def falso(texto):
+        pedidas.append(texto)
+        return "that she is juggling with tears in my eyes" if "sentada" in texto or len(texto.split()) > 2 else "juggling"
+    monkeypatch.setattr(r, "translate", falso)
+    monkeypatch.setattr(r, "phrase_tags", lambda *_: [])
+    monkeypatch.setattr(r, "_web_design", lambda *_: None)
+    pos = r.refine("sentada haciendo malabares", "anima", [])["positivo"]
+    assert "sitting" in pos and "in her eyes." in pos and any("sentada" in p for p in pedidas), (pos, pedidas)
+    pedidas.clear()
+    r.refine("sacale el malabarrr zurdo", "anima", [])   # al sacar algo la frase entera lo volvería a pintar
+    assert not any("sacale" in p for p in pedidas)

@@ -28,8 +28,8 @@ CUERPO = {
     "kneeling": "~on her knees, ~both knees on the ground, ~lower legs folded under her",
     "squatting": "~squatting low, ~knees bent deeply, ~feet flat on the ground",
     "crouching": "squatting, ~crouched low, ~knees bent deeply",
-    "lying": "~whole body horizontal, reclining on the surface",
-    "lying_down": "lying, on back, horizontal body",
+    "lying": "on back, ~whole body horizontal, back and head resting on the ground, hair spread out, ~legs stretched out",
+    "lying_down": "lying, on back, ~whole body horizontal, back and head resting on the ground, hair spread out, ~legs stretched out",
     "sleeping": "closed eyes, head resting, relaxed face",
     "bowing": "bent forward at the waist, head lowered",
     "waving": "one hand raised with open palm, arm up",
@@ -44,15 +44,15 @@ CUERPO = {
     "own_hands_clasped": "both hands clasped together in front of her chest",
     "own_hands_together": "palms pressed together in front of her chest",
     "heart_hands": "both hands forming a heart shape in front of her chest",
-    "peace_sign": "v, one hand raised, index and middle fingers extended",
-    "v": "one hand raised, index and middle fingers extended",
+    "peace_sign": "v, one hand raised beside her face, two fingers up in a V, index and middle fingers extended",
+    "v": "peace sign, one hand raised beside her face, index and middle fingers extended",
     "hugging_own_legs": "~knees drawn to her chest, ~arms wrapped around her knees",
     "against_wall": "back resting against the wall, ~one foot against the wall",
     "leaning": "body tilted, weight resting on one side",
     "holding_umbrella": "open umbrella above her head, one hand gripping the umbrella handle",
     "holding_book": "open book in both hands",
     "reading": "holding an open book, looking down at the book",
-    "writing": "holding pen, pen on paper, looking down",
+    "writing": "holding pen, open notebook in one hand, pen touching the paper, looking down",
     "eating": "food near her mouth, holding food, open mouth",
     "drinking": "cup raised to her lips, holding cup",
     "drinking_straw": "straw between her lips",
@@ -70,6 +70,15 @@ CUERPO = {
     "flying_kick": "~midair, ~one leg fully extended, dynamic pose",
     "taking_a_picture": "holding camera, camera in front of her face",
     "blowing_kiss": "one hand near her puckered lips",
+    "standing_on_one_leg": "~balancing on one foot, ~one knee raised high, both arms stretched out to the sides",
+    "standing_on_wall": "~standing on top of a low wall, ~feet on the wall edge, sky behind her",
+    "throwing": "one arm swung forward, dynamic pose, ~wide stance",
+    "pouring": "tilting a teapot over a cup, looking down",
+    "hands_in_own_hair": "both hands raised to her head, fingers running through her hair, head tilt",
+    "trying_on_clothes": "both hands on the brim of the hat on her head, wearing hat",
+    "hands_on_own_head": "both hands gripping her head, elbows out",
+    "wrapped_in_blanket": "blanket draped over her shoulders, blanket covering her body",
+    "clenched_hands": "both fists clenched at chest height",
     "hiding": "~body half hidden behind the object, peeking out, only part of her visible",
     "peeking_out": "body half hidden behind the object, head tilted out",
     "looking_outside": "face turned toward the window, one hand on the window glass, looking away",
@@ -90,6 +99,8 @@ CARA = {
     "laughing": "open mouth, closed eyes, wide laugh",
     "angry": "furrowed brow, v-shaped eyebrows, clenched teeth, glaring",
     "sad": "downturned mouth, frown, watery eyes, sad eyebrows",
+    "teary_eyes": "tearing up, tears welling up in her eyes, watery eyes, sad eyebrows, wavy mouth",
+    "tearing_up": "tears welling up in her eyes, watery eyes, sad eyebrows",
     "crying": "tears, streaming tears, watery eyes",
     "embarrassed": "blush, full-face blush, averted eyes, wavy mouth",
     "scared": "wide-eyed, trembling, open mouth, turned pale",
@@ -105,6 +116,10 @@ CARA = {
     "one_eye_closed": "wink, one eye shut",
     "disgust": "frown, narrowed eyes, wrinkled nose",
 }
+# Escena dice muchas poses como frase («Writing in a notebook», «lying on the bed»): vale la primera palabra
+DE_FRASE = {"dancing", "running", "jumping", "walking", "diving", "swimming", "floating", "skating", "climbing", "stretching", "sitting",
+            "kneeling", "squatting", "crouching", "lying", "sleeping", "bowing", "waving", "pointing", "reading", "writing", "eating",
+            "drinking", "singing", "cooking"}
 SINONIMOS = {"determination": "determined", "boredom": "bored", "sleepiness": "sleepy", "curtsying": "curtsy", "yawning": "sleepy",
              "pirouette": "dancing", "twirling": "dancing", "standing_split": "dancing", "hands_on_hips": "hands_on_own_hips",
              "standing_still": "stand_still", "umbrella": "", "hand_up": "", "laughing_loudly": "laughing", "startled": "surprised",
@@ -118,19 +133,28 @@ def _pelada(parte):
     return to_tag(re.sub(r"^\(+|(?::[\d.]+)?\)+$", "", parte.strip()))
 
 
+def _clave(tag):
+    clave = SINONIMOS.get(tag, tag)
+    if clave in CUERPO or clave in CARA:
+        return clave
+    primera = tag.split("_")[0]
+    return primera if primera in DE_FRASE and "_" in tag else ""
+
+
 def cumplir(positivo, texto_personaje, tope=3):
     """El prompt con cada pose y cada cara pedidas a peso 1,4 y su descripción al lado. Lo que ya es de la ficha no se toca."""
     suyas = {to_tag(t) for t in split(texto_personaje)}
     partes = split(positivo)
     hay = {_pelada(p) for p in partes}
     cerca = bool(hay & CERCA)
-    quieta = bool(hay & QUIETAS)
-    contrarias = {"open_mouth": {"closed_mouth"}, "closed_eyes": {"looking_at_viewer", "one_eye_closed"},
+    quieta = bool({_clave(p) for p in hay} & QUIETAS or hay & QUIETAS)
+    contrarias = {"on_back": {"on_stomach", "on_side", "lying_on_stomach", "lying_on_side"}, "back_and_head_resting_on_the_ground": {
+                      "on_stomach", "on_side", "lying_on_stomach", "lying_on_side"}, "open_mouth": {"closed_mouth"}, "closed_eyes": {"looking_at_viewer", "one_eye_closed"},
                   "closed_mouth": {"open_mouth"}, "averted_eyes": {"looking_at_viewer"}, "arms_up": {"holding_umbrella", "arms_behind_back"}}
     salida, vistas = [], {"cuerpo": 0, "cara": 0}
     for parte in partes:
         tag = _pelada(parte)
-        clave = SINONIMOS.get(tag, tag)
+        clave = _clave(tag)
         donde = "cuerpo" if clave in CUERPO else "cara" if clave in CARA else ""
         if not donde or tag in suyas or vistas[donde] >= tope:
             salida.append(parte)
