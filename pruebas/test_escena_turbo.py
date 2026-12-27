@@ -36,3 +36,8 @@ def test_acciones_concretas():
     ]:
         p = final("pose", n)
         assert wanted in p and unwanted not in p, (n,p)
+
+
+def test_estiramiento_lateral_con_dos_brazos():
+    p = final("pose", "Estiramiento lateral con un brazo arriba")
+    assert "one arm raised over head" in p and "other arm down at her side" in p and "hand on hip" not in p

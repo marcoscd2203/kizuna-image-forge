@@ -168,7 +168,7 @@ def _detalle(clave, hay):
         return "typing, fingers on laptop keyboard, looking at screen"
     if clave == "stretching":
         if "side_stretching_with_one_arm_up" in hay:
-            return "leaning sideways, one arm reaching overhead, other hand on hip"
+            return "standing upright, torso bent to the side, one arm raised over head, other arm down at her side"   # la mano en la cadera sumaba un tercer brazo
         if hay & {"leg_up", "legs_up", "holding_own_foot", "stretching_one_leg_straight_forward_at_hip_height"}:
             return "leg stretch"
     if clave == "standing_on_one_leg" and hay & {"standing_split", "leg_lift", "holding_own_leg",
