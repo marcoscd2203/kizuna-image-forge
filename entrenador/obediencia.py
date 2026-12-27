@@ -23,6 +23,7 @@ PROPIA = re.compile(r"(?:^|_)(?:bow|bowtie|necktie|neckerchief|ribbon|ascot|scar
                     r"cardigan|sweater|hoodie|apron|corset|armor|kimono|obi|sailor_collar|hat|cap|beret|headdress|gloves|"
                     r"epaulettes|harness|haori|hakama|serafuku|school_uniform)$")
 VISTO = 0.25     # confianza del etiquetador para dar el cambio por dibujado (bien: de 0,30 para arriba; mal: 0,00-0,11)
+NADA = 0.1       # con la fuerza más baja por debajo de esto, el cambio no aparece con ninguna
 PESO = 1.4       # el mismo que pone el generador (puente/a_mano.PESO)
 COLORES = ("pink", "blonde", "green", "red")   # el azul no: sale casi negro y el etiquetador duda
 ENCUADRE = ["cowboy_shot", "standing"]            # de cerca no se ve si es un vestido o una camisa
@@ -73,17 +74,42 @@ def medir(pintar, wd, lista, elegida, avisar=print):
     no se ve con ninguna: ahí bajar solo quitaría parecido y el generador sigue con su tope general. Van por separado
     porque casi todas las LoRA dejan cambiar la ropa y pocas el pelo. pintar(fuerza, i) da los píxeles de la prueba i.
     La ropa cuenta como cambiada cuando además no quedan prendas del traje propio; si con ninguna fuerza se van del todo,
-    vale la que deja menos."""
+    vale la que deja menos.
+    Después de la más alta se mira la más baja: si ahí tampoco cambia nada, las del medio sobran (Usada Pekora, 26-12-2026:
+    14 imágenes y casi un minuto para quedar en «ropa 1,00, pelo con ninguna»). Si cambia, sigue el recorrido entero."""
     serie = [round(elegida, 2), *(f for f in FUERZAS + MAS_BAJAS if f < elegida - 0.04)]
-    medidas, faltan, con_restos = {}, dict(enumerate(lista)), {}
+    medidas, faltan, con_restos, hechas = {}, dict(enumerate(lista)), {}, {}
+
+    def ver(fuerza, i):
+        """(se ve el cambio, con qué confianza, prendas propias que siguen), pintando cada caso una sola vez."""
+        if (fuerza, i) not in hechas:
+            pixeles, propias = pintar(fuerza, i), lista[i][3] if len(lista[i]) > 3 else []
+            ok, visto = cumple(wd, pixeles, lista[i][2])
+            hechas[fuerza, i] = ok, visto, restos(wd, pixeles, propias) if ok and propias else []
+        return hechas[fuerza, i]
+
+    altas = [ver(serie[0], i) for i in range(len(lista))]
+    for i, (ok, visto, quedan) in enumerate(altas):
+        if ok and not quedan:
+            continue
+        piso = serie[-1] if ok else [f for f in serie if f not in MAS_BAJAS or f == serie[0]][-1]
+        if piso == serie[0]:
+            continue
+        ok_piso, visto_piso, quedan_piso = ver(piso, i)
+        if not ok and max(visto, visto_piso) < NADA:
+            avisar(f"  Ni a {serie[0]:.2f} ni a {piso:.2f} se ve el cambio de {lista[i][0]}: no se prueban las del medio.")
+            del faltan[i]
+            medidas[lista[i][0]] = 0.0
+        elif ok and ok_piso and set(quedan) <= set(quedan_piso):
+            avisar(f"  A {serie[0]:.2f} y a {piso:.2f} se ve el cambio de {lista[i][0]}, pero sigue {', '.join(quedan)}: "
+                   "no se prueban las del medio.")
+            del faltan[i]
+            medidas[lista[i][0]] = serie[0]
     for fuerza in serie:   # las dos pruebas de una fuerza van juntas: la LoRA se aplica una sola vez
         for i, prueba in list(faltan.items()):
-            propias = prueba[3] if len(prueba) > 3 else []
             if fuerza in MAS_BAJAS and i not in con_restos:
                 continue   # el cambio no se vio con ninguna: bajar más solo quita parecido
-            pixeles = pintar(fuerza, i)
-            ok, visto = cumple(wd, pixeles, prueba[2])
-            quedan = restos(wd, pixeles, propias) if ok and propias else []
+            ok, visto, quedan = ver(fuerza, i)
             if quedan:
                 avisar(f"  A {fuerza:.2f} se ve el cambio de {prueba[0]}, pero sigue {', '.join(quedan)}.")
                 if i not in con_restos or len(quedan) < con_restos[i][0]:
