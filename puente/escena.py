@@ -512,6 +512,16 @@ SCENE_GROUPS = ("Sobre el mar", "Ciudad", "Pueblo", "Gremio", "Castillo", "Mazmo
 for _group in SCENE_GROUPS:
     RANDOM_CHOICES[f"{_group} · lugar aleatorio"] = tuple(
         name for name in CATALOG["fondo"][1] if name.startswith(f"{_group} · ") and name != f"{_group} · lugar aleatorio")
+# Todos los bosques, también los sueltos; en la lista va al lado de «Bosque» (el del grupo quedaba perdido en el medio)
+RANDOM_CHOICES["Bosque (aleatorio)"] = RANDOM_CHOICES["Bosque · lugar aleatorio"] = RANDOM_CHOICES["Bosque · lugar aleatorio"] + (
+    "Bosque", "Bosque de bambú", "Bosque de hongos gigantes", "Bosque encantado", "Bosque nevado", "Bosque otoñal")
+RANDOM_CHOICES["Selva (aleatorio)"] = tuple(n for n in CATALOG["fondo"][1] if n.startswith(("Selva · ", "Bosque · Selva"))) + (
+    "Selva tropical", "Templo maya")
+RANDOM_CHOICES["Playa (aleatorio)"] = tuple(n for n in CATALOG["fondo"][1] if n.startswith("Playa · ")) + (
+    "Playa", "Playa al atardecer", "Playa caribeña de arena blanca", "Playa con sombrillas", "Playa con torre de guardavidas",
+    "Playa de arena negra volcánica", "Playa de noche", "Playa de surfistas", "Playa nevada en invierno", "Playa tropical",
+    "Bar de playa con techo de paja", "Cala rocosa de agua turquesa", "Fogata en la playa de noche", "Hamaca entre palmeras",
+    "Isla con palmeras", "Orilla con caracolas")
 MILITARY_RANDOM = "Militar con minifalda (aleatorio)"   # los de idol y los sobrios
 RANDOM_CHOICES[MILITARY_RANDOM] = tuple(
     name for name in CATALOG["ropa"][1] if name.startswith(("Militar · ", "Idol · militar con minifalda")))
