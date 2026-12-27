@@ -410,7 +410,7 @@ class Create(Page):
         self.character_add.clicked.connect(self.add_character)
         prompt_card.add(field("Agregar personaje", row(self.character_name, self.character_add)))
         prompt_card.add(field("Positivo", self.positive))
-        refine_hint = label("Pasa tu idea a etiquetas y elige los personajes que nombres.", "faint", True)
+        refine_hint = label("Contale lo que querés. Después podés corregirlo: «, sacale el sombrero», «, ponela en un bosque de noche».", "faint", True)
         prompt_card.add(row(self.refine_button, refine_hint, None))
         self.scene_summary = label("", "hint", True)
         self.scene_summary.setCursor(Qt.CursorShape.PointingHandCursor)

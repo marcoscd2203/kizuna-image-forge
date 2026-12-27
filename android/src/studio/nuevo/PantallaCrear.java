@@ -182,7 +182,7 @@ final class PantallaCrear {
         refinar.setOnClickListener(v -> refinarPrompt());
         tp.addView(refinar, Estilo.margen(c, -2, -2, 0, 6));
         col.addView(tp, Estilo.arriba(c, 14));
-        positivo = Estilo.area(c, "Escribí la idea: «Romelia comiendo un helado en la playa». O etiquetas: 1girl, smile…", 5);
+        positivo = Estilo.area(c, "Escribí como hablás: «Romelia comiendo un helado en la playa». Después corregilo: «, sacale el sombrero».", 5);
         positivo.addTextChangedListener(new Cambio(this::guardarSesion));
         col.addView(positivo, Estilo.arriba(c, 6));
         // Los últimos prompts generados: un toque los vuelve a poner; mantener presionado los quita.

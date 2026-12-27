@@ -23,6 +23,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from puente import criollo
 from puente.a_mano import lugar
 from puente.danbooru import AGE_ANCHORS, AGENT, CHARACTER, COPYRIGHT, DanbooruError, lookup, name_guesses, to_tag
 from puente.escena import CHARACTER_COUNT, SCENE_OPTIONS, correct, is_trait, to_danbooru
@@ -463,7 +464,7 @@ def _build_lexicon():
             for form in _variants(label):
                 lexicon.setdefault(form, (category, value))
     exact, variants = {}, {}
-    for line in LEXICON_TEXT.strip().splitlines():
+    for line in [*criollo.DICCIONARIO.strip().splitlines(), *LEXICON_TEXT.strip().splitlines()]:
         forms, category, tags = (part.strip() for part in line.split(";"))
         for form in forms.split("|"):
             exact[plain(form)] = (category, tags)
@@ -480,6 +481,8 @@ LEXICON, SCENE_FORMS = _build_lexicon()
 # Solo las escritas en minúscula: «Hatsune Miku-inspired outfit» no convierte a «miku» en palabra común.
 TAG_WORDS = {word for _, tags in LEXICON.values() for word in re.findall(r"\b[a-z]+\b", tags)}
 MAX_WORDS = max(len(key.split()) for key in LEXICON)
+# Palabras bien escritas, para enderezar las que tienen un error de tipeo («sentda»).
+KNOWN = {word for key in LEXICON for word in key.split()} | set(COLORS) | set(HAIR_MODS) | set(EYE_MODS) | set(criollo.FORMAS)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1056,7 +1059,7 @@ def _is_tag_part(part):
         return True
     if not words or len(words) > 4 or any(word in STOP for word in words):
         return False
-    if any(SPANISH_WORD.search(word) for word in words):   # «mezclando medicina» no es una etiqueta inglesa
+    if any(SPANISH_WORD.search(word) or word in criollo.CASTELLANO for word in words):   # «mezclando medicina» no es una etiqueta inglesa
         return False
     if any(" ".join(words[i:j]) in LEXICON for i in range(len(words)) for j in range(i + 1, len(words) + 1)):
         return False
@@ -1097,12 +1100,21 @@ class _Result:
         self.parts = {key: [] for key in ORDER}
         self.understood = []
         self.leftover = []
+        self.order = False     # se escribió como orden sobre lo que ya estaba
+        self.removed = set()   # sustantivos en inglés de lo que se pidió sacar («sacale el sombrero» → hat)
 
     def add(self, category, tags, source=""):
         for tag in split(tags):
             self.parts.setdefault(category, []).append(tag)
         if source:
             self.understood.append((source, tags))
+
+
+def prenda_doble(category, tags):
+    """Prendas de dos palabras que llevan el color adelante («white tank top»)."""
+    return category == "ropa" and tags in ("tank top", "baseball cap", "sports bra", "high heels", "hair bow", "one-piece swimsuit",
+                                           "cargo pants", "track pants", "rubber boots", "combat boots", "fingerless gloves",
+                                           "elbow gloves", "down jacket")
 
 
 def _parse(words, result, original_words):
@@ -1145,6 +1157,7 @@ def _parse(words, result, original_words):
                     if categoria == "ropa" and lugar(nombre):   # «sin guantes»: la ficha los trae y hay que sacarlos
                         result.add("ropa", "bare legs" if lugar(nombre) == "piernas" else f"no {nombre}")
                     result.understood.append((fuente, "fuera"))
+                    result.removed.update(to_tag(t).split("_")[-1] for t in split(prenda))
                     i += 1 + saca
                     continue
         match = None
@@ -1176,7 +1189,7 @@ def _parse(words, result, original_words):
                     item, step = two, 2
                 elif words[i] in COLORS or words[i] in HAIR_MODS or words[i] in EYE_MODS:
                     item, step = words[i], 1
-                elif words[i] in ("y", "e", "muy", "de", "color") and i + 1 < len(words):
+                elif words[i] in ("y", "e", "muy", "de", "color", "a", "al", "en", "mas") and i + 1 < len(words):
                     i += 1
                     continue
                 else:
@@ -1203,7 +1216,13 @@ def _parse(words, result, original_words):
         # prenda u objeto + color: «vestido rojo» → red dress, «paraguas rojo» → red umbrella (solo de una palabra;
         # «school uniform» no admite color; de las poses solo los objetos, no los verbos como «sitting»)
         objeto = category == "pose" and not tags.strip().endswith("ing")
-        if (category in ("ropa", "otro") or objeto) and len(tags.split(",")) == 1 and len(tags.split()) == 1 and i < len(words):
+        if prenda_doble(category, tags) and i < len(words) and (COLORS.get(" ".join(words[i:i + 2])) or COLORS.get(words[i])):
+            two = " ".join(words[i:i + 2])   # «musculosa blanca» → white tank top
+            step = 2 if two in COLORS else 1
+            tags = f"{COLORS.get(two) or COLORS[words[i]]} {tags}"
+            source += " " + " ".join(original_words[i:i + step])
+            i += step
+        if (category in ("ropa", "otro") or objeto or tags in ("sky", "flower", "curtains", "smoke", "fire", "petals")) and len(tags.split(",")) == 1 and len(tags.split()) == 1 and i < len(words):
             j = i + (1 if words[i] in ("de", "color") else 0)
             j += 1 if j < len(words) and words[j] == "color" else 0
             two = " ".join(words[j:j + 2])
@@ -1213,6 +1232,22 @@ def _parse(words, result, original_words):
                 source += " " + " ".join(original_words[i:j + step])
                 tags = f"{color} {tags}"
                 i = j + step
+        # «pollera a cuadros», «vestido rojo largo», «campera de cuero negra»
+        prenda = split(tags)[0].split()[-1] if category == "ropa" and len(split(tags)) == 1 else ""
+        if prenda in criollo.PRENDAS:
+            base = tags
+            for _ in range(3):
+                extra, usadas = criollo.detalle(words, i, prenda)
+                two = " ".join(words[i:i + 2])
+                color = "" if base.split()[0] in COLORS.values() else COLORS.get(two) or (COLORS.get(words[i]) if i < len(words) else "")
+                if not usadas and color:
+                    extra, usadas = [f"{color} {prenda}"], 2 if two in COLORS else 1
+                    base = extra[0]
+                if not usadas:
+                    break
+                source += " " + " ".join(original_words[i:i + usadas])
+                tags = ", ".join([tags, *extra])
+                i += usadas
         if pending_hold and category in ("pose", "otro") and tags not in ("HOLD",):
             first = split(tags)[0]
             # «sosteniendo un paraguas azul» → holding umbrella, blue umbrella
@@ -1338,6 +1373,32 @@ def _tag_names(parts, named):
     return out
 
 
+HAIR_COLOR = re.compile(r"(?:light_|dark_)?(?:%s)_hair" % "|".join(sorted({c.replace(" ", "_") for c in COLORS.values()})))
+EYE_COLOR = re.compile(HAIR_COLOR.pattern.replace("_hair", "_eyes"))
+
+
+def _apply_changes(result, tag_parts):
+    """Una orden escrita al lado de un prompt ya armado lo corrige: «sacale el sombrero» borra el «straw hat» que estaba,
+    «cambiale el pelo a rosa» borra el «blonde hair» y «ponele una pollera negra», la «blue skirt»."""
+    clothes = {to_tag(t).split("_")[-1] for t in result.parts["ropa"]} & criollo.PRENDAS
+    hair = any(HAIR_COLOR.fullmatch(to_tag(t)) for t in result.parts["pelo"])
+    eyes = any(EYE_COLOR.fullmatch(to_tag(t)) for t in result.parts["cara"])
+    asked = {to_tag(piece) for key in ORDER if key != "otro" for t in result.parts[key]
+             for piece in split(to_danbooru(t, "checkpoint"))}
+    asked |= {tag.split("_")[-1] for tag in asked if tag.split("_")[-1] in criollo.GRUPOS[0]}
+    clash = set().union(*(group for group in criollo.GRUPOS if group & asked))
+    clash |= set().union(*(extra for place, extra in criollo.MAR.items() if place in clash and place not in asked))
+    for part in tag_parts:
+        tag = to_tag(re.sub(r"^\(+|(?::[\d.]+)?\)+$", "", part.strip()))
+        noun = tag.split("_")[-1]
+        if result.order and tag not in asked and (tag in clash or noun in clash and noun in criollo.GRUPOS[0]):
+            noun = "="
+            result.removed.add(noun)
+        if noun in result.removed or noun in clothes or (hair and HAIR_COLOR.fullmatch(tag)) or (eyes and EYE_COLOR.fullmatch(tag)):
+            written = correct(part)
+            result.parts["otro"] = [t for t in result.parts["otro"] if t != written]
+
+
 def refine(text, family="anima", fichas=None, selected_text="", web=True):
     """Concepto → {'positivo', 'personajes', 'entendido', 'sin_traducir', 'web'}.
 
@@ -1407,8 +1468,12 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         original = re.findall(r"[^\s,]+", part)
         cleaned = [plain(word) for word in original]
         pairs = [(w, o) for w, o in zip(cleaned, original) if w]
+        result.order |= criollo.es_orden(pairs)
+        pairs = criollo.normalizar(pairs, LEXICON, KNOWN,
+                                   {str(e.get("nombre", "")).split(" ")[0].casefold() for e in fichas or ()})
         if pairs:
             _parse([w for w, _ in pairs], result, [o.strip("¿?¡!\"'") for _, o in pairs])
+    _apply_changes(result, tag_parts)
     # 3) lo que quedó: nombres propios (personajes de Danbooru) y traducción web
     leftovers, sentence, failures, unknown = [], [], _failures, 0
     for chunk in result.leftover:
@@ -1479,6 +1544,9 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         re.fullmatch(r"\d+(?:girl|boy|other)s?", to_tag(tag)) for tag in parts["otro"]))
     if not has_people:
         subject = ["1girl", "solo"]
+    if "no humans" in subject and (characters or selected or parts["personaje"] or any(
+            re.fullmatch(r"\d+(?:girl|boy)s?", tag) for tag in subject)):   # «Miku en la playa sin gente»: sin otra gente
+        subject = [tag for tag in subject if tag not in ("no humans", "scenery")] + ["solo"]
     if "no humans" in subject:
         subject = [tag for tag in subject if tag != "solo"]
     if len(web_found) > 1 and not characters and not selected:   # «Zero Two y Makima» son 2girls
@@ -1502,6 +1570,10 @@ def refine(text, family="anima", fichas=None, selected_text="", web=True):
         parts["otro"].append(", ".join(sentence) if len(sentence) > 1 else sentence[0])
     ordered = [selected_text.strip()] if selected_text.strip() else []
     seen = set(selected)
+    for tag in parts["otro"]:   # «1girl, solo» de un prompt ya armado sigue adelante de lo que se le agrega
+        if (CHARACTER_COUNT.fullmatch(to_tag(tag)) or to_tag(tag) == "solo") and to_tag(tag) not in seen:
+            seen.add(to_tag(tag))
+            ordered.append(tag)
     for key in ORDER:
         for tag in parts[key]:
             tag = to_danbooru(tag, family)  # frases de Escena → etiquetas (Anima conserva además la frase)
