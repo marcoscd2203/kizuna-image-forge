@@ -1379,9 +1379,7 @@ def reforzar_y_medir(o, trabajo, resultado, medidas):
         prueba.ropa_peso, prueba.una_sola, prueba.notas = faltan, resultado["fuerza"], []
         generar_muestra(prueba, muestra)
         nuevas = fidelidad(prueba, trabajo), cobertura_ropa(prueba, trabajo), diseno_muestra(prueba, trabajo)
-        if nuevas[0] is not None and not que_pierde(nuevas, medidas) \
-                and puntaje_fiel(*nuevas[:2], nuevas[2] if medidas[2] else None) \
-                < puntaje_fiel(*medidas[:2], medidas[2] if nuevas[2] else None):
+        if nuevas[0] is not None and not que_pierde(nuevas, medidas) and mas_fiel(nuevas, medidas):
             mejor = nuevas
     except Exception:  # noqa: BLE001 — es un atajo: si falla, sigue el segundo intento de siempre
         logging.exception("No se pudo probar la muestra con las prendas reforzadas")
@@ -1483,6 +1481,25 @@ def solo_falla_el_color(distancia, diseno, ropa=None):
                 and (diseno["traje"] <= TRAJE_CASI_FIEL or ropa is not None and ropa >= ROPA_ENTERA))
 
 
+def comparador(o, trabajo, medidas):
+    """Para el segundo intento: mide la muestra y el retrato apenas están y dice si le gana al primero. Si pierde, no se
+    pintan las pruebas de cambio de diseño ni las de otra ropa: se tiraban con él. Lo medido queda en comparar.medidas."""
+    def comparar():
+        nuevas = fidelidad(o, trabajo), cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
+        comparar.medidas = nuevas
+        return mas_fiel(nuevas, medidas)
+    comparar.medidas = None
+    return comparar
+
+
+def mas_fiel(nuevas, anteriores):
+    """¿(distancia, ropa, diseño) nuevas le ganan a las anteriores? Sin distancia no se sabe, y queda lo que había."""
+    if nuevas[0] is None:
+        return False
+    return puntaje_fiel(*nuevas[:2], nuevas[2] if anteriores[2] else None) \
+        < puntaje_fiel(*anteriores[:2], anteriores[2] if nuevas[2] else None)
+
+
 def autocontrol(o, trabajo, resultado):
     """Si la LoRA no quedó fiel al diseño original, la reentrena una vez sola, con más pasos, las referencias con más
     peso y el fan art más estricto, y se queda con la mejor de las dos (la LoRA, la muestra y el retrato)."""
@@ -1545,17 +1562,20 @@ def autocontrol(o, trabajo, resultado):
         resultado.update(entrenar_con_reintentos(o))
         resultado["pasos"] += previos
         completar(o, resultado)
+        o.comparar = comparador(o, trabajo, (primera, ropa1, diseno1))
         muestra_y_retrato(o, trabajo, resultado)
-        segunda = fidelidad(o, trabajo)
-        ropa2, diseno2 = cobertura_ropa(o, trabajo), diseno_muestra(o, trabajo)
+        if o.comparar.medidas is None:   # no llegó al retrato: se mide lo que haya, como siempre
+            o.comparar()
+        segunda, ropa2, diseno2 = o.comparar.medidas
         anotar_paleta(o, resultado)
         anotar_faltantes(o, resultado)
         anotar_cuerpo(o, trabajo, resultado)
     except Exception:  # noqa: BLE001 — si el segundo intento falla, queda el primero
         logging.exception("Falló el segundo intento")
         segunda, ropa2, diseno2 = None, None, None
-    if segunda is not None and puntaje_fiel(segunda, ropa2, diseno2 if diseno1 else None) \
-            < puntaje_fiel(primera, ropa1, diseno1 if diseno2 else None):
+    finally:
+        o.comparar = None
+    if mas_fiel((segunda, ropa2, diseno2), (primera, ropa1, diseno1)):
         resultado["fidelidad"], resultado["fidelidad_primer_intento"] = segunda, primera
         if ropa2 is not None:
             resultado["ropa_fiel"] = ropa2
@@ -3798,7 +3818,15 @@ def _generar_muestra(o, destino):
             fase("retrato", 1, "Retrato listo")
         except Exception:  # noqa: BLE001 — sin retrato queda la muestra recortada, como antes
             logging.exception("No se pudo pintar el retrato")
-        if libres_cambios:
+        sirve = True
+        if libres_cambios and getattr(o, "comparar", None):
+            try:
+                sirve = o.comparar()
+            except Exception:  # noqa: BLE001 — sin comparar se sigue como siempre
+                logging.exception("No se pudo comparar el segundo intento antes de las pruebas")
+            if not sirve:
+                print("El primer intento es más fiel: no se pintan las pruebas de este.", flush=True)
+        if libres_cambios and sirve:
             try:
                 fase("retrato", 1, "Midiendo hasta qué fuerza se le puede cambiar el diseño")
                 o.fuerza_cambios = obediencia.medir(
