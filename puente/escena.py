@@ -782,6 +782,60 @@ for _choice, (_first, _last) in RANDOM_RANGES.items():
             break
     else:
         raise ValueError(f"Rango sin categoría: {_choice}")
+SCENE_OPTIONS["ropa"][1].update({
+    "Lencería sensual · Encaje blanco, lazos y ligas": "white lingerie, white lace bra, white lace panties, floral lace, scalloped trim, thin straps, white bows, side ties, white garter belt, white garter straps, white fishnet thighhighs, lace trim",
+    "Lencería sensual · Satén negro y champán": "black lingerie, black satin bra, black satin panties, champagne trim, gold embroidery, gold clasps, satin bows",
+    "Lencería sensual · Bordado de rosas burdeos": "burgundy lingerie, burgundy bra, burgundy panties, rose embroidery, black lace trim, burgundy garter belt, black thighhighs",
+    "Lencería sensual · Azul noche y estrellas": "navy blue lingerie, navy blue bra, navy blue panties, silver trim, embroidered stars, crescent moon charm, satin straps",
+    "Lencería sensual · Marfil con perlas": "ivory lingerie, ivory lace bodysuit, floral embroidery, pearl embellishments, satin shoulder straps, scalloped trim",
+    "Lencería sensual · Verde esmeralda y oro": "emerald green lingerie, green satin bustier, matching panties, gold piping, gold clasps, leaf embroidery",
+    "Lencería sensual · Lavanda con volados": "lavender lingerie, lavender bralette, lavender shorts, ruffled hem, lace edging, lilac ribbon",
+    "Lencería sensual · Rosa antiguo y encaje": "dusty pink lingerie, pink satin camisole, matching tap shorts, ivory lace trim, rose appliqué, ribbon bow",
+    "Lencería sensual · Negro de encaje geométrico": "black lingerie, black longline bra, high-waisted black panties, geometric lace, satin piping, black garter belt, black stockings",
+    "Navidad · Vestido rojo con capita y gorro": "santa costume, santa hat, fur-trimmed headwear, (red capelet:1.2), fur-trimmed capelet, white fur trim, red ribbon, neck ribbon, pom pom (clothes), red dress, short dress, fur-trimmed dress, black belt, belt buckle, gold buckle, white gloves, wrist bow, white socks, black footwear, ankle boots"
+})
+
+SHORT_DRESS_RANDOM = "Vestido corto de una pieza (aleatorio)"
+LINGERIE_RANDOM = "Lencería sensual (aleatoria)"
+SHORT_DRESSES = {
+    "Rojo cruzado con lazo lateral": "red dress, wrap dress, v-neck, side bow, flutter sleeves",
+    "Azul marino de lunares": "navy blue dress, white polka dots, halter neck, flared skirt",
+    "Blanco de verano con margaritas": "white sundress, spaghetti straps, daisy print, gathered waist",
+    "Negro de terciopelo": "black velvet dress, off shoulder, fitted dress, long sleeves",
+    "Verde salvia con nido de abeja": "sage green dress, smocked bodice, puff sleeves, square neckline",
+    "Lavanda con volados": "lavender dress, tiered skirt, ruffled hem, short sleeves",
+    "Celeste camisero con cinturón": "light blue shirt dress, button front, rolled sleeves, brown belt",
+    "Rosa de cuadros vichy": "pink gingham dress, sweetheart neckline, shoulder bows",
+    "Marfil de punto trenzado": "ivory sweater dress, cable knit, turtleneck, long sleeves",
+    "Turquesa asimétrico": "turquoise dress, one shoulder, draped fabric, fitted waist",
+    "Bordó con tablas": "burgundy dress, pleated skirt, peter pan collar, short sleeves",
+    "Champán de satén": "champagne satin slip dress, thin straps, cowl neck, glossy fabric",
+}
+LINGERIE_DESIGNS = {
+    "Azul petróleo con tul": "teal balconette bra, matching briefs, tulle panels, scalloped trim",
+    "Coral con flores de hibisco": "coral bra, matching panties, hibiscus embroidery, side bows",
+    "Negro y cobre con tiras": "black strappy bra, high waist black panties, copper rings, cross straps",
+    "Blanco con bordado azul": "white bralette, white briefs, blue floral embroidery, picot trim",
+    "Violeta de terciopelo": "purple velvet bustier, matching panties, silver clasps, lace trim",
+    "Rojo cereza con lunares": "red satin bra, red panties, white polka dots, black bows",
+    "Menta de encaje": "mint green lace bodysuit, halter neck, leaf pattern, scalloped edges",
+    "Melocotón con cintas": "peach silk camisole, matching shorts, ribbon straps, lace hem",
+    "Gris perla y plata": "pearl gray longline bra, matching briefs, silver embroidery, garter belt",
+    "Azul cobalto con guipur": "cobalt blue bra, matching panties, guipure lace, satin straps",
+}
+for _label, _details in SHORT_DRESSES.items():
+    SCENE_OPTIONS["ropa"][1]["Vestido corto de una pieza · " + _label] = (
+        "one-piece dress, short dress, above-knee hemline, " + _details)
+for _label, _details in LINGERIE_DESIGNS.items():
+    SCENE_OPTIONS["ropa"][1]["Lencería sensual · " + _label] = "lingerie, " + _details
+
+for _choice, _prefix, _preview in (
+    (SHORT_DRESS_RANDOM, "Vestido corto de una pieza · ", "one-piece dress, short dress, above-knee hemline"),
+    (LINGERIE_RANDOM, "Lencería sensual · ", "lingerie"),
+):
+    SCENE_OPTIONS["ropa"][1][_choice] = _preview
+    RANDOM_CHOICES[_choice] = tuple(n for n in SCENE_OPTIONS["ropa"][1] if n.startswith(_prefix))
+
 missing = [(choice, name) for choice, names in RANDOM_CHOICES.items() for name in names
            if not any(choice in options and name in options for _, options in SCENE_OPTIONS.values())]
 if missing:
@@ -810,18 +864,6 @@ SCENE_OPTIONS["pose"][1].update({
 })
 SCENE_OPTIONS["fondo"][1].update({
     "Bañándose": "Steamy bathroom shower, adult, nude, completely nude, no towel, no covering, uncensored, nipples, areolae, pussy, navel, wet hair, hair down, standing under the running water, wet glistening skin covered in water droplets, water cascading over her body, wet hair clinging to her face and neck, steam rising behind a glass shower screen with condensation, soft cinematic warm bathroom light with a rim light on her wet skin, backlit volumetric steam with soft bokeh, uncensored"
-})
-SCENE_OPTIONS["ropa"][1].update({
-    "Lencería sensual · Encaje blanco, lazos y ligas": "white lingerie, white lace bra, white lace panties, floral lace, scalloped trim, thin straps, white bows, side ties, white garter belt, white garter straps, white fishnet thighhighs, lace trim",
-    "Lencería sensual · Satén negro y champán": "black lingerie, black satin bra, black satin panties, champagne trim, gold embroidery, gold clasps, satin bows",
-    "Lencería sensual · Bordado de rosas burdeos": "burgundy lingerie, burgundy bra, burgundy panties, rose embroidery, black lace trim, burgundy garter belt, black thighhighs",
-    "Lencería sensual · Azul noche y estrellas": "navy blue lingerie, navy blue bra, navy blue panties, silver trim, embroidered stars, crescent moon charm, satin straps",
-    "Lencería sensual · Marfil con perlas": "ivory lingerie, ivory lace bodysuit, floral embroidery, pearl embellishments, satin shoulder straps, scalloped trim",
-    "Lencería sensual · Verde esmeralda y oro": "emerald green lingerie, green satin bustier, matching panties, gold piping, gold clasps, leaf embroidery",
-    "Lencería sensual · Lavanda con volados": "lavender lingerie, lavender bralette, lavender shorts, ruffled hem, lace edging, lilac ribbon",
-    "Lencería sensual · Rosa antiguo y encaje": "dusty pink lingerie, pink satin camisole, matching tap shorts, ivory lace trim, rose appliqué, ribbon bow",
-    "Lencería sensual · Negro de encaje geométrico": "black lingerie, black longline bra, high-waisted black panties, geometric lace, satin piping, black garter belt, black stockings",
-    "Navidad · Vestido rojo con capita y gorro": "santa costume, santa hat, fur-trimmed headwear, (red capelet:1.2), fur-trimmed capelet, white fur trim, red ribbon, neck ribbon, pom pom (clothes), red dress, short dress, fur-trimmed dress, black belt, belt buckle, gold buckle, white gloves, wrist bow, white socks, black footwear, ankle boots"
 })
 # Equivalencias que antes se calculaban al cargar las opciones personales.
 DANBOORU.update({
@@ -980,7 +1022,7 @@ def draw_outfit(choices, rng):
         pool = [name for name in RANDOM_POOL["ropa"]
                 if name not in ORIGINAL_OUTFITS and not GROUP_SHOT.search(_scene_text("ropa", name))]
     else:
-        pool = list(RANDOM_CHOICES.get(choice, ()))
+        pool = [n for n in RANDOM_CHOICES.get(choice, ()) if n in SCENE_OPTIONS["ropa"][1]]
     if not pool:
         return choices
     recent = _RECENT_OUTFITS.setdefault(choice, [])
