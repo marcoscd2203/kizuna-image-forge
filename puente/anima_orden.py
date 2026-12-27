@@ -161,7 +161,7 @@ def _detalle(clave, hay):
     if clave in {"lying", "lying_down"} and hay & {"on_bed", "bed", "pillow", "bedsheet"}:
         return "on back, ~whole body horizontal, hair spread out, ~legs stretched out"
     if clave == "floating" and ("in_water" in hay or "floating_in_the_water" in hay):
-        return "afloat on the water surface, ripples around the body, floating hair"
+        return "on back, ~lying afloat on the water surface, partially submerged, ripples around the body, floating hair"
     if clave == "waving" and any("waving" in t and "both_hands" in t for t in hay):
         return "both hands raised, both palms facing the viewer"
     if clave == "writing" and hay & {"laptop", "writing_on_a_laptop"}:
