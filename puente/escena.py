@@ -12,6 +12,7 @@ from puente.escena_danbooru import TAGS as DANBOORU
 from puente.fondos import DETALLES as DETALLES_FONDO
 from puente.frases import to_tags as to_phrase_tags
 from puente.a_mano import lugar
+from puente.anima_orden import cabe
 from puente.etiquetas import EXPLICIT, split
 
 
@@ -1131,6 +1132,8 @@ def resolve_random(choices, rng):
         pool = [name for name in RANDOM_POOL[key] if not GROUP_SHOT.search(_scene_text(key, name))] or RANDOM_POOL[key]
         if indoor and key != "ropa":
             pool = [name for name in pool if not OUTDOOR.search(_scene_text(key, name))] or pool
+        if key == "pose":   # sin «al borde de la cama» en una cafetería
+            pool = [name for name in pool if cabe(_scene_text(key, name), _scene_text("fondo", out.get("fondo")))] or pool
         if key == "camara":
             pool = [name for name in pool if not PROP_SHOT.search(_scene_text(key, name))] or pool
             if _faces_camera(out):

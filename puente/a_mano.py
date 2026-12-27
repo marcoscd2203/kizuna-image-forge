@@ -144,6 +144,8 @@ def choques(pedido, ficha):
         if donde == "arriba":   # las mangas y el cuello eran de la camisa que salió
             if any(d == "arriba" and x in fuera for x, d in de_ropa.items()) and prenda != "shirt":
                 fuera |= {x for x, d in de_ropa.items() if d == "detalle" and re.search(r"sleeves?|collar|cuffs?|frills?", x)}
+    if any(MANGA_LARGA.search(t) for t in nuevas):   # el buzo salía con las mangas cortas del uniforme (Ayumu, 26-12-2026)
+        fuera |= {t for t in ficha if t in ("short_sleeves", "sleeveless", "bare_arms", "bare_shoulders", "puffy_short_sleeves")}
     if any(lugar(t) == "entero" for t in nuevas):   # la prenda nombrada junto al traje entero es de ese traje
         pass
     return fuera - set(pedido), entran
@@ -185,6 +187,36 @@ def con_lugar(positivo, texto_personaje):
     donde = ("indoors" if any(ADENTRO.match(t) for t in propias)
              else "outdoors" if any(AFUERA.match(t) for t in propias) else "")
     return f"{positivo.rstrip().rstrip(',')}, {donde}" if donde else positivo
+
+
+# Encuadre escrito a mano → la opción de Escena que ya sabe dibujarlo: con «from behind» suelto entre 60 etiquetas del
+# personaje, Anima lo hacía de frente (Yuki, 26-12-2026). De más a menos específico.
+CAMARAS = (({"full_body", "from_behind"}, "Cuerpo completo de espaldas"), ({"full_body", "from_side"}, "Cuerpo completo de perfil"),
+           ({"full_body", "from_below"}, "Cuerpo completo desde abajo"), ({"full_body", "from_above"}, "Cuerpo completo desde arriba"),
+           ({"from_behind"}, "Toma desde atrás"), ({"from_side", "profile"}, "De perfil"), ({"from_side"}, "De costado"),
+           ({"from_below"}, "Contrapicado"), ({"from_above"}, "Picado"), ({"wide_shot", "full_body"}, "Plano general"),
+           ({"close-up"}, "Primer plano"), ({"upper_body"}, "Medio cuerpo"), ({"wide_shot"}, "Plano general"),
+           ({"full_body"}, "Cuerpo completo"))
+APARTA = {"looking_away": "(looking away:1.4)",
+          "looking_back": "(looking back:1.4)", "looking_up": "(looking up:1.4)", "looking_down": "(looking down:1.4)"}
+
+
+def a_escena(positivo, texto_personaje, escena):
+    """(positivo, escena): la cámara escrita pasa a Escena si ahí no hay una elegida, y la mirada pedida pesa lo que hace falta."""
+    propias = {to_tag(t) for t in pedidas(positivo, texto_personaje)}
+    for etiquetas, opcion in CAMARAS if not escena.get("camara") else ():
+        if etiquetas <= propias:
+            fuera = etiquetas | ({"portrait"} if opcion == "Primer plano" else set())
+            positivo = ", ".join(t for t in split(positivo) if to_tag(t) not in fuera or to_tag(t) not in propias)
+            escena = {**escena, "camara": opcion}
+            break
+    if propias & APARTA.keys():
+        positivo = ", ".join(APARTA.get(to_tag(t), t) if to_tag(t) in propias and not t.strip().startswith("(") else t
+                             for t in split(positivo))
+    return positivo, escena
+
+
+MANGA_LARGA = re.compile(r"(?:^|_)(?:hoodie|sweater|turtleneck|coat|jacket|cardigan|blazer|sweatshirt|raincoat)$")
 
 
 def tope_lora(entry, positivo, texto_personaje):
