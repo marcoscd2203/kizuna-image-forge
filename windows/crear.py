@@ -80,7 +80,7 @@ class FitWidth(QObject):
             self.panel.setMinimumWidth(max(380, need))
 
 class LoraRows(QWidget):
-    """Hasta cuatro LoRA con su fuerza; las de otra familia quedan al final de cada lista."""
+    """Hasta cuatro LoRA con su fuerza; las que no son para Anima no se ofrecen."""
     changed = Signal()
 
     def __init__(self):
@@ -98,14 +98,11 @@ class LoraRows(QWidget):
         combo.blockSignals(True)
         combo.clear()
         same = [name for name in self.available if compatible(family_of(self.folder, name), self.family)]
-        other = [name for name in self.available if name not in same]
         for name in same:
             combo.addItem(Path(name).stem, name)
-        if other:
-            combo.insertSeparator(combo.count())
-            for name in other:
-                combo.addItem(f"{Path(name).stem}  ({NAMES[family_of(self.folder, name)]})", name)
-        if selected and combo.findData(selected) < 0:
+        if selected in self.available and selected not in same:   # una sesión guardada con una LoRA de SDXL
+            combo.addItem(f"{Path(selected).stem}  ({NAMES[family_of(self.folder, selected)]})", selected)
+        elif selected and combo.findData(selected) < 0:
             # Con el motor apagado la lista está vacía: no se sabe si falta, así que va solo el nombre.
             combo.addItem(f"{Path(selected).stem}  (no instalada)" if self.available else Path(selected).stem,
                           selected)
