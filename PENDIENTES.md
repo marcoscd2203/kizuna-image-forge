@@ -1,5 +1,24 @@
 # Pendientes de desarrollo
 
+## 27/12/2026 · Escena
+
+- [x] 1.6.280 instalada en segundo plano el 27/12/2026. Código `340bd36` en `build/kif268`. «Acostada...» recupera el gesto de la mano con Lencería sensual, incluidos los 19 diseños y la opción aleatoria. Se comprobó el prompt final sin reintroducir la falda del uniforme. 121 pruebas aprobadas, una omitida. Pendiente la validación visual. Setup local sin publicar.
+
+## 27/12/2026 · Nueva compilación
+
+- [x] 1.6.279 instalada el 27/12/2026 en segundo plano. Recompilación de 1.6.278 con las mismas mejoras contra duplicados y viñetas, sin cambios de lógica. Código `abbd669` en `build/kif268`. Pasaron 30 pruebas. Queda pendiente la validación visual. Setup local sin publicar.
+
+## 27/12/2026 · 1.6.278 instalada
+
+- [x] Filtro final de vistas repetidas y viñetas. Evitar un perfil automático con cámara vertical. Verificado el grafo de 161 fichas.
+- [ ] Comparar renders con una sola figura y con grupos. Revisar duplicados invertidos en el borde y cuadrículas.
+
+## 27/12/2026 · Escena 1.6.277
+
+- [x] Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.
+- [x] Verificados los selectores de vestimenta y pose, y una escena con las diez categorías.
+- [ ] Validar visualmente con semilla fija, distintas LoRA y trajes largos, poses sentadas y acostadas. Comparar manos, pies, ropa, expresión y encuadre.
+
 ## 27-12-2026 · 1.6.281 + APK 2.96: auditoría completa (pedido del usuario)
 - Rama `claude/version-1.6.281` (`build/kif281`), desde la 1.6.272. Terminada la auditoría que Codex dejó cortada a las 21:03 en `build/kif268` (su carpeta quedó como estaba).
 - [x] «Sortear una vez» (`escena.shuffle_once`, `/api/escena/sortear`): opciones concretas, iguales en PC y APK. `pruebas/test_sortear_una_vez.py`.

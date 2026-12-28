@@ -1,14 +1,45 @@
 # Traspaso del proyecto Kizuna Image Forge (generador de imágenes anime con IA local)
 
-Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.281 + APK 2.96: auditoría completa
+## 1.6.282 · Integración de Escena para Anima Turbo
 
-- Rama con lo último: `claude/version-1.6.281` (`build/kif281`), hecha desde la 1.6.272. La rama `integracion/escena-1.6.273` (`build/kif268`, 1.6.273 a 1.6.280) es de Codex y no se une entera: ver PENDIENTES.
+La rama `integracion/escena-turbo-282` (build/kif282) reúne los historiales de 1.6.280 y 1.6.281. Mantiene los filtros de sorteo, APK 2.96 y el catálogo de la PC. Usar esta integración como base para conservar ambas líneas.
 
-### Antes: 1.6.272: la conexión por internet no se reinicia sola
+## Historial 27/12/2026 · 1.6.281 + APK 2.96: auditoría completa
+
+- Rama de la 281: `claude/version-1.6.281` (`build/kif281`), hecha desde la 1.6.272. La rama `integracion/escena-1.6.273` (`build/kif268`, 1.6.273 a 1.6.280) es de Codex y no se une entera: ver PENDIENTES.
+
+## 0. Compatibilidad de pose y vestimenta
+
+1.6.280 instalada en segundo plano el 27/12/2026. Código `340bd36` en `build/kif268`. «Acostada...» recupera el gesto de la mano con Lencería sensual, incluidos los 19 diseños y la opción aleatoria. Se comprobó el prompt final sin reintroducir la falda del uniforme. 121 pruebas aprobadas, una omitida. Pendiente la validación visual. Setup local sin publicar.
+
+### Nueva compilación
+
+1.6.279 instalada el 27/12/2026 en segundo plano. Recompilación de 1.6.278 con las mismas mejoras contra duplicados y viñetas, sin cambios de lógica. Código `abbd669` en `build/kif268`. Pasaron 30 pruebas. Queda pendiente la validación visual. Setup local sin publicar.
+
+### Composición única
+
+1.6.278 instalada en segundo plano el 27/12/2026. APK 2.94. Sin publicar en GitHub. Código `dcf607a`, rama `integracion/escena-1.6.273` en `build/kif268`.
+
+En la imagen de Alina Clover había una copia invertida abajo. El PNG coincidente de la galería pedía una sola persona con CFG 1 y combinaba una cámara desde abajo con un perfil añadido por la mirada. No se aisló una causa única del render. Ahora `puente/anima_orden.py` no agrega un perfil a una vista vertical. `puente/anticlon.py` y `puente/comfy.py` filtran etiquetas de composición múltiple al construir el grafo y piden una escena continua sin eliminar personajes distintos elegidos juntos.
+
+Pasaron 27 pruebas, incluido el caso de Alina. Se verificó el conteo y el filtrado en los grafos de 161 fichas individuales. Pendiente: comparar renders con semillas fijas. El filtro de texto no detecta duplicados en los píxeles.
+
+### Escena · 1.6.277
+
+Versión 1.6.277 instalada en segundo plano el 27/12/2026, APK 2.94. Setup local sin publicar en GitHub. Fuentes vigentes en `build/kif268`, rama `integracion/escena-1.6.273`, código `f3f9c73`. La raíz de instalación conserva fuentes antiguas.
+
+- 1.6.273–275 incorporaron 17 opciones personales, adaptaron «Acostada...» al vestuario y sumaron 12 vestidos cortos y 10 conjuntos de lencería. Los sorteos incluyen 12 y 19 diseños respectivamente.
+- 1.6.276–277 en `puente/escena.py` adelantan la postura, filtran acciones del traje y conservan instrucciones de piernas y pies. En tomas fotográficas se separan los gestos compatibles de la postura y la expresión predeterminadas.
+- Criterio del usuario: las opciones de Escena deben trabajar juntas. Al resolver conflictos conservar los detalles compatibles de cada selección. Ejemplo de regresión en `pruebas/test_pose_vestimenta.py`: Sentada + Bailarina flamenca + brazos cruzados + Seria + De perfil.
+- Verificación: 107 pruebas aprobadas, 1 omitida. Se comprobaron la presencia y el orden de la pose en 586 × 448 combinaciones de selectores, y prompts con las diez categorías activas. La matriz no equivale a renders ni cubre cada resultado de cada sorteo.
+
+Pendiente: validación visual con semilla fija.
+
+### 1.6.272
 
 - El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), instalada el 27/12 a las 18:25, sin publicar. APK 2.94 sin cambios.
 
