@@ -21,8 +21,25 @@ class VestimentaAlAzar(unittest.TestCase):
         self.assertTrue(set(salieron) <= set(lista))
 
     def test_casual_no_repite(self):
-        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 41)
+        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 71)
         self.assertEqual(len(set(self.sorteo(escena.CASUAL_RANDOM, 10))), 10)
+
+    def test_rockeras_con_su_sorteo(self):
+        grupo = escena.RANDOM_CHOICES[escena.ROCKER_RANDOM]
+        self.assertEqual((len(grupo), len({escena.BASE_OPTIONS["ropa"][n] for n in grupo})), (30, 30))
+        self.assertTrue(set(grupo) < set(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]))
+        self.assertIn(escena.ROCKER_RANDOM, escena.BASE_OPTIONS["ropa"])
+        self.assertNotIn(escena.ROCKER_RANDOM, escena.RANDOM_POOL["ropa"])
+        self.assertEqual(set(self.sorteo(escena.ROCKER_RANDOM, 400)), set(grupo))
+        # solo prendas: nada que empuje la pose, la cámara, el lugar, la luz o la expresión
+        otras = set().union(*(tags for clave, tags in escena.OPTION_TAGS.items() if clave != "ropa"))
+        for nombre in grupo:
+            tags = escena.tag_set_of(escena.BASE_OPTIONS["ropa"][nombre])
+            self.assertIn("miniskirt", escena.BASE_OPTIONS["ropa"][nombre], nombre)
+            self.assertIn("low-cut_top", tags, nombre)
+            self.assertFalse(any("turtleneck" in t or t == "scarf" for t in tags), nombre)
+            self.assertFalse(tags & otras - {"casual"}, nombre)
+            self.assertFalse(any(escena.HELD_PROP.search(t) for t in tags), nombre)
 
     def test_minifaldas_informales_y_combinadas(self):
         casual = set(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM])

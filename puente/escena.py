@@ -529,6 +529,8 @@ RANDOM_CHOICES[MILITARY_RANDOM] = tuple(
     name for name in CATALOG["ropa"][1] if name.startswith(("Militar · ", "Idol · militar con minifalda")))
 CASUAL_RANDOM = "Casual con minifalda (aleatorio)"
 RANDOM_CHOICES[CASUAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Casual · "))
+ROCKER_RANDOM = "Casual rockera con minifalda (aleatorio)"
+RANDOM_CHOICES[ROCKER_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Casual · Rockera: "))
 INFORMAL_RANDOM = "Informal sensual con minifalda (aleatorio)"
 MINIFALDA_RANDOM = "Casual e informal con minifalda (aleatorio)"
 RANDOM_CHOICES[INFORMAL_RANDOM] = tuple(name for name in CATALOG["ropa"][1] if name.startswith("Informal sensual · "))
