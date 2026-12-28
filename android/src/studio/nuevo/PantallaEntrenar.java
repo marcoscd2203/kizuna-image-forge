@@ -1475,32 +1475,109 @@ final class PantallaEntrenar {
 
     private void subirTraje(JSONObject f, Uri uri) {
         TextView estado = Estilo.nota(c, "Leyendo la foto…");
-        TextView prendas = Estilo.texto(c, "", 14, Estilo.TEXTO, null);
+        TextView opcion = Estilo.texto(c, "", 20, Estilo.TEXTO, Estilo.NEGRITA), donde = Estilo.nota(c, "");
+        opcion.setTextIsSelectable(true);
+        opcion.setVisibility(View.GONE);
+        LinearLayout pasos = Estilo.columna(c), informe = Estilo.columna(c);
         ImageView vista = new ImageView(c);
         vista.setAdjustViewBounds(true);
         vista.setMaxHeight(dp(240));
         e.capas.hoja(Estilo.texto(c, f == null ? "Traje para Vestimenta" : "Traje para " + f.optString("nombre"), 18, Estilo.TEXTO, Estilo.NEGRITA), e.capas.espacio(10),
-                vista, e.capas.espacio(8), estado, e.capas.espacio(6), prendas);
+                vista, e.capas.espacio(8), estado, opcion, donde, e.capas.espacio(6), pasos, e.capas.espacio(6), informe);
         e.inicio.fotoDataset(uri, crudo -> {
-            byte[] jpeg = crudo == null ? null : PantallaCrear.reducir(crudo, 1280);
+            byte[] jpeg = crudo == null ? null : PantallaCrear.reducir(crudo, 1600);   // el calzado y los adornos se leen de cerca
             if (jpeg == null) { estado.setText("No se pudo leer la foto."); return; }
             vista.setImageBitmap(Imagenes.decodificar(jpeg, 480));
             estado.setText("La PC está leyendo las prendas…");
             String destino = f == null ? "destino=vestimenta" : "id=" + EstudioNativo.enc(f.optString("id"));
-            e.api.postBytesLargo("/api/entrenar/traje?" + destino, jpeg, "image/jpeg", 900_000, (r, b, x) -> {
+            String seguimiento = java.util.UUID.randomUUID().toString().replace("-", "");
+            boolean[] termino = {false};
+            android.os.Handler reloj = new android.os.Handler(android.os.Looper.getMainLooper());
+            reloj.postDelayed(new Runnable() {
+                @Override public void run() {
+                    // con la hoja cerrada la PC termina igual; acá solo se deja de preguntar
+                    if (termino[0] || e.cerrado() || !pasos.isAttachedToWindow()) return;
+                    e.api.get("/api/entrenar/trajeavance?seguimiento=" + seguimiento, (r, b, x) -> {
+                        if (termino[0]) return;
+                        if (x == null && r != null) pintarPasosTraje(pasos, r.optJSONArray("pasos"), true);
+                        reloj.postDelayed(this, 1200);
+                    });
+                }
+            }, 800);
+            e.api.postBytesLargo("/api/entrenar/traje?" + destino + "&seguimiento=" + seguimiento, jpeg, "image/jpeg", 900_000, (r, b, x) -> {
+                termino[0] = true;
+                if (x == null && r != null) {
+                    pintarPasosTraje(pasos, r.optJSONArray("pasos"), false);
+                    pintarInformeTraje(informe, r);
+                }
                 if (x != null || r == null || !r.optBoolean("ok")) {
-                    estado.setText(x != null ? String.valueOf(x.getMessage()) : "No se pudo leer el traje.");
+                    estado.setText(x != null ? String.valueOf(x.getMessage()) : r != null && !r.optString("error").isEmpty()
+                            ? "No se agregó. " + r.optString("error") : "No se pudo leer el traje.");
+                    estado.setTextColor(Estilo.ERROR);
                     return;
                 }
                 // una PC sin actualizar no conoce «destino» y contesta con error: nunca llega acá sin haberlo guardado
-                estado.setText("«" + r.optString("traje") + (f == null
-                        ? "» ya está en Vestimenta, para cualquier personaje. Si algo no coincide, corregilo en Escena."
-                        : "» ya está en su ficha y en Vestimenta. Si algo no coincide, corregilo en Personajes, en «Trajes»."));
-                prendas.setText(r.optString("prendas").replace('_', ' '));
+                String como = r.optString("resultado");
+                opcion.setText("👗 " + r.optString("opcion", r.optString("traje")));
+                opcion.setVisibility(View.VISIBLE);
+                estado.setText(("existe".equals(como) ? "Ya existía, así que no se repitió. Su opción es:"
+                        : "mejorado".equals(como) ? "Ya existía, pero incompleto: se le sumó lo que le faltaba. Su opción es:"
+                        : "Prenda agregada. Su opción se llama:"));
+                donde.setText("Está en " + r.optString("donde", "Vestimenta") + ". Si algo no coincide, corregilo en "
+                        + (f == null ? "Escena." : "Personajes, en «Trajes»."));
+                estado.setTextColor(Estilo.OK);
                 if (f == null) e.cargarEscena(null);
                 else e.cargarPersonajes(null);
             });
         });
+    }
+
+    /** Lo que va haciendo la PC con el traje, con los segundos; «sigue» marca el último como en curso. */
+    private void pintarPasosTraje(LinearLayout donde, JSONArray pasos, boolean sigue) {
+        int n = pasos == null ? 0 : pasos.length();
+        if (n == 0) return;
+        donde.removeAllViews();
+        for (int i = 0; i < n; i++) {
+            JSONObject p = pasos.optJSONObject(i);
+            if (p == null) continue;
+            String como = p.optString("estado");
+            boolean ahora = sigue && i == n - 1;
+            donde.addView(Estilo.texto(c, (ahora ? "…  " : "error".equals(como) ? "✕  " : "aviso".equals(como) ? "!  " : "✓  ")
+                    + p.optString("texto") + "  ·  " + Math.round(p.optDouble("s", 0)) + " s", 12,
+                    ahora ? Estilo.TEXTO : "error".equals(como) ? Estilo.ERROR : "aviso".equals(como) ? Estilo.ORO : Estilo.SUAVE, Estilo.NORMAL),
+                    Estilo.arriba(c, 3));
+        }
+    }
+
+    /** Prenda por prenda: agregada, incluida en otra o no agregada, con el porqué. */
+    private void pintarInformeTraje(LinearLayout donde, JSONObject r) {
+        donde.removeAllViews();
+        JSONArray informe = r.optJSONArray("informe");
+        if (informe == null) {   // una PC sin actualizar manda solo la lista
+            donde.addView(Estilo.texto(c, r.optString("prendas").replace('_', ' '), 14, Estilo.TEXTO, null));
+            return;
+        }
+        String[] titulos = {"Agregadas", "Incluidas en otra", "No agregadas"};
+        for (int grupo = 0; grupo < 3; grupo++) {
+            LinearLayout filas = Estilo.columna(c);
+            for (int i = 0; i < informe.length(); i++) {
+                JSONObject p = informe.optJSONObject(i);
+                if (p == null) continue;
+                String dentro = p.optString("dentro").replace('_', ' ');
+                if (grupo != (p.optBoolean("agregada") ? 0 : dentro.isEmpty() ? 2 : 1)) continue;
+                String seguro = p.isNull("seguridad") ? "" : " · " + Math.round(p.optDouble("seguridad") * 100) + " %";
+                filas.addView(Estilo.texto(c, (grupo == 0 ? "✓  " : grupo == 1 ? "=  " : "✕  ") + p.optString("etiqueta").replace('_', ' '), 14,
+                        grupo == 0 ? Estilo.OK : grupo == 1 ? Estilo.SUAVE : Estilo.ERROR, Estilo.FUERTE), Estilo.arriba(c, 6));
+                filas.addView(Estilo.texto(c, grupo == 1 ? "está en «" + dentro + "»" : p.optString("zona") + " · " + p.optString("motivo") + seguro,
+                        11, Estilo.SUAVE, Estilo.NORMAL));
+            }
+            if (filas.getChildCount() == 0) continue;
+            donde.addView(Estilo.texto(c, titulos[grupo] + " (" + filas.getChildCount() / 2 + ")", 14, Estilo.TEXTO, Estilo.NEGRITA), Estilo.arriba(c, 12));
+            donde.addView(filas);
+        }
+        JSONArray faltan = r.optJSONArray("faltan");
+        for (int i = 0; faltan != null && i < faltan.length(); i++)
+            donde.addView(Estilo.texto(c, "!  " + faltan.optString(i), 12, Estilo.ORO, Estilo.NORMAL), Estilo.arriba(c, i == 0 ? 12 : 3));
     }
 
     private View celdaReentreno(JSONObject f) {

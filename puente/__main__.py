@@ -623,6 +623,10 @@ class Handler(BaseHTTPRequestHandler):
                     marca = marcas.get(query.get("id", ""))
                     self.respond(200, {**marca, "pasos": list(marca.get("pasos") or [])} if marca
                                  else {"estado": "desconocido"})
+                elif action == "trajeavance":
+                    # los pasos de «Agregar un traje» que está en curso, para mostrarlos mientras la PC lee
+                    avance = self.server.__dict__.get("trajes_en_curso", {}).get(query.get("seguimiento", ""))
+                    self.respond(200, {"pasos": list(avance["pasos"]) if avance else []})
                 elif action == "reentrenables":
                     self.respond(200, {"fichas": trainer.reentrenables(self.server.library)})
                 elif action == "muestras":
@@ -647,13 +651,30 @@ class Handler(BaseHTTPRequestHandler):
             if action == "traje":
                 # un traje de una imagen a la lista de la ficha, sin reentrenar, o con ?destino=vestimenta a Vestimenta,
                 # para cualquier personaje (windows/traje_imagen.py)
-                from windows.traje_imagen import agregar, agregar_a_vestimenta
-                if query.get("destino") == "vestimenta":
-                    self.respond(200, {"ok": True, **agregar_a_vestimenta(self.read_body(IMAGE_LIMIT), trainer.etiquetar,
-                                                                          str(query.get("titulo", "")))})
+                # Con ?seguimiento= cada paso se puede ir pidiendo en …/trajeavance mientras se espera la respuesta.
+                from windows.traje_imagen import TrajeError, agregar, agregar_a_vestimenta
+                datos, titulo = self.read_body(IMAGE_LIMIT), str(query.get("titulo", ""))
+                marca = re.sub(r"[^0-9a-f]", "", str(query.get("seguimiento", "")))[:32]
+                avances = self.server.__dict__.setdefault("trajes_en_curso", {})
+                for vieja in [m for m, a in list(avances.items()) if time.time() - a["hora"] > 1800]:
+                    avances.pop(vieja, None)
+                pasos = []
+                if marca:
+                    avances[marca] = {"hora": time.time(), "pasos": pasos}
+
+                def leer_prendas(imagen):
+                    return trainer.etiquetar_prendas(imagen, lambda texto: pasos.append(
+                        {"s": round(time.time() - inicio, 1), "texto": texto, "estado": "ok"}))
+                inicio = time.time()
+                try:
+                    if query.get("destino") == "vestimenta":
+                        hecho = agregar_a_vestimenta(datos, leer_prendas, titulo, pasos.append)
+                    else:
+                        hecho = agregar(self.server.library, str(query.get("id", "")), datos, leer_prendas, titulo, pasos.append)
+                except TrajeError as error:   # no se agregó, pero se muestra qué vio y dónde se cortó
+                    self.respond(200, {"ok": False, "error": str(error), "pasos": pasos, "informe": error.informe})
                     return
-                self.respond(200, {"ok": True, **agregar(self.server.library, str(query.get("id", "")), self.read_body(IMAGE_LIMIT),
-                                                         trainer.etiquetar, str(query.get("titulo", "")))})
+                self.respond(200, {"ok": True, **hecho, "pasos": pasos})
                 return
             if action == "identificar":
                 # quién es el personaje de una imagen (etiquetadores en la PC e internet a la vez). Con ?id= la PC

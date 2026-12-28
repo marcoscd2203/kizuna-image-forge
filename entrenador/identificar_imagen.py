@@ -206,6 +206,8 @@ def main():
     parser.add_argument("--herramientas", required=True)
     parser.add_argument("--solo-etiquetas", action="store_true",
                         help="sólo las etiquetas Danbooru de la imagen (sin galería ni figuras)")
+    parser.add_argument("--prendas", action="store_true",
+                        help="las prendas de un traje: el personaje recortado y por partes, con lo que vio cada etiquetador")
     parser.add_argument("--carpeta", help="escanear a fondo cada imagen de un dataset y sumar a su .txt lo que ve")
     args = parser.parse_args()
     if not args.imagen and not args.carpeta:
@@ -239,6 +241,14 @@ def main():
         except Exception as error:  # sin YOLO sigue con el lbpcascade: encuentra menos caras en las grupales
             vd.etapa(f"Sin el detector de caras YOLO ({error or type(error).__name__}); sigo con el básico.")
             yolo = None
+        if args.prendas:
+            for ruta in args.imagen:
+                try:
+                    salida = votos_de_prendas(ruta, etiquetadores, detector, yolo)
+                except Exception as error:  # el programa muestra el motivo
+                    salida = {"ok": False, "error": str(error) or type(error).__name__}
+                print("RESULTADO " + json.dumps(salida, ensure_ascii=False), flush=True)
+            return
     except Exception as error:  # el programa muestra el motivo
         print("RESULTADO " + json.dumps({"ok": False, "error": str(error) or type(error).__name__},
                                         ensure_ascii=False), flush=True)
@@ -322,6 +332,124 @@ def etiquetas_danbooru(ruta, etiquetadores, detector):
                                        "tipo": "personaje" if e in nombres else "obra" if e in obras else "general"}
                                       for e in orden],
             "texto": ", ".join(orden)}
+
+
+# Las prendas de un traje («Agregar un traje»). En la imagen entera, a 448 px, el calzado y los adornos quedan de pocos
+# píxeles: se mira también al personaje recortado y cada parte del cuerpo de cerca. Acá no se decide nada: se devuelve
+# lo que vio cada etiquetador en cada vista y windows/traje_imagen.py lo pesa y explica cada decisión.
+VOTO_WD, VOTO_CAMIE = 0.15, 0.4   # por debajo ni se cuenta como duda
+
+
+def sin_margen(rgb, tolerancia=14):
+    """(x0, y0, x1, y1) de lo dibujado si el fondo es liso; la imagen entera si no lo es."""
+    import numpy as np
+    alto, ancho = rgb.shape[:2]
+    borde = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).astype(np.int16)
+    fondo = np.median(borde, axis=0)
+    if (np.abs(borde - fondo).max(axis=1) <= tolerancia).mean() < 0.8:
+        return 0, 0, ancho, alto
+    dibujo = np.abs(rgb.astype(np.int16) - fondo).max(axis=2) > tolerancia
+    filas, columnas = np.flatnonzero(dibujo.mean(axis=1) > 0.004), np.flatnonzero(dibujo.mean(axis=0) > 0.004)
+    if len(filas) < alto * 0.1 or len(columnas) < ancho * 0.05:
+        return 0, 0, ancho, alto
+    return int(columnas[0]), int(filas[0]), int(columnas[-1]) + 1, int(filas[-1]) + 1
+
+
+def figura_de(rgb, cara, tolerancia=18):
+    """(x0, y0, x1, y1) del personaje de esa cara: lo dibujado que está unido a ella, sobre un fondo liso. Así no molestan las
+    barras de una captura de pantalla, un marco ni una franja de la página. None si el fondo no es liso."""
+    import cv2
+    import numpy as np
+    alto, ancho = rgb.shape[:2]
+    x, y, w, h = cara
+    a0, b0, a1, b1 = int(max(0, x - w * 3)), int(max(0, y - h)), int(min(ancho, x + w * 4)), int(min(alto, y + h * 8))
+    zona = rgb[b0:b1, a0:a1].reshape(-1, 3)
+    grupos, cuantos = np.unique(zona // 16, axis=0, return_counts=True)
+    if not len(cuantos) or cuantos.max() < len(zona) * 0.25:
+        return None
+    fondo = np.median(zona[(zona // 16 == grupos[cuantos.argmax()]).all(axis=1)], axis=0)
+    dibujo = (np.abs(rgb.astype(np.int16) - fondo).max(axis=2) > tolerancia).astype(np.uint8)
+    lado = max(3, int(w * 0.06)) | 1
+    dibujo = cv2.morphologyEx(dibujo, cv2.MORPH_CLOSE, np.ones((lado, lado), np.uint8))
+    _, partes, datos, _ = cv2.connectedComponentsWithStats(dibujo, connectivity=8)
+    en_cara = partes[max(0, y):y + h, max(0, x):x + w]
+    en_cara = en_cara[en_cara > 0]
+    if not en_cara.size:
+        return None
+    fx, fy, fw, fh = (int(v) for v in datos[np.bincount(en_cara).argmax()][:4])
+    # más ancho que alto o casi toda la imagen: quedó pegado a un fondo o a otro personaje
+    if fh < h * 1.5 or fw > w * 9 or fh > h * 13:
+        return None
+    return fx, fy, fx + fw, fy + fh
+
+
+def vistas_de_traje(rgb, caras):
+    """([(nombre, recorte)], cuántos personajes). La imagen entera, el personaje principal (la cara más grande) y su
+    torso, cintura y piernas. Sin caras (de espaldas, un maniquí) las partes salen de lo dibujado."""
+    alto, ancho = rgb.shape[:2]
+    x0, y0, x1, y1 = sin_margen(rgb)
+    mayor = max((w for _, _, w, _ in caras), default=0)
+    caras = sorted((c for c in caras if c[2] >= mayor * 0.4), key=lambda c: -c[2] * c[3])
+    arriba = y0
+    if caras:
+        x, y, w, h = caras[0]
+        medio = x + w / 2
+        # hasta la mitad del camino a la cara vecina, para no leer la ropa de otro
+        izquierda = max([(medio + a + c / 2) / 2 for a, _, c, _ in caras[1:] if a + c / 2 < medio] + [x0, medio - w * 3.2])
+        derecha = min([(medio + a + c / 2) / 2 for a, _, c, _ in caras[1:] if a + c / 2 >= medio] + [x1, medio + w * 3.2])
+        x0, x1 = int(max(0, izquierda)), int(min(ancho, derecha))
+        y0, y1 = int(max(y0, y - h * 1.2)), int(min(y1, y + h * 10))
+        figura = figura_de(rgb, caras[0])
+        if figura:
+            x0, x1 = max(x0, figura[0]), min(x1, figura[2])
+            y0, y1 = max(0, figura[1]), min(alto, figura[3])
+        arriba = int(min(y1, y + h * 0.8))   # el mentón: de ahí para abajo es ropa
+    vistas = [("imagen", rgb)]
+
+    def sumar(nombre, a, b):
+        a, b = int(max(0, a)), int(min(alto, b))
+        if x1 - x0 >= 48 and b - a >= 48:
+            vistas.append((nombre, rgb[a:b, x0:x1].copy()))
+    if (x1 - x0) * (y1 - y0) < ancho * alto * 0.85:
+        sumar("personaje", y0, y1)
+    cuerpo = y1 - arriba
+    # un retrato no tiene cintura ni piernas: partirlo inventaba faldas y zapatos
+    if caras and cuerpo < caras[0][3] * 2.5:
+        sumar("torso", arriba, y1)
+    elif caras and cuerpo < caras[0][3] * 4:
+        sumar("torso", arriba, arriba + cuerpo * 0.7)
+        sumar("cintura", arriba + cuerpo * 0.4, y1)
+    else:
+        sumar("torso", arriba, arriba + cuerpo * 0.45)
+        sumar("cintura", arriba + cuerpo * 0.25, arriba + cuerpo * 0.65)
+        sumar("piernas", arriba + cuerpo * 0.55, y1)
+    return vistas, len(caras)
+
+
+def votos_de_prendas(ruta, etiquetadores, detector, yolo=None):
+    """{"vistas", "personajes", "etiquetadores", "votos": {etiqueta: {vista: {"wd": p, "camie": p}}}}"""
+    import numpy as np
+    vd.etapa("Buscando al personaje en la imagen…")
+    rgb = leer_rgb(ruta)
+    try:
+        caras = yolo.caras(rgb) if yolo is not None else [c for c in detector.detectMultiScale(rgb.mean(axis=2).astype(np.uint8), 1.06, 5)]
+        caras = [tuple(int(v) for v in c) for c in caras]
+    except Exception:  # sin caras las partes salen de lo dibujado
+        caras = []
+    vistas, personajes = vistas_de_traje(rgb, caras)
+    votos = {}
+    for nombre_vista, vista in vistas:
+        vd.etapa({"imagen": "Mirando la imagen entera…", "personaje": "Mirando al personaje recortado…"}.get(
+            nombre_vista, f"Mirando de cerca: {nombre_vista}…"))
+        for etiquetador in etiquetadores:
+            es_camie = isinstance(etiquetador, Camie)
+            probs = etiquetador.probabilidades(vista)
+            for i in np.flatnonzero(probs >= (VOTO_CAMIE if es_camie else VOTO_WD)):
+                if etiquetador.categorias[i] == 0 and etiquetador.nombres[i] not in FUERA:
+                    votos.setdefault(etiquetador.nombres[i], {}).setdefault(nombre_vista, {})[
+                        "camie" if es_camie else "wd"] = round(float(probs[i]), 3)
+    return {"ok": True, "vistas": [n for n, _ in vistas], "personajes": personajes,
+            "etiquetadores": ["Camie" if isinstance(e, Camie) else "WD" for e in etiquetadores], "votos": votos}
 
 
 # Escaneo a fondo del dataset: el entrenador arma sus propias etiquetas mirando cada imagen (WD + Camie, la imagen

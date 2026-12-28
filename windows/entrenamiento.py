@@ -1303,6 +1303,59 @@ class Entrenador:
         resultado.pop("imagen", None)
         return resultado
 
+    def etiquetar_prendas(self, datos, progreso=None):
+        """Lo que ven los etiquetadores de un traje, vista por vista (identificar_imagen.py --prendas): {"votos",
+        "vistas", "personajes", "etiquetadores"}. progreso(texto) recibe cada etapa. Lo pesa windows/traje_imagen.py."""
+        if not datos or len(datos) < 64:
+            raise ValueError("La imagen está vacía.")
+        python = self.paths()[0]
+        if not python or not Path(python).is_file():
+            raise ValueError("Para leer un traje hace falta el motor ComfyUI instalado.")
+        script = script_entrenador("identificar_imagen.py")
+        if not script.is_file():
+            raise ValueError("Falta el etiquetador de imágenes: reinstalá el programa.")
+        herramientas = self.jobs.parent / "herramientas"
+        temporal = herramientas / f"_traje-{uuid.uuid4().hex[:8]}.img"
+        temporal.parent.mkdir(parents=True, exist_ok=True)
+        temporal.write_bytes(datos)
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
+        resultado, ultima = None, ""
+        try:
+            proceso = subprocess.Popen(
+                [python, "-s", "-X", "utf8", "-u", str(script), "--prendas", "--imagen", str(temporal),
+                 "--herramientas", str(herramientas)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True,
+                encoding="utf-8", errors="replace", creationflags=en_segundo_plano())
+            reloj = threading.Timer(900, proceso.kill)
+            reloj.daemon = True
+            reloj.start()
+            try:
+                for linea in proceso.stdout:
+                    linea = linea.strip()
+                    if linea.startswith("ETAPA:"):
+                        ultima = linea[6:].strip()
+                        if progreso:
+                            progreso(ultima)
+                    elif linea.startswith("RESULTADO "):
+                        try:
+                            resultado = json.loads(linea[10:])
+                        except ValueError:
+                            pass
+                proceso.wait()
+            finally:
+                reloj.cancel()
+        except OSError as error:
+            raise ValueError(f"No se pudo leer el traje. {error}") from None
+        finally:
+            try:
+                temporal.unlink(missing_ok=True)
+            except OSError:
+                pass
+        if not resultado or not resultado.get("ok"):
+            raise ValueError((resultado or {}).get("error") or
+                             f"El etiquetador se cerró antes de terminar{f' (iba por: {ultima})' if ultima else ''}.")
+        return resultado
+
     def _galeria(self, python):
         """La galería de parecidos (entrenador/galeria_ccip.py: retratos de AniList para reconocer a los personajes
         que los etiquetadores no conocen) se arma sola en segundo plano, con prioridad baja, la primera vez que se

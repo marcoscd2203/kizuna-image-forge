@@ -1024,24 +1024,20 @@ class TrainPage(Page):
         except OSError as error:
             QMessageBox.warning(self, "Agregar un traje", f"No se pudo abrir la imagen: {error}")
             return
+        from windows.traje_dialogo import TrajeDialog
+        nombre = next((f["nombre"] for f in fichas if f["id"] == elegida[0]), "") if elegida[0] else ""
+        dialogo = TrajeDialog(self, self.studio, nombre, QPixmap(ruta))
         self.outfit_button.setEnabled(False)
         self.outfit_button.setText("Leyendo el traje…")
 
         def listo(ok, r):
             self.outfit_button.setEnabled(True)
             self.outfit_button.setText("Agregar un traje")
-            r = r if isinstance(r, dict) else {}
-            if not ok or not r.get("ok"):
-                QMessageBox.warning(self, "Agregar un traje", r.get("error") or "No se pudo leer el traje.")
-                return
-            if r.get("nombre"):
-                donde, corregir = f"la ficha de {r['nombre']}, y en Vestimenta dentro de Escena", "Personajes, en «Trajes»"
-            else:
-                donde, corregir = "Vestimenta, dentro de Escena, para cualquier personaje", "Escena, en Vestimenta"
-            QMessageBox.information(self, "Agregar un traje", f"«{r['traje']}» ya está en {donde}.\n\n"
-                                    f"{r['prendas'].replace('_', ' ')}\n\nSi algo no coincide, corregilo en {corregir}.")
+            dialogo.terminar(ok, r)
         destino = {"id": elegida[0]} if elegida[0] else {"destino": "vestimenta"}
-        self.studio.request("/api/entrenar/traje?" + urlencode(destino), listo, raw=datos, timeout=900_000)
+        self.studio.request("/api/entrenar/traje?" + urlencode({**destino, "seguimiento": dialogo.seguimiento}), listo, raw=datos,
+                            timeout=900_000)
+        dialogo.show()
 
     def tag_image(self):
         """«Etiquetar imagen»: etiquetas Danbooru de cualquier imagen (windows/etiquetar_imagen.py)."""

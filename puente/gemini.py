@@ -125,6 +125,11 @@ def responde():
     return time.time() >= _caido["hasta"]
 
 
+def reintentar():
+    """Corta la pausa que sigue a una falla: lo pidió el usuario a mano y es una sola imagen (windows/traje_imagen.py)."""
+    _caido["hasta"] = 0.0
+
+
 def ve_imagenes():
     """¿Se le mandan las imágenes de referencia y la muestra de cada LoRA? (puente/gemini_vision.py)"""
     return responde() and manda_imagenes()
