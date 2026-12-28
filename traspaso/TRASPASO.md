@@ -32,7 +32,11 @@ Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO · PC 1.6.285 instalada (28/12/2026), APK 2.97 sin cambios
+## 28-12-2026 · Trajes agregados y Escena
+
+PC 1.6.286 instalada (f5ba3c9). Escena aplica las mismas reglas de chaqueta y peinado a los trajes agregados a Vestimenta y a la ficha. Pasaron 38 pruebas, incluida la comparación de etiquetas en las nueve categorías restantes. Pendiente la comprobación visual con Anima Turbo.
+
+## PC 1.6.285 instalada (28/12/2026), APK 2.97 sin cambios
 
 Rama `integracion/escena-turbo-282` (`build/kif282`), código `3e45a86`. Es la base vigente. La release de GitHub acompaña a esta versión.
 

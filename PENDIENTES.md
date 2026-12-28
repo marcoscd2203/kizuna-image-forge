@@ -28,6 +28,10 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · Trajes agregados y Escena
+
+PC 1.6.286 instalada (f5ba3c9). Escena aplica las mismas reglas de chaqueta y peinado a los trajes agregados a Vestimenta y a la ficha. Pasaron 38 pruebas, incluida la comparación de etiquetas en las nueve categorías restantes. Pendiente la comprobación visual con Anima Turbo.
+
 ## 28-12-2026 · 1.6.285 instalada: trajes agregados fijos en Vestimenta
 
 - [x] Los trajes que «Agregar un traje» suma a Vestimenta quedan fijos, como los del catálogo: sin ✎, en los sorteos y recuperables con «Restaurar».
