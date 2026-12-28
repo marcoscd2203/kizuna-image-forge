@@ -7,7 +7,7 @@ def test_pose_antes_del_traje():
     c = "1girl, solo, adult, blue hair, standing, school uniform"
     for family in ("anima", "illustrious"):
         for outfit in ({"ropa": "Bailarina flamenca"}, {"ropa": "Uniforme original"},
-                       {"ropa": e.SHORT_DRESS_RANDOM},
+                       {"ropa": e.SHORT_DRESS_RANDOM}, {"ropa": e.LINGERIE_RANDOM},
                        {"ropa": e.CUSTOM_OUTFIT, e.CUSTOM_KEY: "standing, red dress, running shoes"}):
             asked = set()
             p, n = e.condition_scene(c, "sitting", {"pose": "Sentada", **outfit}, 11,

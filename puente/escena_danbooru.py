@@ -6,6 +6,7 @@ Cada frase → etiquetas que existen en Danbooru (verificadas). Lista vacía: no
 Generado automáticamente y revisado a mano."""
 
 TAGS = {
+    'both_legs_raised_upward_in_a_v_shape': 'legs up, legs apart',
     'rear_view_with_the_subject_facing_away_from_the_viewer': 'back',
     'shifting_her_weight_onto_one_straight_leg_with_both_hands_at_her_waist_and_her_shoulders_squared': 'contrapposto, hands on own hips, standing',
     'standing_in_profile_with_her_hands_loosely_clasped_behind_her_and_her_shoulders_relaxed': 'standing, profile, arms behind back',

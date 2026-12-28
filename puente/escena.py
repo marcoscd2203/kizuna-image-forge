@@ -488,7 +488,6 @@ RANDOM_RANGES = {
     "Club escolar · actividad aleatoria": ("Club escolar de música", "Club escolar de caligrafía"),
     "En casa · casual (aleatoria)": ("Oversized hoodie y bragas", "Ropa de casa de punto"),
     "En casa · loungewear (aleatoria)": ("Sujetador deportivo y shorts", "Camisa de dormir de botones"),
-    "En casa · lencería (aleatoria)": ("Sujetador y bragas a juego", "Toalla en la cintura"),
     "Relajada (aleatoria)": ("Relajada · boca abajo con el mentón en las manos", "Relajada · sentada al borde de la cama inclinada"),
 }
 RANDOM_CHOICES = {
@@ -500,8 +499,9 @@ RANDOM_CHOICES = {
                              "Sonrisa de alivio con ojos cerrados", "Alivio exhalando",
                              "Mirada hacia abajo con una leve sonrisa", "Sonrisa leve de labios cerrados",
                              "Somnolencia bostezando", "Calma con mirada lateral", "Somnolienta", "Sonrisa cansada"),
-    "Ropa interior (aleatoria)": ("Ropa interior", "Lencería sensual", "Desnuda con lencería sexy",
-                                "Ropa interior característica de Miku", "Falda con bragas y bra"),
+    "En casa · lencería (aleatoria)": ("Sujetador y bragas a juego", "Lencería de encaje con ligas", "Lencería sensual"),
+    "Ropa interior (aleatoria)": ("Ropa interior", "Lencería sensual", "Sujetador y bragas a juego",
+                                "Lencería de encaje con ligas"),
     "Escuela · lugar aleatorio": ("Aula escolar", "Patio de escuela", "Gimnasio de escuela", "Azotea de escuela",
                                  "Pasillo de escuela", "Biblioteca de escuela", "Comedor escolar",
                                  "Laboratorio de ciencias escolar", "Entrada con casilleros escolares",
@@ -783,9 +783,20 @@ for _choice, (_first, _last) in RANDOM_RANGES.items():
     else:
         raise ValueError(f"Rango sin categoría: {_choice}")
 SCENE_OPTIONS["ropa"][1].update({
-    "Navidad · Vestido rojo con capita y gorro": "santa costume, santa hat, fur-trimmed headwear, (red capelet:1.2), fur-trimmed capelet, white fur trim, red ribbon, neck ribbon, pom pom (clothes), red dress, short dress, fur-trimmed dress, black belt, belt buckle, gold buckle, white gloves, wrist bow, white socks, black footwear, ankle boots",
+    "Lencería sensual · Encaje blanco, lazos y ligas": "white lingerie, white lace bra, white lace panties, floral lace, scalloped trim, thin straps, white bows, side ties, white garter belt, white garter straps, white fishnet thighhighs, lace trim",
+    "Lencería sensual · Satén negro y champán": "black lingerie, black satin bra, black satin panties, champagne trim, gold embroidery, gold clasps, satin bows",
+    "Lencería sensual · Bordado de rosas burdeos": "burgundy lingerie, burgundy bra, burgundy panties, rose embroidery, black lace trim, burgundy garter belt, black thighhighs",
+    "Lencería sensual · Azul noche y estrellas": "navy blue lingerie, navy blue bra, navy blue panties, silver trim, embroidered stars, crescent moon charm, satin straps",
+    "Lencería sensual · Marfil con perlas": "ivory lingerie, ivory lace bodysuit, floral embroidery, pearl embellishments, satin shoulder straps, scalloped trim",
+    "Lencería sensual · Verde esmeralda y oro": "emerald green lingerie, green satin bustier, matching panties, gold piping, gold clasps, leaf embroidery",
+    "Lencería sensual · Lavanda con volados": "lavender lingerie, lavender bralette, lavender shorts, ruffled hem, lace edging, lilac ribbon",
+    "Lencería sensual · Rosa antiguo y encaje": "dusty pink lingerie, pink satin camisole, matching tap shorts, ivory lace trim, rose appliqué, ribbon bow",
+    "Lencería sensual · Negro de encaje geométrico": "black lingerie, black longline bra, high-waisted black panties, geometric lace, satin piping, black garter belt, black stockings",
+    "Navidad · Vestido rojo con capita y gorro": "santa costume, santa hat, fur-trimmed headwear, (red capelet:1.2), fur-trimmed capelet, white fur trim, red ribbon, neck ribbon, pom pom (clothes), red dress, short dress, fur-trimmed dress, black belt, belt buckle, gold buckle, white gloves, wrist bow, white socks, black footwear, ankle boots"
 })
+
 SHORT_DRESS_RANDOM = "Vestido corto de una pieza (aleatorio)"
+LINGERIE_RANDOM = "Lencería sensual (aleatoria)"
 SHORT_DRESSES = {
     "Rojo cruzado con lazo lateral": "red dress, wrap dress, v-neck, side bow, flutter sleeves",
     "Azul marino de lunares": "navy blue dress, white polka dots, halter neck, flared skirt",
@@ -800,11 +811,31 @@ SHORT_DRESSES = {
     "Bordó con tablas": "burgundy dress, pleated skirt, peter pan collar, short sleeves",
     "Champán de satén": "champagne satin slip dress, thin straps, cowl neck, glossy fabric",
 }
+LINGERIE_DESIGNS = {
+    "Azul petróleo con tul": "teal balconette bra, matching briefs, tulle panels, scalloped trim",
+    "Coral con flores de hibisco": "coral bra, matching panties, hibiscus embroidery, side bows",
+    "Negro y cobre con tiras": "black strappy bra, high waist black panties, copper rings, cross straps",
+    "Blanco con bordado azul": "white bralette, white briefs, blue floral embroidery, picot trim",
+    "Violeta de terciopelo": "purple velvet bustier, matching panties, silver clasps, lace trim",
+    "Rojo cereza con lunares": "red satin bra, red panties, white polka dots, black bows",
+    "Menta de encaje": "mint green lace bodysuit, halter neck, leaf pattern, scalloped edges",
+    "Melocotón con cintas": "peach silk camisole, matching shorts, ribbon straps, lace hem",
+    "Gris perla y plata": "pearl gray longline bra, matching briefs, silver embroidery, garter belt",
+    "Azul cobalto con guipur": "cobalt blue bra, matching panties, guipure lace, satin straps",
+}
 for _label, _details in SHORT_DRESSES.items():
     SCENE_OPTIONS["ropa"][1]["Vestido corto de una pieza · " + _label] = (
         "one-piece dress, short dress, above-knee hemline, " + _details)
-SCENE_OPTIONS["ropa"][1][SHORT_DRESS_RANDOM] = "one-piece dress, short dress, above-knee hemline"
-RANDOM_CHOICES[SHORT_DRESS_RANDOM] = tuple("Vestido corto de una pieza · " + n for n in SHORT_DRESSES)
+for _label, _details in LINGERIE_DESIGNS.items():
+    SCENE_OPTIONS["ropa"][1]["Lencería sensual · " + _label] = "lingerie, " + _details
+
+for _choice, _prefix, _preview in (
+    (SHORT_DRESS_RANDOM, "Vestido corto de una pieza · ", "one-piece dress, short dress, above-knee hemline"),
+    (LINGERIE_RANDOM, "Lencería sensual · ", "lingerie"),
+):
+    SCENE_OPTIONS["ropa"][1][_choice] = _preview
+    RANDOM_CHOICES[_choice] = tuple(n for n in SCENE_OPTIONS["ropa"][1] if n.startswith(_prefix))
+
 missing = [(choice, name) for choice, names in RANDOM_CHOICES.items() for name in names
            if not any(choice in options and name in options for _, options in SCENE_OPTIONS.values())]
 if missing:
@@ -823,6 +854,23 @@ def _alphabetical(name):
                   for part in re.split(r"(\d+)", plain.lstrip("¿¡«\"' ")) if part)
     return (PINNED.index(name) if name in PINNED else len(PINNED), words, name)
 
+
+# Opciones incorporadas al catálogo en 1.6.273.
+SCENE_OPTIONS["pose"][1].update({
+    "Boca arriba · Una rodilla flexionada": "lying on back, supine, one knee bent, panties",
+    "En 4 sobre la cama": "on hands and knees on the bed, from behind, full body, looking back over her shoulder, ass, barefoot, soles, up skirt",
+    "Acostada en la cama con rodillas en V y pies apoyados en el colchón": "lying, on back, on bed, head on pillow, (legs apart:1.35), thighs angled symmetrically outward, (knees up:1.35), (both knees bent equally at right angles:1.4), knees aligned at the same height, (knees apart:1.35), (spread legs:1.25), knees pointing outward to opposite sides, both knees raised equally and widely separated, each foot directly beneath its knee, both feet planted flat on the mattress, (arms at sides:1.4), both hands resting flat on the mattress beside the body, palms down, bedsheet, showed panties, up skirt",
+    "Acostada...": "1girl, solo, lying, lying on back, on back, spread legs, legs apart, knees up, thighs spread, pussy visible,\n\npanty pull, panties pulled aside, panties to the side, she hand pulling panties, underwear aside, pinch, exposed pussy, pussy, bare pussy, uncensored, visible labia, clitoris, skirt lifted,\n\nlooking at viewer, open mouth, blush, indoors, bed, soft lighting,\n\nmasterpiece, best quality, highres, detailed, sharp focus, vibrant colors, depth of field, anime style"
+})
+SCENE_OPTIONS["fondo"][1].update({
+    "Bañándose": "Steamy bathroom shower, adult, nude, completely nude, no towel, no covering, uncensored, nipples, areolae, pussy, navel, wet hair, hair down, standing under the running water, wet glistening skin covered in water droplets, water cascading over her body, wet hair clinging to her face and neck, steam rising behind a glass shower screen with condensation, soft cinematic warm bathroom light with a rim light on her wet skin, backlit volumetric steam with soft bokeh, uncensored"
+})
+# Conservar las indicaciones de piernas y pies completas: «planted», «v» o «height» pierden la postura.
+DANBOORU.update({
+    "head_resting_on_a_pillow": "pillow",
+    "panties_to_the_side": "panties",
+    "she_hand_pulling_panties": "pulling, panties",
+})
 
 SCENE_OPTIONS = {key: (title, dict(sorted(options.items(), key=lambda item: _alphabetical(item[0]))))
                  for key, (title, options) in SCENE_OPTIONS.items()}
@@ -968,6 +1016,13 @@ def school_bow(choices, entries):
 _RECENT_OUTFITS = {}   # lo último que salió de cada sorteo de ropa
 
 
+def _pool_grupo(choice, options):
+    names = [n for n in RANDOM_CHOICES.get(choice, ()) if n in options]
+    if choice in (LINGERIE_RANDOM, "En casa · lencería (aleatoria)", "Ropa interior (aleatoria)"):
+        names.extend(n for n in options if n.startswith("Lencería sensual · ") and n not in names)
+    return names
+
+
 def draw_outfit(choices, rng):
     """La vestimenta al azar se sortea antes que nada: la fuerza de la LoRA depende de cuál salió. No repite las
     últimas (tres de cada cuatro de la lista), ni en una tanda ni generando de a una; tampoco sale el traje oficial."""
@@ -978,7 +1033,7 @@ def draw_outfit(choices, rng):
         pool = [name for name in RANDOM_POOL["ropa"]
                 if name not in ORIGINAL_OUTFITS and not GROUP_SHOT.search(_scene_text("ropa", name))]
     else:
-        pool = list(RANDOM_CHOICES.get(choice, ()))
+        pool = _pool_grupo(choice, SCENE_OPTIONS["ropa"][1])
     if not pool:
         return choices
     recent = _RECENT_OUTFITS.setdefault(choice, [])
@@ -1351,6 +1406,33 @@ def valid_scene(choices):
 PHOTO_POSE = "Posando para la foto"
 
 
+def _acostada_con_ropa(pose, outfit):
+    """Conservar el gesto de la pose con la prenda real del diseño sorteado."""
+    parts = split(pose)
+    posture = {"lying", "on_back", "legs_apart", "knees_up"}
+    defaults = {"looking_at_viewer", "open_mouth", "blush", "indoors", "bed", "soft_lighting"}
+    result = [part for part in parts if to_tag(part) in posture]
+    garment = re.search(r"\b(bodysuit|shorts|briefs|thong)\b", outfit.replace("_", " "), re.I)
+    if re.search(r"\blingerie\b", outfit.replace("_", " "), re.I):
+        # Reutilizar la acción original sin depender de los saltos de línea del catálogo.
+        active = False
+        for part in parts:
+            key = to_tag(part)
+            if key == "panty_pull":
+                active = True
+            if not active:
+                continue
+            if key in defaults or key == "skirt_lifted":
+                break
+            if key == "she_hand_pulling_panties":
+                part = part.removeprefix("she ")
+            if garment:
+                part = re.sub(r"\b(?:panty|panties|underwear)\b", garment.group().lower(), part)
+            result.append(part)
+    result.extend(part for part in parts if to_tag(part) in defaults)
+    return ", ".join(result)
+
+
 def scene_tags(choices, rng=None, routine=(), figure=()):
     if not valid_scene(choices):
         raise ValueError("Opción de escena inválida.")
@@ -1373,7 +1455,7 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
         if choice == CUSTOM_OUTFIT:
             tags[key] = choices.get(CUSTOM_KEY, "").strip() or options[choice]
         else:
-            pool = [name for name in RANDOM_CHOICES.get(choice, ()) if name in options] if choice not in mine else []
+            pool = _pool_grupo(choice, options) if choice not in mine else []
             name = rng.choice(pool) if rng is not None and pool else choice
             tags[key] = (rng.choice(bikini_designs(figure)) if rng is not None and name == BIKINI_RANDOM and name not in mine
                          else rng.choice(VARIANTS[name]) if rng is not None and name in VARIANTS and name not in mine
@@ -1383,6 +1465,9 @@ def scene_tags(choices, rng=None, routine=(), figure=()):
         # Las escenas de baño conservan su prompt personalizado como base para la toma sorteada.
         if rng is not None and key == "fondo" and choice in SCENE_SHOTS:
             tags[key] = f"{tags[key]}, {rng.choice(SCENE_SHOTS[choice])}"
+    if (choices.get("pose") == "Acostada..." and "pose" in tags and "ropa" in tags
+            and "Acostada..." not in CUSTOM_STATE["data"].get("pose", {})):
+        tags["pose"] = _acostada_con_ropa(tags["pose"], tags["ropa"])
     return tags
 
 
@@ -1585,7 +1670,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         if key not in selected:
             continue
         photo = str(choices.get(key, "")).startswith(PHOTO_POSE)
-        if not photo:
+        if not photo and not (key == "pose" and pose_name == "Acostada..."):
             continue
         if choices.get(key) in CUSTOM_STATE["data"].get(key, {}):
             continue
@@ -2346,7 +2431,9 @@ def _clean_custom(data):
             if text is None and name in BASE_OPTIONS[key]:
                 kept[name] = None
             elif isinstance(text, str) and text.strip():
-                kept[name] = text.strip()[:TEXT_LIMIT]
+                value = text.strip()[:TEXT_LIMIT]
+                if value != BASE_OPTIONS[key].get(name):
+                    kept[name] = value
         if kept:
             out[key] = kept
     return out

@@ -1,3 +1,5 @@
+import random
+
 from puente import anima_orden as turbo, escena as sc
 from puente.etiquetas import for_model
 
@@ -41,3 +43,16 @@ def test_acciones_concretas():
 def test_estiramiento_lateral_con_dos_brazos():
     p = final("pose", "Estiramiento lateral con un brazo arriba")
     assert "one arm raised over head" in p and "other arm down at her side" in p and "hand on hip" not in p
+
+
+def test_lenceria_sin_toallas_ni_sabanas():
+    for name in ("En casa · lencería (aleatoria)", "Ropa interior (aleatoria)"):
+        options = dict(sc.BASE_OPTIONS["ropa"])
+        extra = "Lencería sensual · prueba"
+        options[extra] = "lace lingerie"
+        pool = sc._pool_grupo(name, options)
+        assert extra in pool
+        assert not set(pool) & {"Solo sábana", "Toalla en la cintura", "Falda con bragas y bra"}
+        for i in range(20):
+            assert sc.draw_outfit({"ropa": name}, random.Random(i))["ropa"] in pool
+    assert "garter belt" in final("ropa", "Lencería de encaje con ligas")
