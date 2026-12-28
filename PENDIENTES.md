@@ -656,6 +656,6 @@ Figuraba abierto y se comprobó en la PC:
 Las validaciones en el celular de versiones viejas de la APK (1.50 a 2.57) se sacaron de la lista por superadas; no se probaron una por una. Siguen en el historial.
 
 
-## Entrenador · cambios posteriores a PC 1.6.282, pendientes de instalar
+## Entrenador · PC 1.6.283 instalada (140c506), validación visual pendiente
 
 Al reentrenar se vuelve a consultar el perfil web. Los reintentos conservan fuentes, rasgos, trajes y medidas por campo. Gemini, si está habilitado, también puede completar fichas sin detalles o trajes documentados. El informe distingue las comparaciones pendientes por nombre de traje. Antes de dar por validada la fidelidad visual, comparar una muestra real con las láminas de referencia. Las pruebas simuladas no evalúan la calidad de la imagen.
