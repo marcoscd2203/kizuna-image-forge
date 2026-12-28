@@ -28,15 +28,16 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
-## 28-12-2026 · En curso (sin instalar): la app corrige sola y recupera sus claves
+## 28-12-2026 · 1.6.291 instalada + APK 2.98: la app corrige sola y recupera sus claves
 
 - [x] Autocontrol: detecta que falta el lugar o la vestimenta pedidos y copias del personaje sin cara a la vista, y rehace la imagen reforzando eso mismo. Nunca quita ni cambia nada del prompt (`conserva_lo_pedido`). Lo de una escena no se le pega a la ficha.
 - [x] Las imágenes sexuales quedan afuera del control nuevo.
 - [x] La PC y el celular muestran «Corregida sola: …» en los datos de la imagen.
 - [x] Probado con el motor: una imagen arruinada a propósito se detectó y se rehizo bien en 32 s. Sin falsas alarmas en las 86 imágenes de la galería que pasan por este control.
 - [x] Claves de Gemini y Civitai en una copia cifrada que el programa abre solo (`puente/boveda.py`, `datos/secretos.kif`). Pruebas: `test_boveda.py`, `test_autocorreccion.py`. 565 aprobadas, 5 omitidas.
-- [ ] Manos, extremidades y cuerpos deformes: el etiquetador no los ve (0 de 559 imágenes). Hace falta un detector de manos y cuerpos; descargarlo espera el OK del usuario.
-- [ ] Compilar e instalar PC y APK con esto: espera el OK del usuario.
+- [x] Detectores de DeepGHS probados y descartados (28-12-2026), solo con imágenes no sexuales. Cuerpos (`person_detect_v1.3_s`): marcó de más 15 de 165, casi todo reflejos, pósteres y siluetas. Manos (`hand_detect_v1.0_s`): 3 o más en 17 de 273, y en las revisadas eran reflejos o confusiones (una charretera, flores, una zanahoria). Redibujar 10 manos de cerca no las mejoró y tarda unos 5 s cada una. No quedaron en el programa.
+- [ ] Manos y extremidades deformes: sin solución local confiable. Alternativa sin probar: que Gemini las revise, con el tope diario de «Pulir con Gemini».
+- [x] 1.6.291 instalada en la PC (`a2b2ead`) y APK 2.98 compilada en `datos/movil`. Sin publicar en GitHub: la release sigue en la 1.6.290.
 - [x] Respaldo privado en GitHub (`kizuna-image-forge-privado`): firma de la APK, biblioteca, material de entrenamiento, memoria e historial. Las 66 LoRA propias (7,4 GB) se están subiendo a su release `loras`.
 - [x] WAI, ControlNet Canny y la rama `claude/en-que-quedamos-610438` borrados por pedido del usuario.
 

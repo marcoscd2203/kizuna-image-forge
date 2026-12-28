@@ -32,10 +32,10 @@ Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 28/12/2026 · Sin instalar: autocorrección y bóveda de claves
+## PC 1.6.291 instalada (28/12/2026) y APK 2.98: autocorrección y bóveda de claves
 
 - `entrenador/autocontrol.py` · `fallas_de_lo_pedido` compara el lugar y la ropa pedidos con lo que se ve. Lo pedido lo arma `puente/autocontrol.py` · `pedido`, que devuelve {} para imágenes sexuales. Los umbrales salen de imágenes propias: antes de bajarlos, volver a medir.
-- El etiquetador WD no detecta deformidades: no sirve para manos ni extremidades.
+- El etiquetador WD no detecta deformidades: no sirve para manos ni extremidades. Los detectores de manos y cuerpos de DeepGHS tampoco (medidos el 28/12, números en PENDIENTES): no volver a sumarlos sin otra idea.
 - `puente/boveda.py`: AES-256-GCM de Windows. La clave de recuperación está en `D:/Respaldo Kizuna Image Forge/clave-de-recuperacion` y nunca va a GitHub. `reparar.revisar_datos` la usa solo si falta una clave; una borrada a propósito no vuelve.
 - El repositorio del código es público: firma, datos y LoRA van solo en `kizuna-image-forge-privado` (copia local en `build/respaldo-privado`).
 
