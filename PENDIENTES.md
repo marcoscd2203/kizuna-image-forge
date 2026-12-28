@@ -28,6 +28,17 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 27-12-2026 · 1.6.284 instalada + APK 2.97: «Agregar un traje»
+
+- [x] Muestra cada paso y el resultado de cada prenda: agregada (comprobada en lo guardado), incluida en otra o no agregada, con el motivo.
+- [x] Gemini ayuda si está disponible. Si no, decide el entrenador solo y dice por qué. Una pausa por una falla anterior ya no lo deja afuera.
+- [x] El entrenador mira la imagen entera, al personaje recortado y torso, cintura y piernas de cerca.
+- [x] No repite un traje que ya existe, completa uno del usuario al que le faltaban prendas y dice el nombre de la opción en Vestimenta.
+- [x] Código `763a66d`. 356 pruebas aprobadas; `test_capa_directa` no corre en ese Python porque falta `torch`. Fichas y Vestimenta sin cambios tras instalar.
+- [ ] Instalar la APK 2.97 en el celular y mirar la pantalla nueva (compilada, sin probar en un equipo).
+- [ ] Sin Gemini puede errar detalles del calzado: a unas sandalias les sumó «high heels».
+- [ ] Probar imágenes con varios personajes, de espaldas y con fondo dibujado. Solo se probaron cinco, de un personaje.
+
 ## 27-12-2026 · 1.6.282 instalada localmente
 
 - Integración ca1d297 en build/kif282. Incluye los cambios de 1.6.280 y 1.6.281. No se publicó en GitHub.

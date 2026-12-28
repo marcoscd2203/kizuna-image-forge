@@ -32,6 +32,18 @@ Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
+## 0. ÚLTIMO · PC 1.6.284 instalada y APK 2.97 compilada (27/12/2026)
+
+Rama `integracion/escena-turbo-282` (`build/kif282`), código `763a66d`. Es la base vigente: incluye las líneas 1.6.280 a 1.6.283. La APK está en `datos/movil`; el celular la instala desde la app. La release de GitHub sigue en la 1.6.272.
+
+«Agregar un traje», por dentro:
+- `entrenador/identificar_imagen.py --prendas`: separa al personaje del fondo y devuelve lo que vio cada etiquetador (WD y Camie) en cada vista. No decide nada.
+- `windows/traje_imagen.py`: `decidir` pesa las vistas, `leer` suma a Gemini y arma el informe, `parecido` busca si el traje ya existe y `_comprobar` lee de vuelta lo guardado.
+- Un recorte solo puede sumar prendas de su zona, y nunca una enteriza: en el de la cintura, una camisa con falda parecía un vestido. Los gorros salen solo de la vista completa.
+- Solo se completan trajes del usuario; los del catálogo no se tocan. Nunca se quita una etiqueta que ya estaba.
+- Un traje de una ficha figura en Escena como «Traje alternativo N», no con su nombre.
+- Avance: `POST /api/entrenar/traje?seguimiento=` y `GET /api/entrenar/trajeavance?seguimiento=`. Ventana de PC en `windows/traje_dialogo.py`, celular en `PantallaEntrenar.java`. Pruebas en `pruebas/test_traje_imagen.py`.
+
 ## 1.6.282 · Integración de Escena para Anima Turbo
 
 La rama `integracion/escena-turbo-282` (build/kif282) reúne los historiales de 1.6.280 y 1.6.281. Mantiene los filtros de sorteo, APK 2.96 y el catálogo de la PC. Usar esta integración como base para conservar ambas líneas.
