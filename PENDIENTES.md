@@ -33,7 +33,7 @@ El público de la aplicación y el de cada obra son distintos. El usuario elige 
 - [x] `puente/respaldo.py`: compara por tamaño y SHA-256, sube solo LoRA nuevas o distintas y restaura las que faltan. También las opciones de Escena y las claves cifradas. Rutas `/api/respaldo`; tarjeta «Respaldo en GitHub» en Ajustes de la PC y de la APK.
 - [x] La LoRA nueva se sube y se verifica antes de sacar la anterior; una dañada no pisa la copia buena; no sube nada si el repositorio no es privado. Lo reemplazado al restaurar va a la Papelera.
 - [x] Probado contra GitHub simulado (8 pruebas) y contra el real: 66 idénticas, 11 propias sin subir (1,4 GB) y 98 de Civitai (11,9 GB, solo si se marca la casilla).
-- [x] 1.6.293 instalada en la PC (`7c375a1`) y APK 2.99 en `datos/movil`. Sin publicar en GitHub: la release sigue en la 1.6.292. No se probó en un teléfono.
+- [x] 1.6.293 instalada en la PC (`7c375a1`) y APK 2.99 en `datos/movil`. Publicada en GitHub con los archivos verificados. No se probó en un teléfono.
 - [x] Limpieza pedida por el usuario, 8,75 GB: instaladores 1.6.289 a 1.6.291, Anima Aesthetic (se vuelve a descargar desde el asistente) y las 33 LoRA de `datos/entrenamientos` (3 idénticas a las en uso y 30 versiones anteriores, sin otra copia).
 - [x] Borradas las 17 LoRA que ninguna ficha usa. Las 11 propias quedaron verificadas en GitHub (77 en total) y vuelven con «Restaurar LoRA»; las otras 6 eran de Civitai.
 

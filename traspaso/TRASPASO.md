@@ -32,7 +32,7 @@ Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## PC 1.6.293 instalada (28/12/2026) y APK 2.99: respaldo en GitHub
+## PC 1.6.293 instalada y publicada (28/12/2026), APK 2.99: respaldo en GitHub
 
 `puente/respaldo.py` sube y restaura LoRA, opciones de Escena y claves cifradas en el repositorio privado, desde Ajustes de la PC y del celular. Entra con la sesión de GitHub CLI o con un token cifrado en `datos/github.llave`. Detalle en PENDIENTES.
 
