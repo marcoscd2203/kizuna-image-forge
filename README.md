@@ -1,5 +1,9 @@
 # Kizuna Image Forge
 
+**Aplicación para adultos (18+)**
+
+Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a niños. Permite crear tanto arte erótico y contenido NSFW con personajes adultos como ilustraciones casuales y obras aptas para todo público.
+
 **Generador de imágenes anime con IA local para Windows, con app para Android.** Usa ComfyUI (Anima) y todo corre en tu PC, sin nube ni cuentas.
 
 **[Descargar la última versión](https://github.com/marcoscd2203/kizuna-image-forge/releases/latest)** · [Página web](https://marcoscd2203.github.io/kizuna-image-forge/) · [Instructivo](instalador/instructivo.html) · [Capturas](diseno/artwork/README.md)

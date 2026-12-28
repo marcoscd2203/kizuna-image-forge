@@ -1,5 +1,9 @@
 # Kizuna Image Forge · referencia técnica
 
+**Aplicación para adultos (18+)**
+
+Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a niños. Permite crear tanto arte erótico y contenido NSFW con personajes adultos como ilustraciones casuales y obras aptas para todo público.
+
 La presentación, los requisitos y la instalación están en el [README](README.md). Esta página es para quien compila o modifica el programa.
 
 ## Componentes
