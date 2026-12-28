@@ -85,3 +85,21 @@ def test_bano_catalogo_de_poses_y_camaras():
                 if faltan:
                     errores.append((nombre, ropa, sorted(faltan)))
     assert not errores, (len(errores), errores[:4])
+
+
+def test_el_sorteo_de_ropa_no_cambia_la_pose():
+    from puente.anima_orden import cumplir
+    from puente.etiquetas import for_model
+    ficha = "1girl, solo, adult, blue hair"
+    def final(ropa, pose, seed):
+        p, _ = e.condition_scene(ficha, "", {"ropa": ropa, "pose": pose}, seed, "", ficha, guidance=1)
+        return e.tag_set_of(for_model(cumplir(p, ficha), "anima"))
+    for seed in (7, 77, 291):
+        for pose in ("Acostada boca abajo en el suelo", "De pie (aleatoria)",
+                     "Posando para la foto (casual aleatoria)", "Sentada (aleatoria)"):
+            base = final("Pijama", pose, seed) - {"pajamas"}
+            for ropa in (e.BIKINI_RANDOM, "Ropa de práctica de baile de Nico Yazawa", "Bailarina árabe"):
+                tags = final(ropa, pose, seed)
+                assert base <= tags, (pose, ropa, base - tags)
+                assert "belly_dancing" not in tags
+    assert "harem_pants" in final("Bailarina árabe", "Sentada", 77)

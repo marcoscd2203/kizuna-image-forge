@@ -1435,12 +1435,15 @@ def _acostada_con_ropa(pose, outfit):
     return ", ".join(result)
 
 
-def scene_tags(choices, rng=None, routine=(), figure=()):
+def scene_tags(choices, rng=None, routine=(), figure=(), *, outfit_rng=None):
     if not valid_scene(choices):
         raise ValueError("Opción de escena inválida.")
     choices = moved_camera(choices)
     tags = {}
+    # Con la misma semilla, sortear otra prenda no debe cambiar la pose ni la cámara.
+    scene_rng = rng
     for key, (_, options) in SCENE_OPTIONS.items():
+        rng = outfit_rng if key == "ropa" and outfit_rng is not None else scene_rng
         mine = CUSTOM_STATE["data"].get(key, {})  # lo editado o agregado por el usuario se usa tal cual
         choice = choices.get(key)
         if not choice:
@@ -1500,7 +1503,7 @@ def weighted(part, weight=ORDER_WEIGHT):
 # La traducción de un traje puede agregar una acción (p. ej. flamenca → dancing).
 # Son etiquetas completas: «standing collar» y «running shoes» siguen siendo prendas.
 OUTFIT_ACTIONS = REAR_BED_CLASH | LYING | ALL_FOURS | {
-    "dancing", "posing", "lying_down", "crouching", "spinning", "twirling", "sprinting",
+    "dancing", "belly_dancing", "posing", "lying_down", "crouching", "spinning", "twirling", "sprinting",
     "arms_up", "arms_crossed", "hands_on_hips", "hand_on_hip", "legs_crossed", "crossed_legs",
     "legs_together", "legs_apart", "arms_at_sides", "arms_behind_back", "dynamic_pose",
 }
@@ -1660,7 +1663,8 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     choices = resolve_random(choices, rng)
     # «Bikini (aleatorio)» sortea según la figura de la ficha (pecho, menuda): lo que le queda a cada personaje
     figure = {to_tag(part) for part in split(character_text) if FIGURE_TAG.match(to_tag(part))}
-    raw = scene_tags(choices, rng, routine, figure)
+    outfit_rng = random.Random(seed) if choices.get("pose") and choices.get("ropa") else None
+    raw = scene_tags(choices, rng, routine, figure, outfit_rng=outfit_rng)
     if character_text:
         raw = {k: ", ".join(t for t in split(v) if not FIGURE_TAG.fullmatch(to_tag(t)))
                for k, v in raw.items()}
