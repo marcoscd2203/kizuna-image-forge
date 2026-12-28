@@ -45,3 +45,34 @@ class Referencias(unittest.TestCase):
             m=json.loads(p.read_text('utf8'))
             self.assertEqual([m[k] for k in CAMPOS],[82,58,86])
             self.assertNotIn('estimadas',m)
+
+    @patch("windows.entrenamiento.ESPERA_PERFIL", 0)
+    @patch("puente.medidas_web.resultados_web", return_value=[])
+    @patch("puente.perfil_web.perfil")
+    def test_renueva_perfil_completo_con_reintento_y_corte(self, perfil, buscar):
+        t = object.__new__(Entrenador)
+        avisos = []
+        t._etapa = lambda texto, **kw: avisos.append(texto)
+        t._leer_hojas = lambda *a: None
+        t._ficha_con_gemini = lambda *a: self.fail("consulta innecesaria")
+        previo = {"personalidad": "Serena.", "rutina": "reading", "fuentes": ["A"],
+                  "detalles": ["fang"], "trajes_anime": ["Gala: red_dress"], "extra": 7,
+                  "medidas": {"altura": 165, "busto": 81, "cintura": 60, "cadera": 90, "fuente": "wiki"}}
+        perfil.side_effect = [
+            {"fuentes": ["B"], "frenado": True, "medidas": {"busto": 82, "fuente": "Oficial B"}},
+            {"fuentes": ["A", "C"], "medidas": {"cadera": 91, "fuente": "Oficial C"},
+             "rutina": "running", "trajes_anime": ["Viaje: blue_coat"]}, OSError()]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "perfil.json"
+            p.write_text(json.dumps(previo), encoding="utf8")
+            (p.parent / "medidas.json").write_text('{"altura": 168}', encoding="utf8")
+            for _ in range(2):
+                t._buscar_medidas(tmp, "Ejemplo Uno", "Serie", "")
+                f = json.loads(p.read_text("utf8"))
+                self.assertEqual(f["fuentes"], ["A", "B", "C"])
+                self.assertEqual(f["trajes_anime"], ["Gala: red_dress", "Viaje: blue_coat"])
+                self.assertEqual(f["extra"], 7)
+                self.assertIn("reading", f["rutina"])
+                self.assertIn("running", f["rutina"])
+                self.assertEqual([f["medidas"][k] for k in ("altura", *CAMPOS)], [168, 82, 60, 91])
+            self.assertTrue(any("incompleta" in a for a in avisos))

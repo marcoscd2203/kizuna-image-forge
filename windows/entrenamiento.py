@@ -1834,37 +1834,54 @@ class Entrenador:
         guardadas = priorizar(locales, previo.get("medidas"))
         self._etapa(f"Buscando medidas de «{nombre}» en perfiles oficiales, bases de personajes y referencias web…",
                     nombre=nombre)
+        from puente.perfil_web import completar_linea, perfil
+
+        def unir(antes, nuevo):
+            combinado = {**antes, **{k: v for k, v in nuevo.items() if v}}
+            for clave in ("fuentes", "detalles", "trajes_anime"):
+                valores = []
+                for ficha in (antes, nuevo):
+                    dato = ficha.get(clave) or []
+                    for valor in dato if isinstance(dato, list) else [dato]:
+                        if valor and valor not in valores:
+                            valores.append(valor)
+                if valores:
+                    combinado[clave] = valores
+            for clave in ("personalidad", "rutina"):
+                if antes.get(clave) and nuevo.get(clave):
+                    combinado[clave] = completar_linea(antes[clave], nuevo[clave])
+            return combinado
+
         hallado = {}
-        if not (previo.get("personalidad") and previo.get("rutina") and campos <= guardadas.keys()
-                and not guardadas.get("estimadas")):
-            try:
-                from puente.perfil_web import perfil
-                hallado = perfil(nombre, serie, etiqueta) or {}
-                if not hallado.get("fuentes") or hallado.get("frenado") and not (hallado.get("personalidad") and hallado.get("rutina")):
-                    # AniList y las wikis frenan un rato a quien pregunta seguido, y la ficha quedaba sin carácter ni rutina
-                    # sin que nadie se enterara
-                    time.sleep(ESPERA_PERFIL * (3 if hallado.get("frenado") else 1))
-                    otra = perfil(nombre, serie, etiqueta) or {}
-                    hallado = {**hallado, **{k: v for k, v in otra.items() if v}}
-            except Exception:
-                pass  # la búsqueda adicional y el catálogo funcionan aun si falla el proveedor de perfiles
+        try:
+            hallado = perfil(nombre, serie, etiqueta) or {}
+            if not hallado.get("fuentes") or (hallado.get("frenado") and
+                                              not (hallado.get("personalidad") and hallado.get("rutina"))):
+                time.sleep(ESPERA_PERFIL * (3 if hallado.get("frenado") else 1))
+                otra = perfil(nombre, serie, etiqueta) or {}
+                medidas_web = priorizar(hallado.get("medidas"), otra.get("medidas"))
+                hallado = unir(hallado, otra)
+                hallado["medidas"] = medidas_web
+        except Exception:
+            self._etapa(f"Consulta de perfil incompleta para «{nombre}». Se conservan los datos disponibles.", nombre=nombre)
+        # Renovar las fuentes públicas siempre. Reservar la consulta opcional para fichas incompletas.
+        if (not all(previo.get(k) for k in ("personalidad", "rutina", "detalles", "trajes_anime"))
+                or not campos <= guardadas.keys() or guardadas.get("estimadas")):
             hallado = self._ficha_con_gemini(hallado, nombre, serie)
-        hallado["medidas"] = ampliar(nombre, serie, guardadas, hallado.get("medidas"), hallado.get("nativo"))
-        from puente.perfil_web import completar_linea
-        for campo in ("personalidad", "rutina"):   # lo que ya se sabía queda; de lo nuevo, solo lo que faltaba
-            if previo.get(campo):
-                hallado[campo] = completar_linea(previo[campo], hallado.get(campo) or "") if hallado.get(campo) \
-                    else previo[campo]
-        hallado["fuentes"] = hallado.get("fuentes") or previo.get("fuentes") or ""
+        medidas_web = ampliar(nombre, serie, guardadas, hallado.get("medidas"), hallado.get("nativo"))
+        hallado = unir(previo, hallado)
+        hallado["medidas"] = medidas_web
         medidas = hallado.get("medidas") or {}
-        escribir_json(de_perfil, {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")}
+        escribir_json(de_perfil, previo | {k: hallado.get(k) or "" for k in ("personalidad", "rutina", "fuentes", "medidas")}
                       | {k: hallado.get(k) or previo.get(k) for k in ("oficial", "detalles", "trajes_anime", "serie_completa")
                          if hallado.get(k) or previo.get(k)})
         if hallado.get("personalidad") or hallado.get("rutina"):
             self._etapa(f"Perfil de «{nombre}»: " + " · ".join(
                 x for x in (hallado.get("personalidad"), hallado.get("rutina")) if x), nombre=nombre)
         faltan = [t for t, k in (("su personalidad", "personalidad"), ("su rutina", "rutina")) if not hallado.get(k)]
-        if faltan:
+        if faltan and not hallado.get("fuentes"):
+            self._etapa(f"Sin fuentes para verificar {' ni '.join(faltan)} de «{nombre}».", nombre=nombre)
+        elif faltan:
             self._etapa(f"De «{nombre}» no hay publicado {' ni '.join(faltan)}: se puede escribir en las notas de su ficha.", nombre=nombre)
         if medidas and medidas != locales:
             escribir_json(destino, medidas)

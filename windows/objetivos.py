@@ -54,6 +54,14 @@ def revisar(ficha, resultado, medida_lora=None):
     cubre, sobran, probados = r.get("ropa_fiel"), r.get("sobran") or [], r.get("trajes_fieles")
     faltan_medidas = [m for m in ("altura", "busto", "cintura", "cadera") if not medidas.get(m)]
     lineas = {n: any(l.strip().startswith(n) for l in notas.splitlines()) for n in ("Personalidad", "Rutina")}
+    pruebas = {n.strip().casefold(): v for n, v in (probados or {}).items()}
+    nombres = [l.partition(":")[0].strip() for l in otros]
+    pendientes = [n for n in nombres if pruebas.get(n.casefold()) is None]
+    fallidos = [n for n in nombres if pruebas.get(n.casefold()) is False]
+    fieles = False if fallidos else None if pendientes or not nombres else True
+    detalle = ". ".join(m for m in (
+        "Fallaron: " + ", ".join(fallidos) if fallidos else "",
+        "Sin comparar: " + ", ".join(pendientes) if pendientes else "") if m)
     return [
         ("fidelidad del personaje", None if cerca is None else cerca <= FIDELIDAD and (detalles is None or detalles >= DETALLES),
          f"distancia {cerca}" + (f", detalles {detalles:.0%}" if detalles is not None else "")),
@@ -61,8 +69,7 @@ def revisar(ficha, resultado, medida_lora=None):
          (f"se ve el {cubre:.0%}" if cubre is not None else "sin medir") + (f", sobra {', '.join(sobran)}" if sobran else "")),
         ("trajes alternativos", bool(otros), f"{len(otros)} en la ficha"),
         ("trajes alternativos completos", None if not otros else not flojos, ", ".join(flojos) or "con prendas y colores"),
-        ("trajes alternativos fieles", None if probados is None else all(probados.values()),
-         "sin comparar con su lámina" if probados is None else ", ".join(t for t, bien in probados.items() if not bien) or "todos"),
+        ("trajes alternativos fieles", fieles, detalle or ("todos" if nombres else "sin alternativas")),
         ("medidas", not faltan_medidas, "falta " + ", ".join(faltan_medidas) if faltan_medidas else str(medidas.get("fuente") or "")[:80]),
         ("proporciones", None if proporcion is None else abs(proporcion) <= PROPORCION, f"{proporcion:+.0%}" if proporcion is not None else "sin medir"),
         ("estilo del anime", any("coloring" in t or "screencap" in t for t in positivo), ""),
@@ -79,7 +86,9 @@ def revisar(ficha, resultado, medida_lora=None):
 def en_palabras(revision):
     mal = [f"{n} ({d})" if d else n for n, bien, d in revision if bien is False]
     bien, medidos = sum(b is True for _, b, _ in revision), sum(b is not None for _, b, _ in revision)
-    return f"{bien} de {medidos} objetivos cumplidos" + (f". Falta: {'; '.join(mal)}." if mal else ".")
+    pendientes = [n for n, b, _ in revision if b is None]
+    resumen = f"{bien} de {medidos} objetivos cumplidos" + (f". Falta: {'; '.join(mal)}." if mal else ".")
+    return resumen + (f" Sin verificar: {', '.join(pendientes)}." if pendientes else "")
 
 
 def guardar(ficha, trabajo, modelos=None):

@@ -77,3 +77,14 @@ def test_no_contradice_el_color_ni_toma_objetos():
         == ["red_socks", "(dress:1.2)", "(white_apron:1.2)"]
     assert t.comparar({"holding_ball": 0.9, "black_dress": 0.9, "red_shoes": 0.9}, {"black_dress": 0.9, "red_shoes": 0.9},
                       lambda x: True) == (1.0, [])
+
+
+def test_informe_solo_aprueba_alternativos_comparados():
+    from windows.objetivos import revisar, en_palabras
+    ficha = {"trajes": "Gala: red_dress\nViaje: coat"}
+    for datos, esperado in [({}, None), ({"Gala": True}, None), ({"Viaje": False}, False),
+                            ({"Gala": True, "viaje": True}, True)]:
+        revision = revisar(ficha, {"trajes_fieles": datos})
+        assert next(b for n, b, _ in revision if n == "trajes alternativos fieles") is esperado
+        if esperado is None:
+            assert "trajes alternativos fieles" in en_palabras(revision).split("Sin verificar: ")[1]

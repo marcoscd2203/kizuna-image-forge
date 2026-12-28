@@ -609,3 +609,8 @@ El resto está en [PENDIENTES.md](../PENDIENTES.md). Las casillas de `HISTORIAL.
 El índice es `MEMORY.md`, en la carpeta de memoria de la tabla 2; `estado-del-proyecto.md` dice qué rama y versión valen. Con
 otra cuenta en esta misma PC la carpeta sigue ahí. La copia de `traspaso\memoria-claude\` está fuera de git porque el repo es
 público: para otra PC hay que llevarla a mano.
+
+
+## Entrenador · cambios posteriores a PC 1.6.282, pendientes de instalar
+
+Al reentrenar se vuelve a consultar el perfil web. Los reintentos conservan fuentes, rasgos, trajes y medidas por campo. Gemini, si está habilitado, también puede completar fichas sin detalles o trajes documentados. El informe distingue las comparaciones pendientes por nombre de traje. Antes de dar por validada la fidelidad visual, comparar una muestra real con las láminas de referencia. Las pruebas simuladas no evalúan la calidad de la imagen.
