@@ -11,6 +11,16 @@
 
 Referencia verificada al establecer esta regla el 27/12/2026. PC 1.6.282 instalada, APK 2.96, rama `integracion/escena-turbo-282` en `build/kif282`, integración `ca1d297`. Incluye las líneas 1.6.280 y 1.6.281. Se verificaron 2.581 opciones de Escena, 586 de vestimenta, 19 diseños de lencería, 161 fichas y 844 trajes alternativos. Es una referencia histórica. Las mejoras posteriores del usuario y de Codex también están protegidas.
 
+## Prioridad del entrenador para personajes nuevos y reentrenados
+
+La prioridad del entrenador es lograr la mayor fidelidad posible a la versión elegida del personaje. Debe reproducir su apariencia, sus proporciones físicas, su traje original y sus trajes alternativos con el mismo estilo artístico del anime.
+
+En cada entrenamiento y reentrenamiento debe buscar en la web el traje original, los trajes alternativos, la personalidad y la rutina del personaje. Debe priorizar las fichas, láminas y escenas oficiales de la versión elegida y contrastar los datos faltantes con fuentes secundarias fiables.
+
+- Comparar rostro, ojos, pelo, silueta, altura y proporciones con las referencias. Registrar en Medidas el busto, la cintura y la cadera en centímetros cuando haya datos. Priorizar las medidas oficiales y marcar las aproximaciones como estimaciones. Verificar también el trazo, la paleta y el sombreado del anime.
+- Documentar cada traje por separado con sus prendas, colores, accesorios y peinado. Conservar la identidad y las proporciones al cambiar de vestimenta en Escena. Comprobar con muestras que el atuendo original y cada alternativo se reconozcan sin mezclarse.
+- Registrar en la ficha las fuentes consultadas, los rasgos de personalidad, las expresiones habituales y ejemplos de actividades y lugares de su rutina. Si falta información, indicarlo y conservar los datos verificados al reentrenar.
+
 ## Público adulto y alcance artístico
 
 Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a niños. Permite crear tanto arte erótico y contenido NSFW con personajes adultos como ilustraciones casuales y obras aptas para todo público.

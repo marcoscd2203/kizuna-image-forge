@@ -6,6 +6,16 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 
 La presentación, los requisitos y la instalación están en el [README](README.md). Esta página es para quien compila o modifica el programa.
 
+## Prioridad del entrenador para personajes nuevos y reentrenados
+
+La prioridad del entrenador es lograr la mayor fidelidad posible a la versión elegida del personaje. Debe reproducir su apariencia, sus proporciones físicas, su traje original y sus trajes alternativos con el mismo estilo artístico del anime.
+
+En cada entrenamiento y reentrenamiento debe buscar en la web el traje original, los trajes alternativos, la personalidad y la rutina del personaje. Debe priorizar las fichas, láminas y escenas oficiales de la versión elegida y contrastar los datos faltantes con fuentes secundarias fiables.
+
+- Comparar rostro, ojos, pelo, silueta, altura y proporciones con las referencias. Registrar en Medidas el busto, la cintura y la cadera en centímetros cuando haya datos. Priorizar las medidas oficiales y marcar las aproximaciones como estimaciones. Verificar también el trazo, la paleta y el sombreado del anime.
+- Documentar cada traje por separado con sus prendas, colores, accesorios y peinado. Conservar la identidad y las proporciones al cambiar de vestimenta en Escena. Comprobar con muestras que el atuendo original y cada alternativo se reconozcan sin mezclarse.
+- Registrar en la ficha las fuentes consultadas, los rasgos de personalidad, las expresiones habituales y ejemplos de actividades y lugares de su rutina. Si falta información, indicarlo y conservar los datos verificados al reentrenar.
+
 ## Componentes
 
 | Parte | Tecnología | Carpeta |

@@ -19,6 +19,12 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 - App de Android por Wi‑Fi o Tailscale.
 - Se actualiza sola sin tocar tu configuración (antes se llamaba Anime Studio Nuevo).
 
+### Prioridad del entrenador para personajes nuevos y reentrenados
+
+La prioridad del entrenador es lograr la mayor fidelidad posible a la versión elegida del personaje. Debe reproducir su apariencia, sus proporciones físicas, su traje original y sus trajes alternativos con el mismo estilo artístico del anime.
+
+En cada entrenamiento y reentrenamiento debe buscar en la web el traje original, los trajes alternativos, la personalidad y la rutina del personaje. Debe priorizar las fichas, láminas y escenas oficiales de la versión elegida y contrastar los datos faltantes con fuentes secundarias fiables.
+
 ## Requisitos
 
 Windows 10/11 de 64 bits, placa de video con 6 GB de VRAM o más (recomendado NVIDIA RTX 8–12 GB), 16 GB de RAM y 25 GB libres. App: Android 10 o posterior.
