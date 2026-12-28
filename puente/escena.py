@@ -1447,33 +1447,6 @@ def valid_scene(choices):
 PHOTO_POSE = "Posando para la foto"
 
 
-def _acostada_con_ropa(pose, outfit):
-    """Conservar el gesto de la pose con la prenda real del diseño sorteado."""
-    parts = split(pose)
-    posture = {"lying", "on_back", "legs_apart", "knees_up"}
-    defaults = {"looking_at_viewer", "open_mouth", "blush", "indoors", "bed", "soft_lighting"}
-    result = [part for part in parts if to_tag(part) in posture]
-    garment = re.search(r"\b(bodysuit|shorts|briefs|thong)\b", outfit.replace("_", " "), re.I)
-    if re.search(r"\blingerie\b", outfit.replace("_", " "), re.I):
-        # Reutilizar la acción original sin depender de los saltos de línea del catálogo.
-        active = False
-        for part in parts:
-            key = to_tag(part)
-            if key == "panty_pull":
-                active = True
-            if not active:
-                continue
-            if key in defaults or key == "skirt_lifted":
-                break
-            if key == "she_hand_pulling_panties":
-                part = part.removeprefix("she ")
-            if garment:
-                part = re.sub(r"\b(?:panty|panties|underwear)\b", garment.group().lower(), part)
-            result.append(part)
-    result.extend(part for part in parts if to_tag(part) in defaults)
-    return ", ".join(result)
-
-
 def scene_tags(choices, rng=None, routine=(), figure=(), *, outfit_rng=None):
     if not valid_scene(choices):
         raise ValueError("Opción de escena inválida.")
@@ -1509,9 +1482,6 @@ def scene_tags(choices, rng=None, routine=(), figure=(), *, outfit_rng=None):
         # Las escenas de baño conservan su prompt personalizado como base para la toma sorteada.
         if rng is not None and key == "fondo" and choice in SCENE_SHOTS:
             tags[key] = f"{tags[key]}, {rng.choice(SCENE_SHOTS[choice])}"
-    if (choices.get("pose") == "Acostada..." and "pose" in tags and "ropa" in tags
-            and "Acostada..." not in CUSTOM_STATE["data"].get("pose", {})):
-        tags["pose"] = _acostada_con_ropa(tags["pose"], tags["ropa"])
     return tags
 
 
@@ -1560,7 +1530,7 @@ def scene_parts_in_order(selected, *, prioritize_pose=False):
         details = [weighted(p, TURBO_SCENE_WEIGHT) if to_tag(p) in OUTFIT_ACTIONS else p for p in pose[4:8]]
         rest = [p for k, v in selected.items() if k not in ("pose", "camara", "ropa") for p in split(v)]
         return list(dict.fromkeys(first + split(selected.get("camara", "")) + details
-                                  + split(selected["ropa"]) + pose[8:] + rest))
+                                  + split(selected.get("ropa", "")) + pose[8:] + rest))
     if not selected.get("pose"):
         return [part for value in selected.values() for part in split(value)]
     pose = split(selected["pose"])
@@ -2246,11 +2216,22 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
     swim = family == "anima" and any(SWIMWEAR.search(t) for t in tag_set(selected.get("ropa", "")))
     short_dress = family == "anima" and "short_dress" in tag_set(selected.get("ropa", ""))
-    prioritize_pose = swim or short_dress
-    if (prioritize_pose and pose_name == "Acostada..." and pose_name not in CUSTOM_STATE["data"].get("pose", {})
+    acostada = (family == "anima" and pose_name == "Acostada..."
+                and pose_name not in CUSTOM_STATE["data"].get("pose", {}))
+    prioritize_pose = swim or short_dress or acostada
+    if (acostada
             and {"on_back", "knees_up", "legs_apart"} <= tag_set(selected.get("pose", ""))):
         posture = split(selected["pose"])
-        posture.insert(4, "lying flat on her back with both knees bent equally and spaced apart")
+        if "ropa" in selected and guidance is not None and guidance <= 1:
+            selected["ropa"] = selected["ropa"].replace(f":{OUTFIT_OVERRIDE_WEIGHT})", ":1.15)")
+        surface = "mattress" if not choices.get("fondo") or "bed" in selected.get("fondo", "") else "surface"
+        posture[4:4] = ["lying flat on her back with both knees bent equally and spaced apart",
+                        "(knees apart:1.4)", "(spread legs:1.35)", "(thighs angled symmetrically outward:1.35)",
+                        "knees pointing outward to opposite sides",
+                        "each foot directly beneath its knee", f"both feet planted flat on the {surface}"]
+        if not selected.get("camara") and not user & OPTION_TAGS["camara"]:
+            selected["camara"] = ("(full body:1.35), wide shot, from above, entire figure visible from head to toes, "
+                                  "head at top of frame and feet at bottom of frame")
         selected["pose"] = ", ".join(posture)
     scene_parts = scene_parts_in_order(selected, prioritize_pose=prioritize_pose)
     if guidance is not None and guidance <= 1:
