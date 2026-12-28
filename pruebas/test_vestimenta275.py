@@ -23,8 +23,13 @@ def test_vestidos_escotados_conservan_pose_y_camara():
     from puente.etiquetas import for_model
 
     nombres = e.RANDOM_CHOICES[e.SHORT_DRESS_RANDOM]
-    assert len(nombres) >= 48
-    assert len(set(e.LOW_CUT_DRESSES.values())) >= 36
+    assert len(nombres) >= 84
+    assert len(set(e.LOW_CUT_DRESSES.values())) >= 72
+    # un vestido nombra solo la prenda: nada que empuje la pose, la cámara, el lugar, la luz o la expresión
+    escena = set().union(*(tags for clave, tags in e.OPTION_TAGS.items() if clave != "ropa"))
+    for nombre, detalle in e.LOW_CUT_DRESSES.items():
+        assert not e.tag_set_of(detalle) & escena, nombre
+        assert "back" not in detalle, nombre
     ficha = "1girl, adult, blue hair, standing, red blazer"
     for nombre in e.LOW_CUT_DRESSES:
         vestido = "Vestido corto de una pieza · " + nombre
