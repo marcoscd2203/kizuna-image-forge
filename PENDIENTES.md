@@ -28,6 +28,15 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · Sin instalar: generar más rápido y 100 rockeras más
+
+- [x] Autocontrol ya abierto (`puente/ayudante.py`, `entrenador/autocontrol.py --servir`): carga los modelos mientras se dibuja, atiende toda la tanda y se cierra a los 90 s sin trabajo o si empieza un entrenamiento. Si no arranca, abre un proceso por imagen como antes. No leer la entrada en un hilo: en Windows cuelga la carga de numpy y el cierre.
+- [x] Retoque de caras con 6 pasos en vez de 10 (Turbo): 5,5 a 2,9 s por cara, igual a la vista en 5 personajes.
+- [x] Medido por el camino completo, 12 personajes con poses, expresiones y lugares distintos: 211,0 a 163,7 s en total; una imagen sin correcciones, 9,7 a 6,4 s. Lo que más pesa ahora son las correcciones (unos 8 s por reintento).
+- [x] Vestimenta: 100 rockeras más con escote y minifalda (heavy metal, punk y más de 30 géneros). Todas en «Casual rockera con minifalda (aleatorio)», que pasa de 30 a 130.
+- [x] Gemini como revisor de anatomía: descartado. Vio 4 de 4 fallas hechas a propósito y no dio falsas alarmas en 26 imágenes, pero no vio la única falla real (un pie que faltaba) y tarda de 3 a 40 s. No se sumó.
+- [ ] Compilar e instalar (sería la 1.6.292). La APK no cambia: las vestimentas le llegan desde la PC.
+
 ## 28-12-2026 · 1.6.291 instalada + APK 2.98: la app corrige sola y recupera sus claves
 
 - [x] Autocontrol: detecta que falta el lugar o la vestimenta pedidos y copias del personaje sin cara a la vista, y rehace la imagen reforzando eso mismo. Nunca quita ni cambia nada del prompt (`conserva_lo_pedido`). Lo de una escena no se le pega a la ficha.
@@ -36,7 +45,7 @@ El público de la aplicación y el de cada obra son distintos. El usuario elige 
 - [x] Probado con el motor: una imagen arruinada a propósito se detectó y se rehizo bien en 32 s. Sin falsas alarmas en las 86 imágenes de la galería que pasan por este control.
 - [x] Claves de Gemini y Civitai en una copia cifrada que el programa abre solo (`puente/boveda.py`, `datos/secretos.kif`). Pruebas: `test_boveda.py`, `test_autocorreccion.py`. 565 aprobadas, 5 omitidas.
 - [x] Detectores de DeepGHS probados y descartados (28-12-2026), solo con imágenes no sexuales. Cuerpos (`person_detect_v1.3_s`): marcó de más 15 de 165, casi todo reflejos, pósteres y siluetas. Manos (`hand_detect_v1.0_s`): 3 o más en 17 de 273, y en las revisadas eran reflejos o confusiones (una charretera, flores, una zanahoria). Redibujar 10 manos de cerca no las mejoró y tarda unos 5 s cada una. No quedaron en el programa.
-- [ ] Manos y extremidades deformes: sin solución local confiable. Alternativa sin probar: que Gemini las revise, con el tope diario de «Pulir con Gemini».
+- [ ] Manos y extremidades deformes: sin solución confiable, ni local ni con Gemini (medido).
 - [x] 1.6.291 instalada en la PC (`a2b2ead`) y APK 2.98 compilada en `datos/movil`. Sin publicar en GitHub: la release sigue en la 1.6.290.
 - [x] Respaldo privado en GitHub (`kizuna-image-forge-privado`): firma de la APK, biblioteca, material de entrenamiento, memoria e historial. Las 66 LoRA propias (7,4 GB) se están subiendo a su release `loras`.
 - [x] WAI, ControlNet Canny y la rama `claude/en-que-quedamos-610438` borrados por pedido del usuario.

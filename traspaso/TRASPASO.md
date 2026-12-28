@@ -32,6 +32,10 @@ Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
+## Sin instalar (28/12/2026): generación más rápida y 130 rockeras
+
+El autocontrol queda abierto entre imágenes (`puente/ayudante.py`) y el retoque de caras usa 6 pasos: 12 personajes, 211 a 164 s. Hay 100 rockeras nuevas en la opción que ya existía. Gemini como revisor de anatomía se midió y se descartó. Detalle en PENDIENTES.
+
 ## PC 1.6.291 instalada (28/12/2026) y APK 2.98: autocorrección y bóveda de claves
 
 - `entrenador/autocontrol.py` · `fallas_de_lo_pedido` compara el lugar y la ropa pedidos con lo que se ve. Lo pedido lo arma `puente/autocontrol.py` · `pedido`, que devuelve {} para imágenes sexuales. Los umbrales salen de imágenes propias: antes de bajarlos, volver a medir.
