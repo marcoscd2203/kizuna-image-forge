@@ -15,7 +15,7 @@ RATINGS = {"safe", "general", "sensitive", "questionable", "nsfw", "explicit"}
 DEFAULT_RATING = "general"
 # «bra» solo como palabra: «braid» y «bracelet» le sacaban «general» a todo personaje con trenza o pulsera
 EXPLICIT = re.compile(r"nude|naked|topless|bottomless|lingerie|underwear|panties|pantsu|(?<![a-z])bras?(?![a-z])|nsfw|masturbat|sex|"
-                      r"nipple|pussy|penis|cum|see-through|upskirt|pantyshot|groping|erection")
+                      r"nipple|pussy|penis|cum|see-through|up[ _-]?skirt|pantyshot|groping|erection")
 COUNT = re.compile(r"^(\d\+?(girl|boy|other)s?|solo|solo focus|multiple (girls|boys|others)|no humans)$")
 KEEP_UNDERSCORE = re.compile(r"^score_\d+(_up)?$")
 WEIGHT = re.compile(r":\s*-?[\d.]+\s*$")

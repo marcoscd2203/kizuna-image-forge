@@ -4,7 +4,7 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.281 + APK 2.95: auditoría completa
+## 0. Última: 27/12/2026 · 1.6.281 + APK 2.96: auditoría completa
 
 - Rama con lo último: `claude/version-1.6.281` (`build/kif281`), hecha desde la 1.6.272. La rama `integracion/escena-1.6.273` (`build/kif268`, 1.6.273 a 1.6.280) es de Codex y no se une entera: ver PENDIENTES.
 

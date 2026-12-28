@@ -1,6 +1,6 @@
 # Pendientes de desarrollo
 
-## 27-12-2026 · 1.6.281 + APK 2.95: auditoría completa (pedido del usuario)
+## 27-12-2026 · 1.6.281 + APK 2.96: auditoría completa (pedido del usuario)
 - Rama `claude/version-1.6.281` (`build/kif281`), desde la 1.6.272. Terminada la auditoría que Codex dejó cortada a las 21:03 en `build/kif268` (su carpeta quedó como estaba).
 - [x] «Sortear una vez» (`escena.shuffle_once`, `/api/escena/sortear`): opciones concretas, iguales en PC y APK. `pruebas/test_sortear_una_vez.py`.
 - [x] Traídos de Codex: pose antes que la ropa (1.6.276), pose + gesto + expresión + luz (1.6.277), composición única (1.6.278), vestidos cortos y traje de Navidad.
