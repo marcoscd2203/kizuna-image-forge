@@ -21,17 +21,17 @@ class VestimentaAlAzar(unittest.TestCase):
         self.assertTrue(set(salieron) <= set(lista))
 
     def test_casual_no_repite(self):
-        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 111)
+        self.assertEqual(len(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]), 171)
         self.assertEqual(len(set(self.sorteo(escena.CASUAL_RANDOM, 10))), 10)
 
     def test_rockeras_con_su_sorteo(self):
         sorteo = escena.ROCKER_RANDOM
         grupo = escena.RANDOM_CHOICES[sorteo]
-        self.assertEqual((len(grupo), len({escena.BASE_OPTIONS["ropa"][n] for n in grupo})), (70, 70))
+        self.assertEqual((len(grupo), len({escena.BASE_OPTIONS["ropa"][n] for n in grupo})), (130, 130))
         self.assertTrue(set(grupo) < set(escena.RANDOM_CHOICES[escena.CASUAL_RANDOM]))
         self.assertIn(sorteo, escena.BASE_OPTIONS["ropa"])
         self.assertNotIn(sorteo, escena.RANDOM_POOL["ropa"])
-        self.assertEqual(set(self.sorteo(sorteo, 1200)), set(grupo))
+        self.assertEqual(set(self.sorteo(sorteo, 3000)), set(grupo))
         # solo prendas: nada que empuje la pose, la cámara, el lugar, la luz o la expresión
         otras = set().union(*(tags for clave, tags in escena.OPTION_TAGS.items() if clave != "ropa"))
         for nombre in grupo:
