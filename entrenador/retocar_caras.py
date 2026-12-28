@@ -11,6 +11,7 @@ import argparse
 import copy
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -32,6 +33,7 @@ MAX_CARAS = 6
 DENOISE_TURBO = (0.42, 0.62)
 DENOISE_CFG = (0.38, 0.5)
 CAJA_GRANDE, CAJA_CHICA = 190, 40   # caras de planos enteros a 832×1216: ~160 px
+PASOS_TURBO = 0.6      # se redibuja media imagen: con 6 de 10 pasos la cara sale igual y tarda la mitad (28-12-2026)
 LORA_CERCA = 1.8       # de cerca la LoRA de un personaje aguanta casi el doble sin quemar
 LORA_TOPE = 0.9
 LEJOS = re.compile(r"\(?\b(full body|wide shot|very wide shot|from afar|from a distance|distant)\b(:[\d.]+\))?\)?,?\s*",
@@ -168,6 +170,8 @@ def grafo_cerca(original, imagen_subida, caja=100):
     ks["seed"] = (int(ks.get("seed", 0)) + 1) % 2 ** 31
     if turbo:
         ks["sampler_name"] = "euler"
+        pasos = int(ks.get("steps", 10))
+        ks["steps"] = max(min(pasos, 5), math.ceil(pasos * PASOS_TURBO))
     decodificar = next(k for k, n in g.items() if n.get("class_type") == "VAEDecode")
     g["92"] = {"class_type": "PreviewImage", "inputs": {"images": [decodificar, 0]}}
     return g

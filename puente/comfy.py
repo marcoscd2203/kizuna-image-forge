@@ -24,6 +24,7 @@ from puente.etiquetas import split
 from puente.loras import baked_outfit, compatible, family_of, fuerza_cambios, training_bias
 from puente import personaje_web
 from puente.reparar import motivo_de
+from puente.ayudante import Ayudante
 from puente.refinador import character_prompt, needs_refining, refine
 from puente.etiquetas import for_model
 from puente.personalidad import apply as with_personality
@@ -105,6 +106,7 @@ class Comfy:
         self.fallas_seguidas = 0   # imágenes que fallaron también al repetirlas
         self.motor_paths = None  # función que da (python, main.py) de ComfyUI (la pone el puente)
         self.herramientas = None  # función que da la carpeta de herramientas (detector de caras, OpenCV)
+        self.ayudante = Ayudante()   # el autocontrol ya abierto, para no cargar los modelos en cada imagen
         self.retoques = {}  # prompt_id -> (proceso, inicio): retoque de caras chicas en curso
 
     def keep(self, path):
@@ -352,6 +354,10 @@ class Comfy:
                        "--puerto", str(self.port), "--comfy", str(Path(main).parent)]
         if reescalar and (control or retoque):
             comando += ["--reescalar", lado]   # al final, después del control y el retoque
+        tarea = self.ayudante.pedir(comando[comando.index(str(script_autocontrol())) + 1:]) if control else None
+        if tarea:
+            self.retoques[identifier] = (tarea, time.time())
+            return False
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH")}
         try:
             process = subprocess.Popen(
@@ -625,7 +631,20 @@ class Comfy:
                         # 1080 (como sale), 2k o 4k: el reescalado con Real-ESRGAN anime va al final de todo
                         "reescalar": reescalar}
             self.save()
+            if control_on and any(expected):
+                self.preparar_control()
             return self.public(self.job)
+
+    def preparar_control(self):
+        """Mientras el motor dibuja, el autocontrol va cargando sus modelos: al terminar la imagen ya puede mirarla."""
+        try:
+            python, main = self.motor_paths() if callable(self.motor_paths) else (None, None)
+            tools = Path(self.herramientas()) if callable(self.herramientas) else None
+            if python and main and Path(python).is_file() and tools and script_autocontrol().is_file() \
+                    and (tools / "modelos" / "wd-vit-tagger-v3.onnx").is_file():
+                self.ayudante.preparar(python, script_autocontrol(), tools, Path(main).parent)
+        except Exception:  # noqa: BLE001 — es una ayuda: sin él se abre un proceso por imagen
+            pass
 
     def refine_prompt(self, positive, character_text, negative, chain, family, fichas, available):
         selected = {to_tag(part) for part in split(character_text)}

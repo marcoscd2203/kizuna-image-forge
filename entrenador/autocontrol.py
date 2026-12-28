@@ -888,6 +888,17 @@ def fallas_contra_retrato(ficha, pelo, ojos):
     return fallas
 
 
+_miradas = {}
+
+
+def mirada_de(herramientas):
+    """La Mirada de estas herramientas, cargada una sola vez por proceso."""
+    clave = str(herramientas)
+    if clave not in _miradas:
+        _miradas[clave] = Mirada(herramientas)
+    return _miradas[clave]
+
+
 class Mirada:
     """El etiquetador WD y el detector de caras YOLO, cargados una vez."""
 
@@ -948,7 +959,7 @@ def controlar(ruta, herramientas, esperado, puerto=8188, comfy_dir=None, memoria
         imagen = archivo.convert("RGB")
     if info.get("autocontrol"):
         return {"motivo": "ya controlada"}
-    mirada = Mirada(herramientas)
+    mirada = mirada_de(herramientas)
     fichas = esperado.get("fichas") or []
     if len(fichas) == 1 and (fichas[0].get("retrato") or fichas[0].get("hojas")):
         try:
@@ -1026,7 +1037,61 @@ def controlar(ruta, herramientas, esperado, puerto=8188, comfy_dir=None, memoria
     return resultado
 
 
-def main():
+OCIO = 90   # segundos sin trabajo: se cierra y devuelve la memoria
+
+
+def _hay_pedido():
+    """True si llegó un pedido, False si todavía no, None si el programa se cerró. Consulta sin quedarse esperando: en
+    Windows un hilo trabado leyendo la entrada cuelga la carga de numpy y OpenCV y también el cierre (28-12-2026)."""
+    import ctypes
+    import msvcrt
+    espera = ctypes.c_ulong(0)
+    peek = ctypes.windll.kernel32.PeekNamedPipe
+    peek.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    if not peek(msvcrt.get_osfhandle(0), None, 0, None, ctypes.byref(espera), None):
+        return None
+    return espera.value > 0
+
+
+def servir(herramientas):
+    """Atiende una imagen tras otra con los modelos ya cargados (puente/ayudante.py). Se cierra solo si pasa OCIO sin
+    trabajo, si empieza un entrenamiento (la placa es suya) o si el programa se cierra."""
+    marca = Path(herramientas).parent / "entrenando.json"
+    try:
+        import numpy as np
+        mirada = mirada_de(herramientas)
+        for modelo in (mirada.etiquetador, mirada.caras):   # la primera pasada es la lenta: se hace ahora, sin imagen
+            if modelo is not None:
+                entrada = modelo.sesion.get_inputs()[0]
+                forma = [n if isinstance(n, int) else 640 if i > 1 else 1 for i, n in enumerate(entrada.shape)]
+                modelo.sesion._calcular(entrada.name, np.zeros(forma, np.float32))
+    except Exception:  # noqa: BLE001 — se carga con la primera imagen
+        pass
+    ultimo, resto = time.time(), b""
+    while True:
+        if b"\n" not in resto:
+            hay = _hay_pedido()
+            if hay is None:
+                return
+            if hay:
+                resto += os.read(0, 65536)
+            elif marca.exists() or time.time() - ultimo > OCIO:
+                return
+            else:
+                time.sleep(0.05)
+            continue
+        linea, resto = resto.split(b"\n", 1)
+        pedido = {}
+        try:
+            pedido = json.loads(linea)
+            resultado = atender(pedido["argumentos"])
+        except (Exception, SystemExit) as error:  # noqa: BLE001 — la imagen queda como estaba
+            resultado = {"error": f"{type(error).__name__}: {error}"}
+        print(json.dumps({"listo": pedido.get("id"), "resultado": resultado}, ensure_ascii=False, default=float), flush=True)
+        ultimo = time.time()
+
+
+def atender(argumentos=None):
     a = argparse.ArgumentParser()
     a.add_argument("--imagen", required=True)
     a.add_argument("--herramientas", required=True)
@@ -1038,7 +1103,7 @@ def main():
     a.add_argument("--intentos", type=int, default=INTENTOS)
     a.add_argument("--retoque", action="store_true", help="después, el retoque de caras chicas")
     a.add_argument("--reescalar", default="", help="al final, 2k o 4k (lado largo 2560 / 3840)")
-    o = a.parse_args()
+    o = a.parse_args(argumentos)
     try:
         esperado = json.loads(Path(o.esperado).read_text(encoding="utf-8")) if Path(o.esperado).is_file() \
             else json.loads(o.esperado)
@@ -1058,7 +1123,15 @@ def main():
                 resultado["reescalado"] = reescalar(o.imagen, lado_de(o.reescalar), o.puerto, o.comfy)
         except Exception as error:  # noqa: BLE001 — la imagen queda en 1080
             resultado["reescalado"] = {"error": f"{type(error).__name__}: {error}"}
-    print(json.dumps(resultado, ensure_ascii=False), flush=True)
+    return resultado
+
+
+def main():
+    if "--servir" in sys.argv:
+        servir(sys.argv[sys.argv.index("--herramientas") + 1])
+        sys.stdout.flush()
+        os._exit(0)   # sin esperar a las librerías: la placa queda libre ya
+    print(json.dumps(atender(), ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":
