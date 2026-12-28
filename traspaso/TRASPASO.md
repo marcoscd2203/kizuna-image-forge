@@ -28,9 +28,19 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
-Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
+Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u otra sesión de Claude sin
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
+
+## PC 1.6.290 instalada (28/12/2026), APK 2.97 sin cambios
+
+Rama `integracion/escena-turbo-282` (`build/kif282`), código `b430bfa`. **Es la base vigente y la única copia de trabajo**: las demás carpetas (`kif221`, `kif268`, `kif281`, `kif-pose-v`…) y 30 ramas locales se borraron por pedido del usuario. Lo que se cuente de ellas más abajo es historia. La release de GitHub acompaña a esta versión.
+
+- Rockeras: nombres «Casual · Rockera: …» en `puente/escena_catalogo.py`; el sorteo es `ROCKER_RANDOM` en `puente/escena.py` y toma todo lo que empiece así.
+- Poses de foto: el sorteo toma todo lo que empiece con «Posando para la foto · ». Cada pose nueva necesita su traducción a etiquetas en `puente/escena_danbooru.py`. Conviene que describa solo cuerpo y manos: una pose acostada anulaba las cámaras desde abajo.
+- Vestidos cortos: 84; los escotados están en `LOW_CUT_DRESSES`. La ropa nombra solo la prenda, nunca la espalda ni una acción.
+- Pruebas: `test_poses_foto.py` y `test_vestimenta_al_azar.py`.
+- Antes de borrar una copia de trabajo, mirar si adentro hay un enlace a `motor`: dos lo tenían.
 
 ## 28-12-2026 · Trajes agregados y Escena
 
@@ -38,7 +48,7 @@ PC 1.6.286 instalada (f5ba3c9). Escena aplica las mismas reglas de chaqueta y pe
 
 ## PC 1.6.285 instalada (28/12/2026), APK 2.97 sin cambios
 
-Rama `integracion/escena-turbo-282` (`build/kif282`), código `3e45a86`. Es la base vigente. La release de GitHub acompaña a esta versión.
+Rama `integracion/escena-turbo-282` (`build/kif282`), código `3e45a86`. Fue la base anterior.
 
 Trajes fijos en Vestimenta, por dentro (`puente/escena.py`):
 - Van en `datos/vestimenta_agregada.json` (`{nombre: texto en inglés}`), al lado de `escena_personal.json`. `BASE_OPTIONS["ropa"]` es el catálogo (`CATALOG_OUTFITS`) más esos trajes (`ADDED_OUTFITS`): por eso no llevan ✎ y «Restaurar» los devuelve.

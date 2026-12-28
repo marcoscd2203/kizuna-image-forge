@@ -28,6 +28,18 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · 1.6.290 instalada: rockeras, poses de foto y limpieza del disco
+
+- [x] Vestimenta: 30 «Casual · Rockera» con minifalda y escote, con su sorteo «Casual rockera con minifalda (aleatorio)» (`92725a3`).
+- [x] «Posando para la foto (aleatoria)»: 40 poses más, 153 en total, en Pose y en Contexto (`a79ace6`). Prueba en `pruebas/test_poses_foto.py`.
+- [x] 1.6.289 (`694dd8b`): 36 vestidos cortos escotados más, 84 en total. Incluye la 1.6.288 («Acostada...» literal con cualquier vestimenta, `20dac70`).
+- [x] Cruce de prompts de las rockeras y las poses con todas las opciones de Escena: ninguna anula las demás. Excepciones previas: la pose reemplaza la acción de un fondo o un traje, el calzado no se pide en primeros planos ni junto con pies descalzos, y «Bañándose» con ropa no pide desnudo total.
+- [x] 553 pruebas aprobadas, 5 omitidas; `test_capa_directa` no corre en ese Python porque falta `torch`.
+- [x] Limpieza pedida por el usuario: se borraron las copias de trabajo viejas (`kif221`, `kif268`, `kif281`, `kif-pose-v` y las demás), `kif-fuentes`, `dist` de la raíz y 30 ramas locales. Queda solo `build/kif282`. Lo que este documento cuente más abajo de esas carpetas es historia.
+- [ ] Validación visual de vestidos, rockeras y poses: no se generaron imágenes.
+- [ ] Decisión del usuario: borrar o conservar la rama local `claude/en-que-quedamos-610438` (16 commits que no están en otro lado).
+- [ ] Decisión del usuario: WAI y ControlNet Canny siguen en el motor (8,8 GB). Antes de borrarlos, revisar `entrenador/entrenar_lora.py`, que nombra al menos uno.
+
 ## 28-12-2026 · Trajes agregados y Escena
 
 PC 1.6.286 instalada (f5ba3c9). Escena aplica las mismas reglas de chaqueta y peinado a los trajes agregados a Vestimenta y a la ficha. Pasaron 38 pruebas, incluida la comparación de etiquetas en las nueve categorías restantes. Pendiente la comprobación visual con Anima Turbo.
