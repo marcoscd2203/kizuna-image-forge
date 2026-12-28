@@ -1506,8 +1506,19 @@ OUTFIT_ACTIONS = REAR_BED_CLASH | LYING | ALL_FOURS | {
 }
 
 
-def scene_parts_in_order(selected):
+SWIMWEAR = re.compile(r"(?:^|_)(?:bikini|swimsuit|swimwear|swim_suit|monokini|tankini)(?:_|$)")
+
+
+def scene_parts_in_order(selected, *, swim=False):
     """Adelanta la postura sin relegar la ropa al final de una pose larga."""
+    if swim and (selected.get("pose") or selected.get("camara")):
+        # El ángulo quedaba detrás de todos los detalles del traje y del fondo.
+        pose = split(selected.get("pose", ""))
+        first = [weighted(part, TURBO_SCENE_WEIGHT) for part in pose[:4]]
+        details = [weighted(p, TURBO_SCENE_WEIGHT) if to_tag(p) in OUTFIT_ACTIONS else p for p in pose[4:8]]
+        rest = [p for k, v in selected.items() if k not in ("pose", "camara", "ropa") for p in split(v)]
+        return list(dict.fromkeys(first + split(selected.get("camara", "")) + details
+                                  + split(selected["ropa"]) + pose[8:] + rest))
     if not selected.get("pose"):
         return [part for value in selected.values() for part in split(value)]
     pose = split(selected["pose"])
@@ -2190,7 +2201,13 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         # y el ángulo del LoRA a «0° · Frontal».
         for key in [key for key in ("camara", "expresion") if key in selected]:
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
-    scene_parts = scene_parts_in_order(selected)
+    swim = family == "anima" and any(SWIMWEAR.search(t) for t in tag_set(selected.get("ropa", "")))
+    if (swim and pose_name == "Acostada..." and pose_name not in CUSTOM_STATE["data"].get("pose", {})
+            and {"on_back", "knees_up", "legs_apart"} <= tag_set(selected.get("pose", ""))):
+        posture = split(selected["pose"])
+        posture.insert(4, "lying flat on her back with both knees bent equally and spaced apart")
+        selected["pose"] = ", ".join(posture)
+    scene_parts = scene_parts_in_order(selected, swim=swim)
     if guidance is not None and guidance <= 1:
         # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada). Si la opción
         # elegida es solo eso («Destellos de lente»), queda: sacarla dejaba la elección sin ningún efecto.
