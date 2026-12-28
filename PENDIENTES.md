@@ -35,7 +35,7 @@ El público de la aplicación y el de cada obra son distintos. El usuario elige 
 - [x] Probado contra GitHub simulado (8 pruebas) y contra el real: 66 idénticas, 11 propias sin subir (1,4 GB) y 98 de Civitai (11,9 GB, solo si se marca la casilla).
 - [x] 1.6.293 instalada en la PC (`7c375a1`) y APK 2.99 en `datos/movil`. Sin publicar en GitHub: la release sigue en la 1.6.292. No se probó en un teléfono.
 - [x] Limpieza pedida por el usuario, 8,75 GB: instaladores 1.6.289 a 1.6.291, Anima Aesthetic (se vuelve a descargar desde el asistente) y las 33 LoRA de `datos/entrenamientos` (3 idénticas a las en uso y 30 versiones anteriores, sin otra copia).
-- [ ] Borrar las 17 LoRA que ninguna ficha usa (1,7 GB, ya autorizado) cuando las 11 propias estén verificadas en GitHub.
+- [x] Borradas las 17 LoRA que ninguna ficha usa. Las 11 propias quedaron verificadas en GitHub (77 en total) y vuelven con «Restaurar LoRA»; las otras 6 eran de Civitai.
 
 ## 28-12-2026 · 1.6.292 instalada: generar más rápido y 100 rockeras más
 
