@@ -17,7 +17,6 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Locale;
-import java.util.Random;
 
 /** Pestaña Escena: una fila por categoría, selector con búsqueda y combinaciones guardadas. */
 final class PantallaEscena {
@@ -42,15 +41,22 @@ final class PantallaEscena {
             e.tostada("Cada imagen sortea vestimenta, pose, fondo y el resto de la escena.");
         });
         sortear.setOnClickListener(v -> {
-            e.crear.escena = new JSONObject();
-            Random r = new Random();
-            for (JSONObject g : e.escenaDef) {
-                ArrayList<String> ops = new ArrayList<>();
-                JSONArray vals = g.optJSONArray("valores");
-                if (vals != null) for (int i = 0; i < vals.length(); i++) if (!"Vestimenta personalizada".equals(vals.optString(i))) ops.add(vals.optString(i));
-                if (!ops.isEmpty()) EstudioNativo.poner(e.crear.escena, g.optString("id"), ops.get(r.nextInt(ops.size())));
-            }
-            e.crear.escenaCambiada();
+            JSONObject anterior = e.crear.escena;
+            String estado = anterior.toString();
+            sortear.setEnabled(false);
+            e.api.get("/api/escena/sortear", (r, b, error) -> {
+                sortear.setEnabled(true);
+                // Una respuesta tardía no debe reemplazar una edición, una limpieza ni una escena guardada.
+                if (anterior != e.crear.escena || !estado.equals(anterior.toString())) return;
+                if (error != null) { e.error(error); return; }
+                JSONObject opciones = r == null ? null : r.optJSONObject("opciones");
+                if (opciones == null || opciones.length() == 0) {
+                    e.tostada("No hay opciones disponibles para sortear.");
+                    return;
+                }
+                e.crear.escena = opciones;
+                e.crear.escenaCambiada();
+            });
         });
         limpiar.setOnClickListener(v -> { e.crear.escena = new JSONObject(); e.crear.escenaCambiada(); });
         guardar.setOnClickListener(v -> guardarCombinacion());
@@ -104,8 +110,9 @@ final class PantallaEscena {
             fila.addView(icono, new LinearLayout.LayoutParams(dp(38), dp(38)));
             LinearLayout textos = Estilo.columna(c);
             textos.addView(Estilo.texto(c, g.optString("nombre"), 15, Estilo.TEXTO, Estilo.SEMI));
-            TextView sub = Estilo.unaLinea(Estilo.texto(c, azar ? "🎲 Aleatorio en cada imagen" : actual.isEmpty() ? "Sin selección" : actual,
-                    12.5f, actual.isEmpty() ? Estilo.SUAVE : Estilo.VIOLETA_CLARO, Estilo.NORMAL));
+            TextView sub = Estilo.texto(c, azar ? "🎲 Aleatorio en cada imagen" : actual.isEmpty() ? "Sin selección" : actual,
+                    12.5f, actual.isEmpty() ? Estilo.SUAVE : Estilo.VIOLETA_CLARO, Estilo.NORMAL);
+            sub.setSingleLine(false);
             textos.addView(sub, Estilo.arriba(c, 3));
             fila.addView(textos, Estilo.peso(c, 12));
             if (!actual.isEmpty()) {

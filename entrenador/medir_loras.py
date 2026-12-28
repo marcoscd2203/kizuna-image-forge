@@ -112,7 +112,7 @@ def main():
             try:
                 valor = obediencia.medir(pintar, wd, pruebas, fuerza, lambda t: None)
                 cache.clear()
-                del lora
+                lora = None
                 gc.collect()
                 fecha = archivo.stat()
                 obediencia.guardar(archivo, valor)

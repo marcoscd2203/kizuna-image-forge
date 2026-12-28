@@ -20,7 +20,7 @@ from puente.retrato_ficha import TrabajoRetratos
 from puente.biblioteca import Library, LibraryError, image_kind
 from puente.comfy import Comfy, EngineError
 from puente.escena import (FORMATS, ICONS as SCENE_ICONS, LOCKED_OPTIONS, RANDOM_ANY, SCENE_OPTIONS, custom_summary,
-                           delete_option, option_kind, refresh_custom, restore_options, save_option, valid_scene)
+                           delete_option, option_kind, refresh_custom, restore_options, save_option, shuffle_once, valid_scene)
 from puente.express import ExpressError
 from puente.express_movil import ExpressMovil
 from puente import danbooru, gemini_refinar, personaje_web, registro
@@ -172,6 +172,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {"loras": names, "familias": {name: family_of(folder, name) for name in names}})
         elif route == "/api/controlnet":
             self.respond(200, {"modelos": []})   # ControlNet salió con WAI; las APK de antes lo siguen pidiendo
+        elif route == "/api/escena/sortear":
+            self.respond(200, {"opciones": shuffle_once()})
         elif route == "/api/escena":
             refresh_custom()
             summary = custom_summary()

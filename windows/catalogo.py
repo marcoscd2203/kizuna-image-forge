@@ -1,7 +1,6 @@
 import hashlib
 import json
 import textwrap
-import random
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QRectF, QSize, Qt, QTimer, Signal
@@ -13,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDoubleSpinBox,
 
 from puente.escena import (CUSTOM_KEY, CUSTOM_OUTFIT, ICONS as SCENE_ICONS, LOCKED_OPTIONS, NAME_LIMIT, RANDOM_ANY,
                            SCENE_OPTIONS, TEXT_LIMIT, delete_option, option_kind, refresh_custom, restore_options,
-                           save_option, scene_prompt)
+                           save_option, scene_prompt, shuffle_once)
 from puente.proporciones import resumen
 from puente import danbooru
 from puente.biblioteca import Library, LibraryError, is_new, normalize
@@ -1051,7 +1050,8 @@ class Scene(Page):
             instalar_filtro(group.lineEdit(), self)
             self._combo_of_edit[group.lineEdit()] = group
             group.lineEdit().editingFinished.connect(
-                lambda group=group: group.setEditText(group.itemText(group.currentIndex())))
+                lambda group=group: (group.setEditText(group.itemText(group.currentIndex())),
+                                     group.lineEdit().setCursorPosition(0)))
             group.currentIndexChanged.connect(lambda _, key=key, group=group: self.store(key, group.currentData()))
             manage = QToolButton()
             manage.setText("✎")
@@ -1080,11 +1080,12 @@ class Scene(Page):
         for name in values:
             kind = option_kind(key, name)
             group.addItem(f"{name}  ✎" if kind else name, name)
-            if kind:
-                group.setItemData(group.count() - 1, f"Opción {kind} por vos: {values[name]}", Qt.ItemDataRole.ToolTipRole)
+            tip = f"Opción {kind} por vos: {values[name]}" if kind else name
+            group.setItemData(group.count() - 1, tip, Qt.ItemDataRole.ToolTipRole)
         group.setToolTip(f"{title}: {len(values)} opciones. Hacé clic para ver la lista o escribí para buscar.")
         group.setCurrentIndex(max(0, group.findData(selected)))
         group.setEditText(group.itemText(group.currentIndex()))
+        group.lineEdit().setCursorPosition(0)   # el comienzo del nombre a la vista, no el final
         group.blockSignals(False)
         self._shown_options[key] = values
 
@@ -1189,6 +1190,9 @@ class Scene(Page):
 
     def update_preview(self):
         self.custom.setVisible(self.groups["ropa"].currentData() == CUSTOM_OUTFIT)
+        for key, group in self.groups.items():
+            title, options = SCENE_OPTIONS[key]
+            group.setToolTip(f"{title}: {group.currentText()}\n{len(options)} opciones. Escribí para buscar.")
         tags = self.tags()
         random_count = sum(group.currentData() == RANDOM_ANY for group in self.groups.values())
         extra = f" · 🎲 {random_count} categoría{'s' if random_count != 1 else ''} al azar en cada imagen" if random_count else ""
@@ -1205,10 +1209,8 @@ class Scene(Page):
                           ([f"🎲 {random_count} al azar"] if random_count else []))
 
     def shuffle(self):
-        self.set_choices({
-            key: random.choice([name for name in options if name != CUSTOM_OUTFIT])
-            for key, (_, options) in SCENE_OPTIONS.items()
-        })
+        self.reload_options()
+        self.set_choices(shuffle_once())
 
     def clear(self):
         self.set_choices({})
@@ -1219,6 +1221,7 @@ class Scene(Page):
             group.blockSignals(True)
             group.setCurrentIndex(max(0, group.findData(value)))
             group.setEditText(group.itemText(group.currentIndex()))
+            group.lineEdit().setCursorPosition(0)   # el comienzo del nombre a la vista, no el final
             group.blockSignals(False)
             self.settings.setValue("escena/" + key, group.currentData())
         self.update_preview()

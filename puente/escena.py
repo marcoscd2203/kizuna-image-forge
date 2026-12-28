@@ -782,6 +782,29 @@ for _choice, (_first, _last) in RANDOM_RANGES.items():
             break
     else:
         raise ValueError(f"Rango sin categoría: {_choice}")
+SCENE_OPTIONS["ropa"][1].update({
+    "Navidad · Vestido rojo con capita y gorro": "santa costume, santa hat, fur-trimmed headwear, (red capelet:1.2), fur-trimmed capelet, white fur trim, red ribbon, neck ribbon, pom pom (clothes), red dress, short dress, fur-trimmed dress, black belt, belt buckle, gold buckle, white gloves, wrist bow, white socks, black footwear, ankle boots",
+})
+SHORT_DRESS_RANDOM = "Vestido corto de una pieza (aleatorio)"
+SHORT_DRESSES = {
+    "Rojo cruzado con lazo lateral": "red dress, wrap dress, v-neck, side bow, flutter sleeves",
+    "Azul marino de lunares": "navy blue dress, white polka dots, halter neck, flared skirt",
+    "Blanco de verano con margaritas": "white sundress, spaghetti straps, daisy print, gathered waist",
+    "Negro de terciopelo": "black velvet dress, off shoulder, fitted dress, long sleeves",
+    "Verde salvia con nido de abeja": "sage green dress, smocked bodice, puff sleeves, square neckline",
+    "Lavanda con volados": "lavender dress, tiered skirt, ruffled hem, short sleeves",
+    "Celeste camisero con cinturón": "light blue shirt dress, button front, rolled sleeves, brown belt",
+    "Rosa de cuadros vichy": "pink gingham dress, sweetheart neckline, shoulder bows",
+    "Marfil de punto trenzado": "ivory sweater dress, cable knit, turtleneck, long sleeves",
+    "Turquesa asimétrico": "turquoise dress, one shoulder, draped fabric, fitted waist",
+    "Bordó con tablas": "burgundy dress, pleated skirt, peter pan collar, short sleeves",
+    "Champán de satén": "champagne satin slip dress, thin straps, cowl neck, glossy fabric",
+}
+for _label, _details in SHORT_DRESSES.items():
+    SCENE_OPTIONS["ropa"][1]["Vestido corto de una pieza · " + _label] = (
+        "one-piece dress, short dress, above-knee hemline, " + _details)
+SCENE_OPTIONS["ropa"][1][SHORT_DRESS_RANDOM] = "one-piece dress, short dress, above-knee hemline"
+RANDOM_CHOICES[SHORT_DRESS_RANDOM] = tuple("Vestido corto de una pieza · " + n for n in SHORT_DRESSES)
 missing = [(choice, name) for choice, names in RANDOM_CHOICES.items() for name in names
            if not any(choice in options and name in options for _, options in SCENE_OPTIONS.values())]
 if missing:
@@ -807,13 +830,21 @@ SCENE_OPTIONS = {key: (title, dict(sorted(options.items(), key=lambda item: _alp
 ICONS = {"ropa": "👗", "expresion": "😊", "pose": "🤸", "fondo": "🏞️", "contexto": "📖", "camara": "📷",
          "luz": "💡", "paleta": "🎨", "efectos": "✨", "clima": "🌦️"}
 
+# Por el nombre, solo palabras inconfundibles: «cum» descartaría «Cumpleaños».
+EXPLICIT_NAME = re.compile(r"masturb|\bsex(?:o|ual|y)?\b", re.I)
+
+
+def _explicita(name, value):
+    return bool(EXPLICIT.search(value.lower()) or EXPLICIT_NAME.search(name))
+
+
 # «Aleatorio» en una categoría: cada generación sortea una opción nueva (con la semilla de la imagen).
 # El sorteo deja afuera las opciones explícitas; esas se eligen a mano.
 RANDOM_ANY = "🎲 Aleatorio"
 RANDOM_POOL = {
     key: [name for name, value in options.items()
           if name not in (CUSTOM_OUTFIT, *RANDOM_RANGES, *RANDOM_CHOICES, *ALTERNATE_OUTFITS, ALTERNATE_RANDOM)
-          and not EXPLICIT.search(value.lower())]
+          and not _explicita(name, value)]
     for key, (_, options) in SCENE_OPTIONS.items()
 }
 
@@ -1122,7 +1153,17 @@ def estiramiento_cama(nombre):
     return nombre in ESTIRAMIENTOS_CAMA and _scene_text("pose", nombre) == BASE_OPTIONS["pose"].get(nombre)
 
 
-def resolve_random(choices, rng):
+def shuffle_once(rng=None):
+    """Una selección concreta por categoría, sin opciones que vuelven a sortear."""
+    refresh_custom()
+    dynamic = set(VARIANTS) | {BIKINI_RANDOM, CANDID, ROUTINE} | set(SCENE_SHOTS)
+    pools = {key: [name for name in names if name not in dynamic]
+             for key, names in RANDOM_POOL.items()}
+    return resolve_random({k: RANDOM_ANY for k, names in pools.items() if names},
+                          rng or random, pools=pools)
+
+
+def resolve_random(choices, rng, *, pools=None):
     """Reemplaza cada «Aleatorio» por una opción concreta, coherente con el fondo.
 
     El fondo se sortea primero. Si es un interior, lo aleatorio de luz, pose, cámara, clima, efectos y contexto
@@ -1130,10 +1171,11 @@ def resolve_random(choices, rng):
     grabación» elegido, «luz de fuegos artificiales» o «iluminar el camino con un farol» arrastraban la imagen a un
     festival nocturno y el estudio no aparecía.
     """
+    pools = RANDOM_POOL if pools is None else pools
     choices = moved_camera(choices)
     out = dict(choices)
-    if out.get("fondo") == RANDOM_ANY and RANDOM_POOL.get("fondo"):
-        fondos = RANDOM_POOL["fondo"]
+    if out.get("fondo") == RANDOM_ANY and pools.get("fondo"):
+        fondos = pools["fondo"]
         if estiramiento_cama(out.get("pose")):
             fondos = [n for n in fondos if cabe("on bed", _scene_text("fondo", n))] or fondos
         out["fondo"] = rng.choice(fondos)
@@ -1149,9 +1191,9 @@ def resolve_random(choices, rng):
     indoor = indoor_scene(out) or estiramiento_cama(out.get("pose"))
     # La cámara va al final: depende de la pose y el contexto ya sorteados
     for key in sorted(choices, key=lambda k: k == "camara"):
-        if key == "fondo" or choices[key] != RANDOM_ANY or not RANDOM_POOL.get(key):
+        if key == "fondo" or choices[key] != RANDOM_ANY or not pools.get(key):
             continue
-        pool = [name for name in RANDOM_POOL[key] if not GROUP_SHOT.search(_scene_text(key, name))] or RANDOM_POOL[key]
+        pool = [name for name in pools[key] if not GROUP_SHOT.search(_scene_text(key, name))] or pools[key]
         if indoor and key != "ropa":
             pool = [name for name in pool if not OUTDOOR.search(_scene_text(key, name))] or pool
         if key == "pose":   # sin «al borde de la cama» en una cafetería
@@ -1285,7 +1327,7 @@ GROUP_POSES = {
 
 def moved_camera(choices):
     """Un pedido guardado con un encuadre que pasó de Cámara a Contexto: va a Contexto (si estaba libre)."""
-    if not isinstance(choices, dict) or choices.get("camara") not in MOVED_CAMERA \
+    if not isinstance(choices, dict) or not isinstance(choices.get("camara"), str) or choices.get("camara") not in MOVED_CAMERA \
             or choices["camara"] in CUSTOM_STATE["data"].get("camara", {}):
         return choices
     out = dict(choices, camara="")
@@ -1366,6 +1408,25 @@ def weighted(part, weight=ORDER_WEIGHT):
     if not text or text.startswith(("(", "[", "<")) or len(text.split()) > 6 or to_tag(text) in LIGHT_TAGS:
         return text
     return f"({text}:{weight})"
+
+
+# La traducción de un traje puede agregar una acción (p. ej. flamenca → dancing).
+# Son etiquetas completas: «standing collar» y «running shoes» siguen siendo prendas.
+OUTFIT_ACTIONS = REAR_BED_CLASH | LYING | ALL_FOURS | {
+    "dancing", "posing", "lying_down", "crouching", "spinning", "twirling", "sprinting",
+    "arms_up", "arms_crossed", "hands_on_hips", "hand_on_hip", "legs_crossed", "crossed_legs",
+    "legs_together", "legs_apart", "arms_at_sides", "arms_behind_back", "dynamic_pose",
+}
+
+
+def scene_parts_in_order(selected):
+    """Adelanta la postura sin relegar la ropa al final de una pose larga."""
+    if not selected.get("pose"):
+        return [part for value in selected.values() for part in split(value)]
+    pose = split(selected["pose"])
+    first = [weighted(part, OUTFIT_OVERRIDE_WEIGHT) for part in pose[:4]]
+    rest = [part for key, value in selected.items() if key not in ("pose", "ropa") for part in split(value)]
+    return list(dict.fromkeys(first + split(selected.get("ropa", "")) + pose[4:] + rest))
 
 
 def arrange(parts, character_text, scene_parts):
@@ -1518,6 +1579,32 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
                 bed_angle = (view, tags)
                 break
     selected = {key: value if (key, choices.get(key)) in VERBATIM else to_danbooru(value, family) for key, value in raw.items()}
+    # En las tomas fotográficas la frase mezcla postura, gesto y expresión.
+    # Si otro selector define uno de ellos, conservar los demás como etiquetas.
+    for key in ("pose", "contexto"):
+        if key not in selected:
+            continue
+        photo = str(choices.get(key, "")).startswith(PHOTO_POSE)
+        if not photo:
+            continue
+        if choices.get(key) in CUSTOM_STATE["data"].get(key, {}):
+            continue
+        omit = set()
+        if selected.get("expresion"):
+            omit.update(DEFAULT_EXPRESSIONS)
+            if any(GAZE_TAG.match(t) for t in tag_set_of(selected["expresion"])):
+                omit.update(t for t in tag_set_of(selected[key]) if GAZE_TAG.match(t))
+        if key == "contexto" and selected.get("pose"):
+            omit.update(REAR_BED_CLASH | ALL_FOURS | LYING)
+        if selected.get("luz"):
+            omit.add("soft_lighting")
+        if omit & tag_set_of(selected[key]):
+            parts = split(selected[key])
+            for phrase in split(raw[key]):
+                translated = DANBOORU.get(to_tag(phrase), "")
+                if tag_set_of(translated) & omit:
+                    omit.add(to_tag(_viewpoint(phrase, translated)))
+            selected[key] = ", ".join(t for t in parts if to_tag(t) not in omit)
     en_cama = estiramiento_cama(pose_name)
     if en_cama and "fondo" in selected and choices.get("fondo") not in CUSTOM_STATE["data"].get("fondo", {}):
         lugar_cama = raw.get("fondo", "")
@@ -1827,6 +1914,14 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         # con una vestimenta elegida o escrita (o «Diseño oficial»): desnuda con esa prenda mojada a medio sacar
         selected["fondo"] = f"{selected['fondo']}, partially undressed, wet clothes, {rng.choice(HALF_OFF)}"
         undress = False
+    if selected.get("pose") and selected.get("ropa"):
+        # Antes de calcular lo pedido: la acción del traje tampoco debe quedar protegida
+        # frente al negativo ni reaparecer en las etapas posteriores.
+        garments = [part for part in split(selected["ropa"]) if to_tag(part) not in OUTFIT_ACTIONS]
+        if garments:
+            selected["ropa"] = ", ".join(garments)
+        else:
+            del selected["ropa"]
     required = {tag for value in selected.values() for tag in tag_set(value)}
     asked = required | written
     # Desnudo elegido en «Vestimenta» («Desnuda totalmente») sin «Bañándose»: la misma anti-censura. Con CFG 1 y
@@ -2008,7 +2103,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         # y el ángulo del LoRA a «0° · Frontal».
         for key in [key for key in ("camara", "expresion") if key in selected]:
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
-    scene_parts = [part for value in selected.values() for part in split(value)]
+    scene_parts = scene_parts_in_order(selected)
     if guidance is not None and guidance <= 1:
         # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada). Si la opción
         # elegida es solo eso («Destellos de lente»), queda: sacarla dejaba la elección sin ningún efecto.
@@ -2260,7 +2355,7 @@ def _clean_custom(data):
 def _random_pool(options):
     return [name for name, value in options.items()
             if name not in (CUSTOM_OUTFIT, *RANDOM_RANGES, *RANDOM_CHOICES, *ALTERNATE_OUTFITS, ALTERNATE_RANDOM)
-            and not EXPLICIT.search(value.lower())]
+            and not _explicita(name, value)]
 
 
 def _apply_custom(data):

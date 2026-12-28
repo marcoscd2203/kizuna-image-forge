@@ -1339,7 +1339,7 @@ def anotar_sobrantes(o, trabajo, resultado):
                     if c == 0 and ACCESORIO.search(clave(n))}
         vistas = mirar(muestra)
         laminas = [mirar(m) for m in refs] if any(p >= SOBRA_MUESTRA for p in vistas.values()) else []
-        del wd
+        wd = None
         gc.collect()
     except Exception as error:  # noqa: BLE001
         print(f"Sin buscar prendas de más: {error}", flush=True)
@@ -2604,7 +2604,7 @@ def adornos_pelo(o, muestras):
                 cuerpo[color] += max(abajo[f"{color}_{tipo}"] for tipo in ("bow", "ribbon"))
             for tipo in ("bow", "ribbon"):
                 pelo[tipo] += max(z[f"hair_{tipo}"] for z in arriba)
-        del wd, caras
+        wd = caras = None
         gc.collect()
     except Exception as error:  # noqa: BLE001 — sin las herramientas quedan como estaban
         print(f"Sin separar los moños del pelo: {error}", flush=True)
@@ -3639,6 +3639,7 @@ def candidatas(maxima):
 def marco_blanco(pixeles):
     """¿La escena salió pegada sobre papel blanco? Dos esquinas o más en blanco puro con el centro dibujado: marco,
     franja arriba o borde recortado. Con la fuerza al máximo, Ayumu lo hacía en varias de sus pruebas."""
+    import numpy as np
     a = np.asarray(pixeles)[..., :3].astype(np.float32)
     if a.max() <= 1.0:
         a = a * 255
@@ -3725,7 +3726,6 @@ def _generar_muestra(o, destino):
     gc.collect()
     memoria.soft_empty_cache()
     # se entrena sobre Base, pero se prueba con el modelo con el que se generan las imágenes
-    import folder_paths
     instalados = folder_paths.get_filename_list("diffusion_models")
     prueba = o.modelo_base if es_wai(o) else TURBO if TURBO in instalados else next(
         (m for m in instalados if "anima-turbo" in m.lower()), o.modelo_base)
@@ -3928,7 +3928,7 @@ def _generar_muestra(o, destino):
                 except Exception:  # noqa: BLE001 — es una revisión extra: la LoRA y la muestra ya están
                     logging.exception("No se pudo revisar al personaje con otra ropa")
         cache.clear()
-    del lora   # suelta el archivo: con él abierto Windows no deja reemplazarlo
+    lora = None   # suelta el archivo: con él abierto Windows no deja reemplazarlo
     memoria.unload_all_models()
     gc.collect()
     if getattr(o, "fuerza_cambios", None):

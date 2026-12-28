@@ -4,7 +4,11 @@ Estado al **26/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. Última: 27/12/2026 · 1.6.272: la conexión por internet no se reinicia sola
+## 0. Última: 27/12/2026 · 1.6.281 + APK 2.95: auditoría completa
+
+- Rama con lo último: `claude/version-1.6.281` (`build/kif281`), hecha desde la 1.6.272. La rama `integracion/escena-1.6.273` (`build/kif268`, 1.6.273 a 1.6.280) es de Codex y no se une entera: ver PENDIENTES.
+
+### Antes: 1.6.272: la conexión por internet no se reinicia sola
 
 - El reparador la prueba por la dirección pública (`puente/reparar.py`, `_abre`). Rama `claude/version-1.6.270` (`build/kif268`), instalada el 27/12 a las 18:25, sin publicar. APK 2.94 sin cambios.
 

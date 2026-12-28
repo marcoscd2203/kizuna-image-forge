@@ -1,5 +1,14 @@
 # Pendientes de desarrollo
 
+## 27-12-2026 · 1.6.281 + APK 2.95: auditoría completa (pedido del usuario)
+- Rama `claude/version-1.6.281` (`build/kif281`), desde la 1.6.272. Terminada la auditoría que Codex dejó cortada a las 21:03 en `build/kif268` (su carpeta quedó como estaba).
+- [x] «Sortear una vez» (`escena.shuffle_once`, `/api/escena/sortear`): opciones concretas, iguales en PC y APK. `pruebas/test_sortear_una_vez.py`.
+- [x] Traídos de Codex: pose antes que la ropa (1.6.276), pose + gesto + expresión + luz (1.6.277), composición única (1.6.278), vestidos cortos y traje de Navidad.
+- [x] `marco_blanco` usaba NumPy sin importarlo: esa revisión del entrenador fallaba siempre.
+- [x] Los selectores de Escena en la PC mostraban el final de los nombres largos.
+- [x] «Masturbing» y «Anime Girl Masturbating» entraban en los sorteos.
+- NO se trajeron de la 1.6.273 a la 1.6.280 la pose «Acostada...», las otras poses y el fondo explícitos ni las colecciones de lencería: se aplican a cualquier ficha y hay personajes de secundaria.
+
 ## 27-12-2026 · 1.6.272: la conexión por internet ya no se reinicia sola
 - [x] `Reparador._abre` probaba con el DNS de Windows, que en una PC con Tailscale da la dirección interna (el conector es `FunnelOnly` y ahí no atiende): 43 reinicios en un día, uno cada 21 minutos. Ahora pregunta afuera (1.1.1.1 y 8.8.8.8 por HTTPS) y entra por la IP pública; si no puede preguntar, no reinicia.
 - [ ] Comprobar que no vuelva a reiniciarse: `python -m puente.registro errores`.

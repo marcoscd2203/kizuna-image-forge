@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.95",
+   "codigo": 295,
+   "fecha": "27-12-2026",
+   "cambios": [
+    {
+     "titulo": "Escena y selección de opciones",
+     "detalle": "Sortear una vez usa las mismas reglas que la PC 1.6.281. Los nombres largos se muestran en varias líneas."
+    }
+   ]
+  },
+  {
    "version": "2.94",
    "codigo": 294,
    "fecha": "27-12-2026",

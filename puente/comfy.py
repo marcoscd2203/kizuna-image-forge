@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 
 from puente.biblioteca import UNSAVED
 from puente.danbooru import to_tag
-from puente.anticlon import bare, chosen, gender, no_clones
+from puente.anticlon import bare, chosen, gender, no_clones, single_composition
 from puente import a_mano, anima_orden, autocontrol, gemini, gemini_pulido
 from puente.escena import (ALTERNATE_OUTFITS, ALTERNATE_RANDOM, es_gala, otra_chaqueta, FIGURE_TAG, FORMATS, ORIGINAL_OUTFITS, condition_scene, draw_outfit, resolve_alternate, routine_of, shared_expression,
                            respetar_figuras, sin_nombre_en_traje_oficial, valid_scene)
@@ -790,6 +790,8 @@ def repartir_loras(loras, model, options):
 
 def workflow(model, positive, negative, width, height, loras=(), options=None,
              prefix="AnimeStudioNuevo/imagen"):
+    positive, negative = single_composition(positive, negative)
+
     def node(kind, **inputs):
         return {"class_type": kind, "inputs": inputs}
 
