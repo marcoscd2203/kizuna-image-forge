@@ -177,6 +177,28 @@ def recuperar(datos, secreto):
     return hecho
 
 
+def reponer(datos, texto, claves, secreto=""):
+    """Restaurar a pedido: deja en uso las claves de la copia, también si hoy hay otra. Los demás ajustes no se tocan."""
+    hecho, ruta = _devolver(datos, claves), Path(datos) / "gemini.json"
+    if claves.get("gemini.json"):
+        guardada = json.loads(claves["gemini.json"])
+        try:
+            actual = json.loads(ruta.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            actual = {}
+        if not isinstance(actual, dict):
+            actual = {}
+        if actual.get("clave") != guardada["clave"]:
+            _escribir(ruta, json.dumps({**guardada, **actual, "clave": guardada["clave"], "activo": True},
+                                       ensure_ascii=False, indent=1))
+            hecho.append("La clave de Gemini volvió a ser la de la copia")
+    if not (Path(datos) / ARCHIVO).is_file():
+        _escribir(Path(datos) / ARCHIVO, texto)
+    if secreto:
+        (Path(datos) / RECORDADA).write_bytes(_dpapi(secreto.encode(), True))
+    return [h.rstrip(".") + "." for h in hecho]
+
+
 def _marca(datos):
     def una(nombre):
         try:

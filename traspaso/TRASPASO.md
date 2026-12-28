@@ -32,7 +32,11 @@ Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## PC 1.6.292 instalada (28/12/2026), APK 2.98: generación más rápida y 130 rockeras
+## Sin instalar (28/12/2026): 1.6.293 y APK 2.99, respaldo en GitHub
+
+`puente/respaldo.py` sube y restaura LoRA, opciones de Escena y claves cifradas en el repositorio privado, desde Ajustes de la PC y del celular. Entra con la sesión de GitHub CLI o con un token cifrado en `datos/github.llave`. Detalle en PENDIENTES.
+
+## PC 1.6.292 instalada y publicada (28/12/2026), APK 2.98: generación más rápida y 130 rockeras
 
 El autocontrol queda abierto entre imágenes (`puente/ayudante.py`) y el retoque de caras usa 6 pasos: 12 personajes, 211 a 164 s. Hay 100 rockeras nuevas en la opción que ya existía. Gemini como revisor de anatomía se midió y se descartó. Detalle en PENDIENTES.
 

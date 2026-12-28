@@ -68,7 +68,9 @@ final class PantallaAjustes {
     private final LinearLayout limpiezaLista;
     private final ArrayList<CheckBox> limpiezaCasillas = new ArrayList<>();
     private final HashSet<String> limpiezaPapelera = new HashSet<>();
-    private boolean limpiezaSiguiendo;
+    private boolean limpiezaSiguiendo, respaldoSiguiendo;
+    private final TextView respaldoEstado, respaldoDetener;
+    private final ArrayList<TextView> respaldoBotones = new ArrayList<>();
 
     PantallaAjustes(EstudioNativo estudio) {
         e = estudio;
@@ -299,6 +301,32 @@ final class PantallaAjustes {
         });
         t.addView(celda("Borrar solas las imágenes sin guardar", borradoSinGuardar), Estilo.arriba(c, 6));
 
+        // Respaldo en GitHub -------------------------------------------------------------------------------
+        t = tarjeta(col, "Respaldo en GitHub");
+        t.addView(Estilo.nota(c, "La PC guarda tus LoRA, tus opciones de Escena y las claves cifradas en tu repositorio privado, y las trae de vuelta si se pierden. Lo que ya está subido y es idéntico se saltea."), Estilo.arriba(c, 4));
+        respaldoEstado = Estilo.texto(c, "Tocá «Comparar» para ver qué falta subir o restaurar.", 14, Estilo.TEXTO, Estilo.NORMAL);
+        t.addView(respaldoEstado, Estilo.arriba(c, 10));
+        CheckBox conCivitai = Estilo.interruptor(c, "Subir también las LoRA descargadas de Civitai", false);
+        CheckBox reemplazar = Estilo.interruptor(c, "Al restaurar, reemplazar también lo distinto", false);
+        Capas.Flujo rs = new Capas.Flujo(c, dp(8)), rr = new Capas.Flujo(c, dp(8));
+        botonRespaldo(rs, Estilo.secundarioChico(c, "Comparar"), () -> pedirRespaldo("comparar", null));
+        botonRespaldo(rs, Estilo.botonChico(c, "Subir todo"), () -> pedirRespaldo("subir", EstudioNativo.obj("civitai", conCivitai.isChecked())));
+        botonRespaldo(rs, Estilo.secundarioChico(c, "Subir solo Escena y claves"), () -> pedirRespaldo("subir", EstudioNativo.obj("loras", false)));
+        String[][] vuelven = {{"restaurar", "Restaurar LoRA", "las LoRA"}, {"restaurar_escena", "Restaurar Escena", "las opciones de Escena"}};
+        for (String[] v : vuelven) botonRespaldo(rr, Estilo.secundarioChico(c, v[1]), () -> e.capas.confirmar(v[1],
+                "Se traen de GitHub " + v[2] + " que faltan en la PC" + (reemplazar.isChecked() ? " y se reemplaza lo que es distinto." : ". Lo que ya está no se toca."),
+                "Restaurar", reemplazar.isChecked(), () -> pedirRespaldo(v[0], EstudioNativo.obj("reemplazar", reemplazar.isChecked()))));
+        botonRespaldo(rr, Estilo.secundarioChico(c, "Restaurar claves"), () -> e.capas.confirmar("Restaurar claves",
+                "La clave de Gemini de la copia reemplaza a la de la PC.", "Restaurar", true, () -> pedirRespaldo("restaurar_claves", null)));
+        t.addView(rs, Estilo.arriba(c, 10));
+        t.addView(conCivitai, Estilo.arriba(c, 6));
+        t.addView(rr, Estilo.arriba(c, 8));
+        t.addView(reemplazar, Estilo.arriba(c, 6));
+        respaldoDetener = Estilo.secundarioChico(c, "Detener");
+        respaldoDetener.setOnClickListener(v -> pedirRespaldo("detener", null));
+        respaldoDetener.setVisibility(View.GONE);
+        t.addView(respaldoDetener, Estilo.margen(c, -2, -2, 10, 0));
+
         // Limpieza de la PC ---------------------------------------------------------------------------------
         t = tarjeta(col, "Limpieza de la PC");
         t.addView(Estilo.nota(c, "Busca cachés y archivos que sobran en la PC y modelos sin comprimir. Lo marcado es seguro (se vuelve a armar o solo se comprime); lo demás va a la Papelera de reciclaje de la PC."));
@@ -491,6 +519,40 @@ final class PantallaAjustes {
         muestraGeneracion();
         cargarBorrado();
         consultarLimpieza();
+        consultarRespaldo();
+    }
+
+    // Respaldo en GitHub -------------------------------------------------------------------------------
+
+    private void botonRespaldo(Capas.Flujo fila, TextView boton, Runnable accion) {
+        boton.setOnClickListener(v -> accion.run());
+        respaldoBotones.add(boton);
+        fila.addView(boton);
+    }
+
+    private void pedirRespaldo(String accion, JSONObject datos) {
+        e.api.post("/api/respaldo/" + accion, datos, (r, b, x) -> {
+            if (x == null) pintarRespaldo(r);
+            else if (x instanceof Conexion.RespuestaError && ((Conexion.RespuestaError) x).estado == 404)
+                e.tostada("Actualizá el programa de PC para usar el respaldo.");
+            else { e.error(x); consultarRespaldo(); }
+        });
+    }
+
+    private void consultarRespaldo() {
+        e.api.get("/api/respaldo", (r, b, x) -> { if (x == null) pintarRespaldo(r); });
+    }
+
+    private void pintarRespaldo(JSONObject r) {
+        String fase = r.optString("estado", "nada");
+        boolean trabajando = fase.equals("trabajando");
+        for (TextView b : respaldoBotones) Estilo.habilitar(b, !trabajando);
+        respaldoDetener.setVisibility(trabajando ? View.VISIBLE : View.GONE);
+        if (!fase.equals("nada")) respaldoEstado.setText(r.optString("resumen"));
+        if (trabajando && !respaldoSiguiendo) {   // mientras la PC trabaja y la pantalla se ve, se consulta cada 2 s
+            respaldoSiguiendo = true;
+            e.main.postDelayed(() -> { respaldoSiguiendo = false; if (pagina.isShown()) consultarRespaldo(); }, 2000);
+        }
     }
 
     // Limpieza de la PC --------------------------------------------------------------------------------

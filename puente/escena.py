@@ -2762,6 +2762,38 @@ def restore_options(key):
         _write_custom(data)
 
 
+def merge_backup(own, added, replace=False):
+    """Suma las opciones de una copia: vuelve lo que falta y lo de esta PC se queda. Si un nombre tiene otro texto en
+    la copia, vale el de la PC, salvo con «replace». Devuelve (cuántas volvieron, cuántas distintas se dejaron)."""
+    with _custom_lock:
+        refresh_custom()
+        back = kept = 0
+        outfits = dict(ADDED_OUTFITS)
+        for name, text in (added.items() if isinstance(added, dict) else ()):
+            if not isinstance(name, str) or not isinstance(text, str) or not name.strip() or not text.strip() \
+                    or name in LOCKED_OPTIONS or name in CATALOG_OUTFITS or outfits.get(name) == text:
+                continue
+            if name in outfits and not replace:
+                kept += 1
+                continue
+            outfits[name], back = text, back + 1
+        if outfits != ADDED_OUTFITS:
+            _write_added(outfits)
+        data, before = _changes_copy(), back
+        for key, changes in _clean_custom(own).items():
+            mine = data.setdefault(key, {})
+            for name, text in changes.items():
+                if name in mine and mine[name] == text or key == "ropa" and name in outfits:
+                    continue
+                if name in mine and not replace:
+                    kept += 1
+                    continue
+                mine[name], back = text, back + 1
+        if back != before:
+            _write_custom(data)
+        return back, kept
+
+
 def custom_summary():
     """Por categoría: opciones propias (agregadas o editadas) y cuántas del catálogo se eliminaron o editaron."""
     refresh_custom()

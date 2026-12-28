@@ -143,6 +143,9 @@ class Handler(BaseHTTPRequestHandler):
             from windows import limpieza
             self.respond(200, {**limpieza.SERVICIO.estado(),
                                **limpieza.ajustes(getattr(server.desktop, "preferences", None))})
+        elif route == "/api/respaldo":
+            from puente import respaldo
+            self.respond(200, respaldo.SERVICIO.estado())
         elif route == "/api/info":
             self.respond(200, self.info())
         elif route == "/api/reparar":   # lo último que reparó, sin revisar de nuevo
@@ -393,6 +396,26 @@ class Handler(BaseHTTPRequestHandler):
                     raise EngineError("Ya se está limpiando, o hay que volver a analizar.", 409)
             self.respond(202, {**limpieza.SERVICIO.estado(),
                                **limpieza.ajustes(getattr(server.desktop, "preferences", None))})
+        elif route.startswith("/api/respaldo/"):
+            from puente import respaldo
+            cuerpo, servicio = self.read_settings(optional=True) or {}, respaldo.SERVICIO
+            datos, loras, accion = library.data_dir, library._carpeta_loras(), route.rsplit("/", 1)[1]
+            if accion in ("comparar", "subir", "restaurar") and not loras:
+                raise EngineError("Todavía no está configurado el motor: no sé cuál es la carpeta de LoRA.", 409)
+            reemplazar = cuerpo.get("reemplazar") is True
+            if accion == "detener":
+                servicio.detener()
+            elif accion not in ("comparar", "subir", "restaurar", "restaurar_escena", "restaurar_claves"):
+                self.respond(404, {"error": "Ruta desconocida"})
+                return
+            elif not (servicio.comparar(datos, loras) if accion == "comparar" else
+                      servicio.subir(datos, loras, cuerpo.get("civitai") is True, cuerpo.get("loras") is not False)
+                      if accion == "subir" else
+                      servicio.restaurar(datos, loras, reemplazar) if accion == "restaurar" else
+                      servicio.restaurar_escena(datos, reemplazar) if accion == "restaurar_escena" else
+                      servicio.restaurar_claves(datos)):
+                raise EngineError("Ya hay un respaldo en marcha: esperá a que termine.", 409)
+            self.respond(202, servicio.estado())
         elif route == "/api/detener":
             self.read_settings(optional=True)
             self.respond(200, engine.stop())

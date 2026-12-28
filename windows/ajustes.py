@@ -507,6 +507,7 @@ class SettingsPage(Page):
         layout.addWidget(self.build_civitai())
         layout.addWidget(self.build_gemini())
         layout.addWidget(self.build_updates())
+        layout.addWidget(self.build_backup())
         layout.addWidget(self.build_cleanup())
         layout.addWidget(self.build_repair())
         layout.addWidget(self.build_about())
@@ -1131,6 +1132,98 @@ class SettingsPage(Page):
         if limpieza.SERVICIO.limpiar(keys, self.data_dir, comfy):
             self.refresh_cleanup()
 
+    def build_backup(self):
+        card = Card("Respaldo en GitHub", "Guarda tus LoRA, tus opciones de Escena y las claves cifradas en tu repositorio "
+                    "privado, y las trae de vuelta si se pierden. Lo que ya está subido y es idéntico se saltea.", icon="download")
+        self.backup_state = label("Tocá «Comparar» para ver qué falta subir o restaurar.", "muted", True)
+        self.backup_civitai = QCheckBox("Subir también las LoRA descargadas de Civitai")
+        self.backup_replace = QCheckBox("Al restaurar, reemplazar también lo que es distinto en esta PC")
+        self.backup_replace.setToolTip("Sin esto solo vuelve lo que falta. Las LoRA reemplazadas van a la Papelera de reciclaje.")
+        names = (("Comparar", "refresh", "ghost", lambda: self.backup_send("comparar")),
+                 ("Subir todo", "check", "accent", lambda: self.backup_send("subir", civitai=self.backup_civitai.isChecked())),
+                 ("Subir solo Escena y claves", "check", "ghost", lambda: self.backup_send("subir", loras=False)))
+        self.backup_buttons = []
+
+        def add(specs):
+            made = []
+            for text, icon, kind, action in specs:
+                made.append(button(text, icon, kind))
+                made[-1].clicked.connect(lambda _checked=False, action=action: action())
+            self.backup_buttons += made
+            return made
+        card.add(self.backup_state)
+        card.add(row(*add(names), None))
+        card.add(self.backup_civitai)
+        card.add(row(*add((
+            ("Restaurar LoRA", "download", "ghost", lambda: self.backup_restore("restaurar", "las LoRA")),
+            ("Restaurar Escena", "download", "ghost", lambda: self.backup_restore("restaurar_escena", "las opciones de Escena")),
+            ("Restaurar claves", "download", "ghost", self.backup_keys))), None))
+        card.add(self.backup_replace)
+        self.backup_stop = button("Detener", "stop", "ghost")
+        self.backup_stop.clicked.connect(lambda: self.backup_send("detener"))
+        token = button("Clave de acceso de GitHub", "open", "ghost", "Solo hace falta si esta PC no tiene sesión de GitHub CLI")
+        token.clicked.connect(self.backup_token)
+        card.add(row(self.backup_stop, token, None))
+        self.backup_stop.hide()
+        self.backup_timer = QTimer(self, interval=1000)
+        self.backup_timer.timeout.connect(self.show_backup)
+        return card
+
+    def backup_send(self, action, **body):
+        def done(ok, data):
+            if not ok:
+                QMessageBox.warning(self, "Respaldo en GitHub", data.get("error") or "El programa no respondió: probá de nuevo.")
+            self.show_backup()
+        self.studio.request("/api/respaldo/" + action, done, body)
+
+    def backup_restore(self, action, what):
+        replace = self.backup_replace.isChecked()
+        text = (f"Se traen de GitHub {what} que faltan" + (" y se reemplaza lo que es distinto en esta PC." if replace
+                else ". Lo que ya está en esta PC no se toca."))
+        if QMessageBox.question(self, "Restaurar", text + "\n\n¿Seguimos?") == QMessageBox.StandardButton.Yes:
+            self.backup_send(action, reemplazar=replace)
+
+    def backup_keys(self):
+        from puente import boveda, respaldo
+        text = ""
+        if not boveda.secretos_posibles(self.data_dir):
+            text, ok = QInputDialog.getText(self, "Restaurar claves", "Pegá tu clave de recuperación. Se pide una sola vez en "
+                                            "esta PC.", QLineEdit.EchoMode.Password)
+            if not ok or not text.strip():
+                return
+        elif QMessageBox.question(self, "Restaurar claves", "La clave de Gemini de la copia reemplaza a la de esta PC.\n\n"
+                                  "¿Seguimos?") != QMessageBox.StandardButton.Yes:
+            return
+        respaldo.SERVICIO.restaurar_claves(self.data_dir, text)
+        self.show_backup()
+
+    def backup_token(self):
+        from puente import boveda, respaldo
+        text, ok = QInputDialog.getText(self, "Clave de acceso de GitHub", "Pegá un token de GitHub con permiso para tus "
+                                        "repositorios privados.\nQueda cifrado en esta PC. Vacío: borra el guardado.",
+                                        QLineEdit.EchoMode.Password)
+        if ok:
+            try:
+                respaldo.guardar_token(self.data_dir, text)
+            except (OSError, boveda.BovedaError):
+                QMessageBox.warning(self, "Clave de acceso de GitHub", "No se pudo guardar la clave.")
+
+    def show_backup(self):
+        from puente import respaldo
+        state = respaldo.SERVICIO.estado()
+        working = state["estado"] == "trabajando"
+        if state["estado"] == "nada":
+            return
+        for item in self.backup_buttons:
+            item.setEnabled(not working)
+        self.backup_stop.setVisible(working)
+        self.backup_state.setText(respaldo.en_palabras(state))
+        if working:
+            self.backup_timer.start()
+        elif self.backup_timer.isActive():
+            self.backup_timer.stop()
+            self.refresh_values()
+
     def build_repair(self):
         card = Card("Reparación automática", "El programa se revisa solo y arregla lo que falla: datos dañados, motor caído, LoRA "
                     "cortadas, firewall, inicio con Windows y poco espacio.", icon="check")
@@ -1203,6 +1296,7 @@ class SettingsPage(Page):
             from puente import gemini
             self.gemini_key.setText(gemini.clave())
             self.show_gemini()
+        self.show_backup()   # también se maneja desde el celular
         self.unsaved_cleanup.blockSignals(True)
         self.unsaved_cleanup.setCurrentIndex(max(0, self.unsaved_cleanup.findData(unsaved_cleanup(self.data_dir))))
         self.unsaved_cleanup.blockSignals(False)

@@ -1121,7 +1121,8 @@ def build_window(data_dir=None, pairing_key=None, port=8870):
     engine.message.connect(motor_warning)
     settings.hide_to_tray.connect(window.hide_to_tray)
     settings.background_changed.connect(window.bridge_check.setVisible)
-    updater = Updater(preferences, lambda: studio.busy() or bool(studio.training()),
+    from puente.respaldo import SERVICIO as respaldo   # una actualización no corta una subida o una restauración
+    updater = Updater(preferences, lambda: studio.busy() or bool(studio.training()) or respaldo.ocupado(),
                       lambda: "ventana" if window.isVisible() and not window.isMinimized() else "bandeja",
                       lambda: window.exit_studio(keep_bridge=False, training="todo"), window)
     context.updater = updater

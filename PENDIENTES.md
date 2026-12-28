@@ -28,6 +28,13 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · Sin instalar: respaldo en GitHub desde la PC y el celular (1.6.293 y APK 2.99)
+
+- [x] `puente/respaldo.py`: compara por tamaño y SHA-256, sube solo LoRA nuevas o distintas y restaura las que faltan. También las opciones de Escena y las claves cifradas. Rutas `/api/respaldo`; tarjeta «Respaldo en GitHub» en Ajustes de la PC y de la APK.
+- [x] La LoRA nueva se sube y se verifica antes de sacar la anterior; una dañada no pisa la copia buena; no sube nada si el repositorio no es privado. Lo reemplazado al restaurar va a la Papelera.
+- [x] Probado contra GitHub simulado (8 pruebas) y contra el real: 66 idénticas, 11 propias sin subir (1,4 GB) y 98 de Civitai (11,9 GB, solo si se marca la casilla).
+- [ ] Compilar e instalar. No se probó en un teléfono.
+
 ## 28-12-2026 · 1.6.292 instalada: generar más rápido y 100 rockeras más
 
 - [x] Autocontrol ya abierto (`puente/ayudante.py`, `entrenador/autocontrol.py --servir`): carga los modelos mientras se dibuja, atiende toda la tanda y se cierra a los 90 s sin trabajo o si empieza un entrenamiento. Si no arranca, abre un proceso por imagen como antes. No leer la entrada en un hilo: en Windows cuelga la carga de numpy y el cierre.
@@ -35,7 +42,7 @@ El público de la aplicación y el de cada obra son distintos. El usuario elige 
 - [x] Medido por el camino completo, 12 personajes con poses, expresiones y lugares distintos: 211,0 a 163,7 s en total; una imagen sin correcciones, 9,7 a 6,4 s. Lo que más pesa ahora son las correcciones (unos 8 s por reintento).
 - [x] Vestimenta: 100 rockeras más con escote y minifalda (heavy metal, punk y más de 30 géneros). Todas en «Casual rockera con minifalda (aleatorio)», que pasa de 30 a 130.
 - [x] Gemini como revisor de anatomía: descartado. Vio 4 de 4 fallas hechas a propósito y no dio falsas alarmas en 26 imágenes, pero no vio la única falla real (un pie que faltaba) y tarda de 3 a 40 s. No se sumó.
-- [x] 1.6.292 instalada en la PC (`9798622`), APK 2.98 sin cambios: las vestimentas le llegan desde la PC. Sin publicar en GitHub: la release sigue en la 1.6.290.
+- [x] 1.6.292 instalada en la PC (`9798622`) y publicada en GitHub (`f0d8259`), con los archivos verificados. APK 2.98 sin cambios.
 
 ## 28-12-2026 · 1.6.291 instalada + APK 2.98: la app corrige sola y recupera sus claves
 
