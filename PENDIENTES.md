@@ -1,5 +1,11 @@
 # Pendientes de desarrollo
 
+## 27-12-2026 · 1.6.282 instalada localmente
+
+- Integración ca1d297 en build/kif282. Incluye los cambios de 1.6.280 y 1.6.281. No se publicó en GitHub.
+- 514 pruebas pasaron, 6 omitidas. Se probaron los prompts de 2581 opciones y los 10 selectores generales con Anima Turbo. Pendiente la validación visual exhaustiva.
+- Se verificaron 161 fichas, 844 trajes alternativos, 586 opciones de vestimenta y 19 diseños de la colección de lencería. Los archivos de fichas y opciones personalizadas conservaron sus huellas.
+
 ## 27/12/2026 · Escena
 
 - [x] 1.6.280 instalada en segundo plano el 27/12/2026. Código `340bd36` en `build/kif268`. «Acostada...» recupera el gesto de la mano con Lencería sensual, incluidos los 19 diseños y la opción aleatoria. Se comprobó el prompt final sin reintroducir la falda del uniforme. 121 pruebas aprobadas, una omitida. Pendiente la validación visual. Setup local sin publicar.
