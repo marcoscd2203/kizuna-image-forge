@@ -32,9 +32,20 @@ Estado al **27/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
-## 0. ÚLTIMO · PC 1.6.284 instalada y APK 2.97 compilada (27/12/2026)
+## 0. ÚLTIMO · PC 1.6.285 instalada (28/12/2026), APK 2.97 sin cambios
 
-Rama `integracion/escena-turbo-282` (`build/kif282`), código `763a66d`. Es la base vigente: incluye las líneas 1.6.280 a 1.6.283. La APK está en `datos/movil`; el celular la instala desde la app. La release de GitHub sigue en la 1.6.272.
+Rama `integracion/escena-turbo-282` (`build/kif282`), código `3e45a86`. Es la base vigente. La release de GitHub acompaña a esta versión.
+
+Trajes fijos en Vestimenta, por dentro (`puente/escena.py`):
+- Van en `datos/vestimenta_agregada.json` (`{nombre: texto en inglés}`), al lado de `escena_personal.json`. `BASE_OPTIONS["ropa"]` es el catálogo (`CATALOG_OUTFITS`) más esos trajes (`ADDED_OUTFITS`): por eso no llevan ✎ y «Restaurar» los devuelve.
+- `save_outfit` guarda o mejora uno. `save_option` sobre un traje fijo lo cambia a él. Los del catálogo no se tocan.
+- `use_custom_file` hace el pase una sola vez, cuando el archivo falta: toma toda vestimenta propia que no sea del catálogo.
+- Si el archivo no se puede leer, quedan los trajes ya cargados; `puente/reparar.py` lo copia y restaura como a los demás.
+- Los trajes sumados a una ficha siguen en la ficha. Pruebas en `pruebas/test_trajes_fijos.py`.
+
+## 0. Anterior · PC 1.6.284 instalada y APK 2.97 compilada (27/12/2026)
+
+Rama `integracion/escena-turbo-282` (`build/kif282`), código `763a66d`. Incluye las líneas 1.6.280 a 1.6.283. La APK está en `datos/movil`; el celular la instala desde la app.
 
 «Agregar un traje», por dentro:
 - `entrenador/identificar_imagen.py --prendas`: separa al personaje del fondo y devuelve lo que vio cada etiquetador (WD y Camie) en cada vista. No decide nada.

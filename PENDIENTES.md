@@ -28,6 +28,15 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · 1.6.285 instalada: trajes agregados fijos en Vestimenta
+
+- [x] Los trajes que «Agregar un traje» suma a Vestimenta quedan fijos, como los del catálogo: sin ✎, en los sorteos y recuperables con «Restaurar».
+- [x] Los cinco que ya estaban pasaron solos, con las mismas prendas. Fichas y demás opciones sin cambios.
+- [x] Respetan Escena igual que los del catálogo, comprobado en el prompt final con las diez categorías a la vez.
+- [x] Código `b914a73` y `3e45a86`. 544 pruebas aprobadas, 5 omitidas; `test_capa_directa` no corre en ese Python porque falta `torch`.
+- [ ] Validación visual: generar imágenes con un traje agregado y distintas escenas.
+- [ ] «Conjunto con falda 2» sigue incompleto: volver a agregar su imagen lo completa.
+
 ## 27-12-2026 · 1.6.284 instalada + APK 2.97: «Agregar un traje»
 
 - [x] Muestra cada paso y el resultado de cada prenda: agregada (comprobada en lo guardado), incluida en otra o no agregada, con el motivo.
