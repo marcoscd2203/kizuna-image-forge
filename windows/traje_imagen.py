@@ -545,8 +545,8 @@ def agregar(library, ident, datos, etiquetar, titulo="", avisar=None):
 
 def agregar_a_vestimenta(datos, etiquetar, titulo="", avisar=None):
     """Lee la imagen y suma el traje a Vestimenta (Escena), para cualquier personaje. Lo mismo que «agregar», con
-    «nombre» vacío. No pisa ninguna opción: un nombre repetido se numera."""
-    from puente.escena import BASE_OPTIONS, NAME_LIMIT, SCENE_OPTIONS, TEXT_LIMIT, refresh_custom, save_option
+    «nombre» vacío. Queda fijo, como los del catálogo. No pisa ninguna opción: un nombre repetido se numera."""
+    from puente.escena import BASE_OPTIONS, CATALOG_OUTFITS, NAME_LIMIT, SCENE_OPTIONS, TEXT_LIMIT, refresh_custom, save_outfit
     paso = Proceso(avisar)
     leido = leer(datos, etiquetar, "un personaje cualquiera", paso)
     prendas = leido["prendas"]
@@ -556,15 +556,15 @@ def agregar_a_vestimenta(datos, etiquetar, titulo="", avisar=None):
     if que == "igual":
         _ya_estaba(leido, puesto, paso, "Vestimenta")
         return _respuesta("", puesto, juntas, leido, paso, "existe")
-    if que == "mejorable" and (puesto in BASE_OPTIONS["ropa"] or len(", ".join(juntas)) > TEXT_LIMIT):
+    if que == "mejorable" and (puesto in CATALOG_OUTFITS or len(", ".join(juntas)) > TEXT_LIMIT):
         # los del programa no se tocan: se mejora solo uno agregado por el usuario
-        propias = {n: x for n, x in opciones.items() if n not in BASE_OPTIONS["ropa"]}
+        propias = {n: x for n, x in opciones.items() if n not in CATALOG_OUTFITS}
         que, puesto, juntas = parecido(prendas, propias)
         if que and len(", ".join(juntas)) > TEXT_LIMIT:
             que = ""
     if que:
         _mejora(leido, {gemini_vision.clave(t) for t in opciones[puesto].split(",")}, paso, puesto)
-        save_option("ropa", puesto, ", ".join(juntas).replace("_", " "), puesto)
+        save_outfit(puesto, ", ".join(juntas).replace("_", " "))
         refresh_custom()
         _comprobar(leido, str(SCENE_OPTIONS["ropa"][1].get(puesto) or "").split(","), "Vestimenta", paso)
         return _respuesta("", puesto, juntas, leido, paso, "mejorado")
@@ -572,12 +572,12 @@ def agregar_a_vestimenta(datos, etiquetar, titulo="", avisar=None):
     while len(", ".join(prendas)) > TEXT_LIMIT:
         leido.setdefault("recortadas", []).append(prendas[-1])
         prendas = prendas[:-1]
-    usados = {n.casefold() for n in SCENE_OPTIONS["ropa"][1]}
+    usados = {n.casefold() for n in (*SCENE_OPTIONS["ropa"][1], *BASE_OPTIONS["ropa"])}   # también los eliminados
     titulo = " ".join(str(titulo or leido["titulo"]).split())[:NAME_LIMIT - 4]
     libre, n = titulo, 2
     while libre.casefold() in usados:
         libre, n = f"{titulo} {n}", n + 1
-    puesto = save_option("ropa", libre, ", ".join(prendas).replace("_", " "))
+    puesto = save_outfit(libre, ", ".join(prendas).replace("_", " "))
     refresh_custom()
     _comprobar(leido, str(SCENE_OPTIONS["ropa"][1].get(puesto) or "").split(","), "Vestimenta", paso)
     return _respuesta("", puesto, prendas, leido, paso)

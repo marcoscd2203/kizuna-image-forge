@@ -100,7 +100,7 @@ class TrajeDeImagen(unittest.TestCase):
             if antes:
                 escena.use_custom_file(antes)
             else:
-                escena._apply_custom({})
+                escena._set_added({}); escena._apply_custom({})
                 escena.CUSTOM_STATE["path"] = None
 
     def test_dialogo_para_cualquier_personaje(self):
@@ -247,7 +247,7 @@ class Informe(TrajeDeImagen):
             if antes:
                 escena.use_custom_file(antes)
             else:
-                escena._apply_custom({})
+                escena._set_added({}); escena._apply_custom({})
                 escena.CUSTOM_STATE["path"] = None
 
     def test_sin_ropa_igual_cuenta_que_vio(self):

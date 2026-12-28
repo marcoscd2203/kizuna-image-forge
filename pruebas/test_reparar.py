@@ -95,7 +95,7 @@ class CadaArchivo(Base):
     """Cada archivo de datos, dañado de cada forma, sin copia y con copia: el puente nunca contesta 500 ni pierde fichas."""
     FORMAS = {"vacío": b"", "en cero": b"\0" * 90, "cortado": b'{"a": [1, ', "otra cosa": b"\xff\xfe<html>", "lista": b"[1, 2]",
               "número": b"7", "nulo": b"null"}
-    NOMBRES = ("personajes.json", "movil.json", "crear.json", "lotes.json", "escena_personal.json", "ajustes.json", "gemini.json",
+    NOMBRES = ("personajes.json", "movil.json", "crear.json", "lotes.json", "escena_personal.json", "vestimenta_agregada.json", "ajustes.json", "gemini.json",
                "autocontrol.json", "sin_guardar.json", "entrenamientos/cola.json", "entrenamientos/ajustes.json")
     RUTAS = ("/api/personajes", "/api/estado", "/api/escena", "/api/galeria", "/api/movil", "/api/entrenar/estado", "/api/info",
              "/api/reparar")

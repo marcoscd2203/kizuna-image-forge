@@ -2415,6 +2415,32 @@ NAME_LIMIT = 80
 TEXT_LIMIT = 600
 CUSTOM_STATE = {"path": None, "stamp": None, "data": {}, "phrases": set()}
 _custom_lock = threading.RLock()
+# Trajes sumados con «Agregar un traje»: quedan fijos en Vestimenta, como los del catálogo (sin ✎; si se eliminan,
+# «Restaurar» los devuelve). Van en su archivo, al lado de escena_personal.json: {nombre: texto en inglés}.
+CATALOG_OUTFITS = dict(BASE_OPTIONS["ropa"])
+ADDED_OUTFITS = {}
+ADDED_FILE = "vestimenta_agregada.json"
+
+
+def _set_added(outfits):
+    kept = {name.strip(): text.strip()[:TEXT_LIMIT] for name, text in outfits.items()
+            if isinstance(name, str) and name.strip() and name not in LOCKED_OPTIONS
+            and isinstance(text, str) and text.strip()}
+    ADDED_OUTFITS.clear()
+    ADDED_OUTFITS.update(kept)
+    BASE_OPTIONS["ropa"] = {**CATALOG_OUTFITS, **kept}
+
+
+def _read_added(path):
+    """Si el archivo falta no hay ninguno; si no se puede leer quedan los que ya estaban."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict):
+        _set_added(data)
 
 
 def _clean_custom(data):
@@ -2482,18 +2508,23 @@ def _stamp(path):
         return None
 
 
+def _stamps(path):
+    return _stamp(path), _stamp(path.with_name(ADDED_FILE))
+
+
 def refresh_custom():
     """Vuelve a leer escena_personal.json si cambió (otro proceso, o la PC mientras el celular edita)."""
     path = CUSTOM_STATE["path"]
     if path is None:
         return
     with _custom_lock:
-        stamp = _stamp(path)
+        stamp = _stamps(path)
         if stamp == CUSTOM_STATE["stamp"]:
             return
         CUSTOM_STATE["stamp"] = stamp
+        _read_added(path.with_name(ADDED_FILE))
         try:
-            data = json.loads(path.read_text(encoding="utf-8")) if stamp is not None else {}
+            data = json.loads(path.read_text(encoding="utf-8")) if stamp[0] is not None else {}
         except (OSError, ValueError):
             data = {}
         _apply_custom(_clean_custom(data))
@@ -2503,14 +2534,19 @@ def use_custom_file(path):
     with _custom_lock:
         CUSTOM_STATE["path"] = Path(path)
         CUSTOM_STATE["stamp"] = object()  # fuerza la lectura
-    refresh_custom()
+        _set_added({})
+        refresh_custom()
+        if not Path(path).with_name(ADDED_FILE).exists():
+            # Una sola vez: los trajes que se guardaban como opciones propias pasan a fijos.
+            own = {name: text for name, text in CUSTOM_STATE["data"].get("ropa", {}).items()
+                   if text and name not in CATALOG_OUTFITS}
+            try:
+                _write_added(own)
+            except OSError:
+                pass   # siguen como opciones propias; se intenta de nuevo al abrir
 
 
-def _write_custom(data):
-    path = CUSTOM_STATE["path"]
-    if path is None:
-        raise ValueError("No hay carpeta de datos para guardar las opciones de Escena.")
-    data = _clean_custom(data)
+def _write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8", suffix=".tmp") as file:
         temp = Path(file.name)
@@ -2519,8 +2555,48 @@ def _write_custom(data):
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
-    CUSTOM_STATE["stamp"] = _stamp(path)
+
+
+def _write_custom(data):
+    path = CUSTOM_STATE["path"]
+    if path is None:
+        raise ValueError("No hay carpeta de datos para guardar las opciones de Escena.")
+    data = _clean_custom(data)
+    _write_json(path, data)
+    CUSTOM_STATE["stamp"] = _stamps(path)
     _apply_custom(data)
+
+
+def _write_added(outfits):
+    """Guarda los trajes fijos y saca de las opciones propias lo que había con esos nombres (nada queda dos veces)."""
+    path = CUSTOM_STATE["path"]
+    if path is None:
+        raise ValueError("No hay carpeta de datos para guardar las opciones de Escena.")
+    changed = {name for name, text in outfits.items() if ADDED_OUTFITS.get(name) != text}
+    _write_json(path.with_name(ADDED_FILE), outfits)   # primero el fijo: si algo falla después, el traje está
+    _set_added(outfits)
+    data = _changes_copy()
+    if changed & set(data.get("ropa", {})):
+        data["ropa"] = {name: text for name, text in data["ropa"].items() if name not in changed}
+        _write_custom(data)
+    else:
+        CUSTOM_STATE["stamp"] = _stamps(path)
+        _apply_custom(_clean_custom(data))
+
+
+def save_outfit(name, text):
+    """Deja un traje fijo en Vestimenta (nuevo o mejorado). Los del catálogo del programa no se tocan."""
+    with _custom_lock:
+        refresh_custom()
+        name, text = str(name or "").strip(), str(text or "").strip()
+        if not name or len(name) > NAME_LIMIT or name.casefold() in RESERVED_NAMES or name.startswith("🎲"):
+            raise ValueError("Ese nombre no se puede usar.")
+        if name in LOCKED_OPTIONS or name in CATALOG_OUTFITS:
+            raise ValueError("Ese traje es del catálogo del programa.")
+        if not text or len(text) > TEXT_LIMIT:
+            raise ValueError(f"El prompt debe tener entre 1 y {TEXT_LIMIT} caracteres.")
+        _write_added({**ADDED_OUTFITS, name: text})
+        return name
 
 
 def _changes_copy():
@@ -2551,6 +2627,10 @@ def save_option(key, name, text, previous=""):
             raise ValueError("Esa opción la arma el programa con la ficha: no se puede editar.")
         if name != previous and any(other.casefold() == name.casefold() for other in options if other != previous):
             raise ValueError("Ya hay una opción con ese nombre en esta categoría.")
+        if key == "ropa" and previous in ADDED_OUTFITS and name not in CATALOG_OUTFITS:
+            # corregir un traje agregado (nombre o prendas) lo cambia a él: sigue fijo, sin ✎
+            _write_added({**{n: t for n, t in ADDED_OUTFITS.items() if n != previous}, name: text})
+            return name
         data = _changes_copy()
         changes = data.setdefault(key, {})
         base = BASE_OPTIONS[key]
