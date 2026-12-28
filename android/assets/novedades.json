@@ -1,6 +1,17 @@
 {
  "versiones": [
   {
+   "version": "2.98",
+   "codigo": 298,
+   "fecha": "28-12-2026",
+   "cambios": [
+    {
+     "titulo": "Imágenes que se corrigen solas",
+     "detalle": "Si falta el lugar o la vestimenta que pediste, o el personaje sale repetido, la PC rehace la imagen sin cambiar tu prompt. En los datos de la imagen ves «Corregida sola» y qué se arregló."
+    }
+   ]
+  },
+  {
    "version": "2.96",
    "codigo": 296,
    "fecha": "27-12-2026",
