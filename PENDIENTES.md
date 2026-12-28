@@ -28,6 +28,18 @@ Kizuna Image Forge está dirigida a personas adultas (18+). No está destinada a
 El público de la aplicación y el de cada obra son distintos. El usuario elige el tipo de imagen que quiere crear. Conservar ambas posibilidades, incluida la elección de vestimenta, diseño, pose y escena. Una solicitud de arte casual debe respetar ese carácter.
 
 
+## 28-12-2026 · En curso (sin instalar): la app corrige sola y recupera sus claves
+
+- [x] Autocontrol: detecta que falta el lugar o la vestimenta pedidos y copias del personaje sin cara a la vista, y rehace la imagen reforzando eso mismo. Nunca quita ni cambia nada del prompt (`conserva_lo_pedido`). Lo de una escena no se le pega a la ficha.
+- [x] Las imágenes sexuales quedan afuera del control nuevo.
+- [x] La PC y el celular muestran «Corregida sola: …» en los datos de la imagen.
+- [x] Probado con el motor: una imagen arruinada a propósito se detectó y se rehizo bien en 32 s. Sin falsas alarmas en las 86 imágenes de la galería que pasan por este control.
+- [x] Claves de Gemini y Civitai en una copia cifrada que el programa abre solo (`puente/boveda.py`, `datos/secretos.kif`). Pruebas: `test_boveda.py`, `test_autocorreccion.py`. 565 aprobadas, 5 omitidas.
+- [ ] Manos, extremidades y cuerpos deformes: el etiquetador no los ve (0 de 559 imágenes). Hace falta un detector de manos y cuerpos; descargarlo espera el OK del usuario.
+- [ ] Compilar e instalar PC y APK con esto: espera el OK del usuario.
+- [x] Respaldo privado en GitHub (`kizuna-image-forge-privado`): firma de la APK, biblioteca, material de entrenamiento, memoria e historial. Las 66 LoRA propias (7,4 GB) se están subiendo a su release `loras`.
+- [x] WAI, ControlNet Canny y la rama `claude/en-que-quedamos-610438` borrados por pedido del usuario.
+
 ## 28-12-2026 · 1.6.290 instalada: rockeras, poses de foto y limpieza del disco
 
 - [x] Vestimenta: 30 «Casual · Rockera» con minifalda y escote, con su sorteo «Casual rockera con minifalda (aleatorio)» (`92725a3`).
@@ -37,8 +49,6 @@ El público de la aplicación y el de cada obra son distintos. El usuario elige 
 - [x] 553 pruebas aprobadas, 5 omitidas; `test_capa_directa` no corre en ese Python porque falta `torch`.
 - [x] Limpieza pedida por el usuario: se borraron las copias de trabajo viejas (`kif221`, `kif268`, `kif281`, `kif-pose-v` y las demás), `kif-fuentes`, `dist` de la raíz y 30 ramas locales. Queda solo `build/kif282`. Lo que este documento cuente más abajo de esas carpetas es historia.
 - [ ] Validación visual de vestidos, rockeras y poses: no se generaron imágenes.
-- [ ] Decisión del usuario: borrar o conservar la rama local `claude/en-que-quedamos-610438` (16 commits que no están en otro lado).
-- [ ] Decisión del usuario: WAI y ControlNet Canny siguen en el motor (8,8 GB). Antes de borrarlos, revisar `entrenador/entrenar_lora.py`, que nombra al menos uno.
 
 ## 28-12-2026 · Trajes agregados y Escena
 

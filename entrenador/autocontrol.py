@@ -7,7 +7,10 @@ detector de caras del entrenador, y se corrigen:
     el color de la ficha en el positivo (ahí sí actúa con Turbo);
   · firma, marca de agua, texto o paneles al costado → se repite con otra semilla;
   · más caras que personajes (clon, fantasma, «zoom layer») → otra semilla;
-  · cuerpo entero pedido y salió cortada → otra semilla con «full_body» reforzado.
+  · cuerpo entero pedido y salió cortada → otra semilla con «full_body» reforzado;
+  · el lugar o la vestimenta pedidos no aparecen → otra semilla con eso mismo reforzado. Nunca se quita ni se cambia
+    nada de lo pedido (conserva_lo_pedido), y las imágenes sexuales no pasan por este control (puente · pedido).
+Las manos y extremidades deformes NO se ven: en 559 imágenes el etiquetador no marcó ninguna (28-12-2026).
 Se queda con el intento con menos fallas. Además anota en --memoria qué le falla a cada personaje: el programa
 (puente/autocontrol.py) refuerza de entrada lo que a esa ficha le falla seguido.
 
@@ -79,6 +82,43 @@ CORTADA = ("cowboy_shot", "upper_body", "portrait", "close-up", "lower_body", "h
 PIDE_CUERPO = re.compile(r"\b(full[ _]body)\b", re.IGNORECASE)
 
 
+# Lugar y vestimenta pedidos. Con los umbrales a la vista en 66 imágenes propias (28-12-2026): «apartment» daba 0 con la
+# habitación bien dibujada, por eso una sola etiqueta que no se ve no alcanza sin un fondo vacío a la vista.
+FONDO_VACIO = ("simple_background", "white_background", "grey_background", "gradient_background")
+SIN_ROPA = ("nude", "completely_nude")
+OTRA_PERSONA = ("2girls", "multiple_girls", "3girls")
+UMBRAL_OTRA = 0.6
+
+
+def fallas_de_lo_pedido(generales, pedido):
+    """El lugar o la ropa que se pidieron y no están: [{tipo, etiqueta, visto, peso}]."""
+    fallas = []
+    lugar = pedido.get("lugar") or []
+    if lugar:
+        visto = max(generales.get(t, 0) for t in lugar)
+        vacio = max(FONDO_VACIO, key=lambda t: generales.get(t, 0))
+        if visto < 0.25 and generales.get(vacio, 0) >= 0.5:
+            fallas.append({"tipo": "fondo", "etiqueta": lugar[0], "visto": vacio, "peso": 2})
+    ropa = pedido.get("ropa") or []
+    if ropa:
+        # por clase de prenda: «short_dress» casi nunca se reconoce aunque el vestido esté («dress» sí)
+        clases = {t.rsplit("_", 1)[-1] for t in ropa}
+        visto = max((p for t, p in generales.items() if t.rsplit("_", 1)[-1] in clases), default=0)
+        desnuda = max(SIN_ROPA, key=lambda t: generales.get(t, 0))
+        if generales.get(desnuda, 0) >= 0.5:
+            fallas.append({"tipo": "vestuario", "etiqueta": ropa[0], "visto": desnuda, "peso": 3})
+        elif visto < 0.12:
+            fallas.append({"tipo": "vestuario", "etiqueta": ropa[0], "peso": 2})
+    return fallas
+
+
+def conserva_lo_pedido(antes, despues):
+    """¿Sigue en el prompt corregido todo lo que estaba en el original? (el peso puede cambiar)"""
+    def partes(texto):
+        return {re.sub(r"[ _]+", " ", re.sub(r":[\d.]+\s*\)*$", "", p.strip(" ()"))).strip().lower() for p in texto.split(",")}
+    return partes(antes) <= partes(despues)
+
+
 def cerca(a, b, grupos):
     return a == b or any(a in g and b in g for g in grupos)
 
@@ -138,8 +178,11 @@ def evaluar(generales, caras, esperado, pelo=None, ojos=None):
         fallas.append({"tipo": "texto", "visto": textos[0], "peso": 2})
     personas = int(esperado.get("personas") or max(1, len(fichas)))
     vistas = [t for t in VISTAS if generales.get(t, 0) >= UMBRAL_COLOR]
-    if caras is not None and len(caras) > personas or vistas:
-        fallas.append({"tipo": "clon", "visto": vistas[0] if vistas else f"{len(caras)} caras", "peso": 3})
+    # una copia de espaldas o sin cara a la vista: la ve el etiquetador, no el detector de caras
+    otras = [t for t in OTRA_PERSONA if personas == 1 and generales.get(t, 0) >= UMBRAL_OTRA]
+    if caras is not None and len(caras) > personas or vistas or otras:
+        fallas.append({"tipo": "clon", "visto": (vistas or otras or [f"{len(caras or [])} caras"])[0], "peso": 3})
+    fallas += fallas_de_lo_pedido(generales, esperado.get("pedido") or {})
     # con 0,3 / 0,5 pasaba un bikini cortado por los muslos (cowboy_shot 0,49); las de cuerpo entero dan 0,75+
     if esperado.get("cuerpo_entero") and generales.get("full_body", 0) < 0.5 \
             and any(generales.get(t, 0) >= UMBRAL_ENCUADRE - 0.15 for t in CORTADA):
@@ -244,6 +287,8 @@ NEGATIVO_FALLA = {
     "clon": "multiple views, zoom layer, clone, split screen, reference sheet, multiple girls",
     "dos_colores": "gradient hair, multicolored hair, two-tone hair, colored tips, streaked hair",
     "encuadre": "cowboy shot, upper body, close-up, cropped legs, head out of frame",
+    "fondo": "simple background, white background, blank background",
+    "vestuario": "nude",
 }
 POSITIVO_FALLA = {"clon": ["solo"], "encuadre": ["full_body", "standing"]}
 
@@ -283,7 +328,8 @@ def corregir(grafo, fallas, intento):
         texto = g[nodo]["inputs"]["text"]
         for etiqueta in refuerzos:
             texto = reforzar(texto, etiqueta, REFUERZO * (intento + 1))
-        g[nodo]["inputs"]["text"] = texto
+        if conserva_lo_pedido(g[nodo]["inputs"]["text"], texto):   # corregir nunca cambia lo que se pidió
+            g[nodo]["inputs"]["text"] = texto
     nodo = ks.get("negative", [None])[0]
     if negativo and nodo is not None and g.get(nodo, {}).get("class_type") == "CLIPTextEncode":
         g[nodo]["inputs"]["text"] = con_negativo(g[nodo]["inputs"]["text"], negativo)

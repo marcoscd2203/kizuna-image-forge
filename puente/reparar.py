@@ -126,6 +126,11 @@ def revisar_datos(datos):
             _escribir(copia, crudo)
         except (OSError, ValueError):
             continue   # en uso: la próxima vuelta
+    try:
+        from puente import boveda
+        hecho += boveda.revisar(datos)   # claves que faltan: vuelven solas de la copia cifrada
+    except Exception:  # noqa: BLE001 — sin la bóveda, todo lo demás sigue
+        pass
     return hecho
 
 

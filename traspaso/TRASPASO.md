@@ -32,6 +32,13 @@ Estado al **28/12/2026**. Documento para seguir el trabajo desde otra cuenta u o
 perder nada. Leelo entero antes de tocar algo; después, [PENDIENTES.md](../PENDIENTES.md) (estado y lo que falta) y
 [HISTORIAL.md](HISTORIAL.md) (historia por versión, la más nueva arriba).
 
+## 28/12/2026 · Sin instalar: autocorrección y bóveda de claves
+
+- `entrenador/autocontrol.py` · `fallas_de_lo_pedido` compara el lugar y la ropa pedidos con lo que se ve. Lo pedido lo arma `puente/autocontrol.py` · `pedido`, que devuelve {} para imágenes sexuales. Los umbrales salen de imágenes propias: antes de bajarlos, volver a medir.
+- El etiquetador WD no detecta deformidades: no sirve para manos ni extremidades.
+- `puente/boveda.py`: AES-256-GCM de Windows. La clave de recuperación está en `D:/Respaldo Kizuna Image Forge/clave-de-recuperacion` y nunca va a GitHub. `reparar.revisar_datos` la usa solo si falta una clave; una borrada a propósito no vuelve.
+- El repositorio del código es público: firma, datos y LoRA van solo en `kizuna-image-forge-privado` (copia local en `build/respaldo-privado`).
+
 ## PC 1.6.290 instalada (28/12/2026), APK 2.97 sin cambios
 
 Rama `integracion/escena-turbo-282` (`build/kif282`), código `b430bfa`. **Es la base vigente y la única copia de trabajo**: las demás carpetas (`kif221`, `kif268`, `kif281`, `kif-pose-v`…) y 30 ramas locales se borraron por pedido del usuario. Lo que se cuente de ellas más abajo es historia. La release de GitHub acompaña a esta versión.

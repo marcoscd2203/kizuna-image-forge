@@ -1173,6 +1173,12 @@ final class Visor extends FrameLayout {
             agregarDato(v, "Tamaño", info.optInt("ancho") > 0 ? info.optInt("ancho") + " × " + info.optInt("alto") : "");
             String m = info.optString("modelo");
             agregarDato(v, "Modelo", m.substring(m.lastIndexOf('/') + 1));
+            org.json.JSONArray arreglos = info.optJSONArray("correcciones");
+            if (arreglos != null) {
+                StringBuilder que = new StringBuilder();
+                for (int i = 0; i < arreglos.length(); i++) que.append(i == 0 ? "" : ", ").append(arreglos.optString(i));
+                agregarDato(v, "Corregida sola", que.toString());
+            }
             agregarDato(v, "Semilla", texto(info, "semilla"));
             agregarDato(v, "Pasos", texto(info, "pasos"));
             agregarDato(v, "CFG", texto(info, "cfg"));

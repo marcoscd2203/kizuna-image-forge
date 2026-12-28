@@ -71,9 +71,25 @@ def text_of(graph, link, side):
     return ""
 
 
+CORREGIDO = {"fondo": "el fondo", "vestuario": "la vestimenta", "clon": "un personaje repetido", "encuadre": "el encuadre",
+             "texto": "una firma o texto", "peinado": "el peinado", "prohibida": "una prenda de más", "dos_colores": "el color del pelo",
+             **dict.fromkeys(("pelo", "tono", "retrato_pelo"), "el color del pelo"),
+             **dict.fromkeys(("ojos", "tono_ojos", "retrato_ojos"), "el color de los ojos")}
+
+
+def correcciones(texto):
+    """Lo que el autocontrol arregló en esta imagen, para mostrarlo: lo que falló al principio y ya no queda."""
+    try:
+        datos = json.loads(texto or "{}")
+        return list(dict.fromkeys(CORREGIDO[t] for t in datos.get("fallas", []) if t in CORREGIDO and t not in datos.get("quedan", [])))
+    except (ValueError, AttributeError, TypeError):
+        return []
+
+
 def metadata(path):
     """Semilla, pasos, CFG, modelo, LoRA, ControlNet y prompts del workflow de ComfyUI."""
-    text = text_chunks(path).get("prompt")
+    chunks = text_chunks(path)
+    text = chunks.get("prompt")
     if not text:
         return {}
     try:
@@ -115,4 +131,7 @@ def metadata(path):
             control.update(bajo=inputs.get("low_threshold"), alto=inputs.get("high_threshold"))
     if control.get("modelo"):
         info["controlnet"] = control
+    fixed = correcciones(chunks.get("autocontrol"))
+    if info and fixed:
+        info["correcciones"] = fixed
     return info

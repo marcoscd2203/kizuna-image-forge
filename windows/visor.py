@@ -41,6 +41,8 @@ def image_details(path, info):
     if control:
         parts.append(f'ControlNet {Path(str(control.get("modelo"))).stem} · fuerza {control.get("fuerza")} · '
                      f'{round(float(control.get("inicio") or 0) * 100)}–{round(float(control.get("fin") or 1) * 100)} %')
+    if info.get("correcciones"):
+        parts.append("Corregida sola: " + ", ".join(info["correcciones"]))
     return " · ".join(part for part in parts if part)
 
 

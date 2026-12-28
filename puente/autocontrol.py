@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from puente.danbooru import to_tag
-from puente.escena import TIED_HAIR
+from puente.escena import OPTION_TAGS, OUTFIT_TAG, TIED_HAIR
 from puente.etiquetas import split
 
 PELO = re.compile(r"^(?:(?:light|dark)_)?(black|blonde|blue|brown|green|grey|orange|pink|purple|red|white|aqua|silver)_hair$"
@@ -74,7 +74,33 @@ def esperado(fichas, positivo, traje_original=True, retratos=None):
                 lista[-1]["hojas"] = [str(p) for p in hojas[:3]]
     varias = VARIAS.search(positivo or "")
     personas = max(len(lista), int(varias.group(1)) if varias and varias.group(1) else 2 if varias else 1)
-    return {"fichas": lista, "personas": personas, "cuerpo_entero": bool(CUERPO_ENTERO.search(positivo or ""))}
+    return {"fichas": lista, "personas": personas, "cuerpo_entero": bool(CUERPO_ENTERO.search(positivo or "")),
+            "pedido": pedido(positivo)}
+
+
+# Lo sexual no se controla ni se corrige: ni el lugar ni la ropa de esas imágenes pasan por acá.
+SEXUAL = re.compile(r"\b(nude|naked|topless|bottomless|nipples?|areola\w*|pussy|penis|anus|sex|cum|nsfw|explicit|questionable|"
+                    r"panties|underwear|lingerie|bra|see[ -]through|undress\w*|no (?:bra|panties|shirt)|ass|cameltoe|bondage|"
+                    r"hentai|ecchi|micro\w*|uncensored|masturbat\w*|spread legs|crotch\w*|aroused|orgasm\w*|bed ?sheets?)\b", re.IGNORECASE)
+# Del lugar, lo que se reconoce como lugar; los objetos sueltos, la luz y lo que ella hace no dicen si el fondo salió.
+LUGAR = re.compile(r"(?:^|_)(alley|park|balcony|forest|bathroom|beach|bedroom|bridge|building|bus_stop|castle|cave|church|city|"
+                   r"cityscape|classroom|cliff|convenience_store|desert|festival|field|garden|graveyard|hallway|jungle|kitchen|"
+                   r"lake|library|meadow|mountain|ocean|office|onsen|playground|pond|pool|restaurant|river|road|ruins|shrine|"
+                   r"space|stadium|stage|storefront|street|temple|town|train_interior|train_station|village|waterfall)$")
+CERCA = re.compile(r"\b(close-?up|portrait|upper body|face focus|eye focus|blurry background|(?:simple|white|black|grey|gradient) "
+                   r"background)\b", re.IGNORECASE)
+
+
+def pedido(positivo):
+    """El lugar y la ropa que esta imagen tiene que mostrar: {lugar: [...], ropa: [...]}. {} si es una imagen sexual."""
+    texto = re.sub(r"[_]", " ", positivo or "")
+    if SEXUAL.search(texto):
+        return {}
+    pedidas = list(dict.fromkeys(_etiquetas(positivo)))
+    lejos = not CERCA.search(texto)   # de cerca, el fondo y casi toda la ropa quedan fuera de cuadro
+    return {"lugar": [t for t in pedidas if lejos and t in OPTION_TAGS["fondo"] and LUGAR.search(t)],
+            "ropa": [t for t in pedidas if lejos and re.fullmatch(r"[\w-]+", t) and OUTFIT_TAG.search(t)
+                     and t.count("_") <= 3]}
 
 
 def memoria(carpeta_datos):
@@ -95,6 +121,8 @@ def aprendido(ruta, nombre):
         if veces / datos["imagenes"] < PARTE:
             continue
         tipo, _, etiqueta = clave.partition(":")
+        if tipo in ("fondo", "vestuario"):   # eran de aquella escena, no del personaje: no se arrastran a la próxima
+            continue
         if tipo == "prohibida":
             negativo.append(etiqueta.replace("_", " "))
             continue

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QMessageBox, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QInputDialog, QLineEdit, QMessageBox, QTabWidget, QVBoxLayout, QWidget
 
 from puente import conector
 from puente.perfiles import PROFILES
@@ -903,8 +903,27 @@ class SettingsPage(Page):
         self.gemini_on.clicked.connect(lambda _checked: self.show_gemini())
         card.add(self.gemini_on)
         card.add(self.gemini_images)
+        self.vault = button("Recuperar mis claves guardadas", "refresh", "ghost")
+        self.vault.setToolTip("Hay una copia cifrada de tus claves. Con la clave de recuperación, el programa la abre solo.")
+        self.vault.clicked.connect(self.open_vault)
+        card.add(self.vault)
         self.show_gemini()
         return card
+
+    def open_vault(self):
+        from puente import boveda, gemini
+        text, ok = QInputDialog.getText(self, "Recuperar claves", "Pegá tu clave de recuperación. Se pide una sola vez en esta PC.",
+                                        QLineEdit.EchoMode.Password)
+        if not ok or not text.strip():
+            return
+        try:
+            done = boveda.recuperar(gemini._carpeta(), text)
+        except (boveda.BovedaError, OSError, ValueError) as error:
+            QMessageBox.warning(self, "Recuperar claves", str(error))
+            return
+        self.gemini_key.setText(gemini.clave())
+        self.show_gemini()
+        QMessageBox.information(self, "Recuperar claves", "\n".join(done) or "La copia cifrada quedó habilitada en esta PC.")
 
     def save_gemini(self):
         from puente import gemini
@@ -922,6 +941,8 @@ class SettingsPage(Page):
         self.gemini_on.setChecked(state["activo"])
         self.gemini_images.setEnabled(state["activo"])
         self.gemini_images.setChecked(state["imagenes"])
+        from puente import boveda
+        self.vault.setVisible(boveda.pide_clave(gemini._carpeta()))
 
     def build_updates(self):
         card = Card("Actualizaciones", "Cuando sale una versión nueva en GitHub, se descarga, se instala sola y el "
