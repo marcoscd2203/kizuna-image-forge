@@ -685,3 +685,5 @@ Las validaciones en el celular de versiones viejas de la APK (1.50 a 2.57) se sa
 Al reentrenar se vuelve a consultar el perfil web. Los reintentos conservan fuentes, rasgos, trajes y medidas por campo. Gemini, si está habilitado, también puede completar fichas sin detalles o trajes documentados. El informe distingue las comparaciones pendientes por nombre de traje. Antes de dar por validada la fidelidad visual, comparar una muestra real con las láminas de referencia. Las pruebas simuladas no evalúan la calidad de la imagen.
 
 - Revisión posterior a PC 1.6.286, pendiente de instalación. Se separó el sorteo del traje del de la pose y se quitó la acción de baile del traje árabe cuando se elige pose. Cruce de 591 opciones de ropa por 448 poses con semilla 77, ficha de prueba y trajes alternativos simulados. Las diferencias restantes corresponden a falda y calzado. Falta verificación visual.
+
+- Vestimenta pendiente de instalación. Se sumaron 36 vestidos cortos escotados a los 12 existentes. El selector aleatorio incluye los 48. Prueba de prompts de Anima Turbo con 448 poses y 49 opciones incluido el sorteo, semilla 77. Queda validar imágenes.

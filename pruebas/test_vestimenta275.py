@@ -17,3 +17,22 @@ def test_colecciones_vestimenta(monkeypatch):
                 assert "short dress" in tags["ropa"] and "above-knee" in tags["ropa"]
         monkeypatch.delitem(e.SCENE_OPTIONS["ropa"][1], names[0])
         assert all(e.draw_outfit({"ropa": key}, rng)["ropa"] != names[0] for _ in range(100))
+
+def test_vestidos_escotados_conservan_pose_y_camara():
+    from puente.anima_orden import cumplir
+    from puente.etiquetas import for_model
+
+    nombres = e.RANDOM_CHOICES[e.SHORT_DRESS_RANDOM]
+    assert len(nombres) >= 48
+    assert len(set(e.LOW_CUT_DRESSES.values())) >= 36
+    ficha = "1girl, adult, blue hair, standing, red blazer"
+    for nombre in e.LOW_CUT_DRESSES:
+        vestido = "Vestido corto de una pieza · " + nombre
+        assert vestido in nombres
+        for pose, postura in [("Sentada", {"sitting"}), ("Acostada...", {"lying", "on_back", "knees_up"})]:
+            opciones = dict(ropa=vestido, pose=pose, camara="30° · Picado")
+            p, _ = e.condition_scene(ficha, "", opciones, 77, "red blazer", ficha, guidance=1, baked_outfit=True)
+            final = for_model(cumplir(p, ficha), "anima")
+            tags = e.tag_set_of(final)
+            assert postura | {"one-piece_dress", "short_dress", "short_skirt", "low-cut_dress", "from_above"} <= tags
+            assert not tags & {"standing", "red_blazer"}

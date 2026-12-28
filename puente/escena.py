@@ -811,6 +811,45 @@ SHORT_DRESSES = {
     "Bordó con tablas": "burgundy dress, pleated skirt, peter pan collar, short sleeves",
     "Champán de satén": "champagne satin slip dress, thin straps, cowl neck, glossy fabric",
 }
+LOW_CUT_DRESSES = {
+    "Cereza de satén cruzado": "cherry red satin dress, deep v-neck, wrap bodice, tulip skirt",
+    "Negro de encaje veneciano": "black lace dress, plunging sweetheart neckline, scalloped hem, cap sleeves",
+    "Azul noche con cristales": "midnight blue dress, plunging v-neck, rhinestone trim, fitted skirt",
+    "Marfil de seda drapeada": "ivory silk dress, deep cowl neck, spaghetti straps, bias cut skirt",
+    "Esmeralda con hebilla dorada": "emerald green dress, deep halter neckline, gold waist buckle, flared skirt",
+    "Rosa té con rosetas": "dusty pink dress, low sweetheart neckline, rosette straps, gathered skirt",
+    "Violeta de terciopelo": "violet velvet dress, deep square neckline, long bell sleeves, a-line skirt",
+    "Cobre de lentejuelas": "copper sequin dress, plunging v-neck, thin straps, fringe hem",
+    "Blanco de lino con botones": "white linen dress, low scoop neck, wooden buttons, circle skirt",
+    "Limón con flores blancas": "lemon yellow sundress, deep v-neck, white floral print, ruffle hem",
+    "Coral de gasa en capas": "coral chiffon dress, plunging wrap neckline, flutter sleeves, tiered skirt",
+    "Azul de jean con pespuntes": "blue denim dress, low square neckline, white topstitching, flared skirt",
+    "Menta con lazos de hombro": "mint green dress, low sweetheart neckline, shoulder bows, pleated skirt",
+    "Mandarina con aro central": "orange dress, deep halter neckline, gold center ring, gathered skirt",
+    "Celeste con bordado inglés": "sky blue eyelet dress, low scoop neck, puff sleeves, scalloped skirt",
+    "Arena de crochet": "sand beige crochet dress, plunging v-neck, lined bodice, tassel hem",
+    "Bordó con corsé de brocado": "burgundy brocade dress, low sweetheart neckline, lace-up bodice, box pleats",
+    "Negro con ribetes blancos": "black dress, deep square neckline, white piping, knife pleated skirt",
+    "Malva con mangas de tul": "mauve dress, plunging sweetheart neckline, tulle sleeves, layered skirt",
+    "Azul cobalto con cierre": "cobalt blue dress, deep v-neck, silver front zipper, fitted skirt",
+    "Chocolate de punto acanalado": "chocolate brown ribbed knit dress, low scoop neck, long sleeves, fluted hem",
+    "Frambuesa con volado diagonal": "raspberry dress, plunging wrap neckline, diagonal ruffle, asymmetric hem",
+    "Perla con cadenas plateadas": "pearl white satin dress, deep cowl neck, silver chain straps, straight skirt",
+    "Verde botella con mangas globo": "dark green dress, deep square neckline, balloon sleeves, full skirt",
+    "Rojo de lunares retro": "red dress, low halter neckline, white polka dots, swing skirt",
+    "Lavanda con mariposas": "lavender dress, low sweetheart neckline, butterfly embroidery, tulle skirt",
+    "Turquesa de estampado tropical": "turquoise dress, plunging v-neck, palm leaf print, wrap skirt",
+    "Rosa y negro de cuadros": "pink plaid dress, low square neckline, black ribbon trim, pleated skirt",
+    "Azul con flores de porcelana": "white sundress, deep v-neck, cobalt floral print, gathered skirt",
+    "Mostaza con estampado geométrico": "mustard yellow dress, low scoop neck, geometric print, a-line skirt",
+    "Gris de raya diplomática": "charcoal pinstripe dress, plunging v-neck, double breasted buttons, fitted skirt",
+    "Fucsia con plumas en el ruedo": "fuchsia dress, deep cowl neck, thin straps, feather hem",
+    "Plata de lamé plisado": "silver lame dress, deep halter neckline, sunray pleated skirt",
+    "Verde oliva con cordones": "olive green dress, deep v-neck, lace-up front, cargo pockets, straight skirt",
+    "Durazno con pétalos de organza": "peach organza dress, low sweetheart neckline, petal skirt, floral applique",
+    "Azul petróleo con nudo frontal": "teal dress, plunging neckline, twisted bodice, draped skirt",
+}
+SHORT_DRESSES.update({name: "low-cut dress, short skirt, " + detail for name, detail in LOW_CUT_DRESSES.items()})
 LINGERIE_DESIGNS = {
     "Azul petróleo con tul": "teal balconette bra, matching briefs, tulle panels, scalloped trim",
     "Coral con flores de hibisco": "coral bra, matching panties, hibiscus embroidery, side bows",
@@ -1512,12 +1551,12 @@ OUTFIT_ACTIONS = REAR_BED_CLASH | LYING | ALL_FOURS | {
 SWIMWEAR = re.compile(r"(?:^|_)(?:bikini|swimsuit|swimwear|swim_suit|monokini|tankini)(?:_|$)")
 
 
-def scene_parts_in_order(selected, *, swim=False):
+def scene_parts_in_order(selected, *, prioritize_pose=False):
     """Adelanta la postura sin relegar la ropa al final de una pose larga."""
-    if swim and (selected.get("pose") or selected.get("camara")):
+    if prioritize_pose and (selected.get("pose") or selected.get("camara")):
         # El ángulo quedaba detrás de todos los detalles del traje y del fondo.
         pose = split(selected.get("pose", ""))
-        first = [weighted(part, TURBO_SCENE_WEIGHT) for part in pose[:4]]
+        first = [weighted(part, OUTFIT_OVERRIDE_WEIGHT) for part in pose[:4]]
         details = [weighted(p, TURBO_SCENE_WEIGHT) if to_tag(p) in OUTFIT_ACTIONS else p for p in pose[4:8]]
         rest = [p for k, v in selected.items() if k not in ("pose", "camara", "ropa") for p in split(v)]
         return list(dict.fromkeys(first + split(selected.get("camara", "")) + details
@@ -2206,12 +2245,14 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
         for key in [key for key in ("camara", "expresion") if key in selected]:
             selected[key] = ", ".join(weighted(part, TURBO_SCENE_WEIGHT) for part in split(selected[key]))
     swim = family == "anima" and any(SWIMWEAR.search(t) for t in tag_set(selected.get("ropa", "")))
-    if (swim and pose_name == "Acostada..." and pose_name not in CUSTOM_STATE["data"].get("pose", {})
+    short_dress = family == "anima" and "short_dress" in tag_set(selected.get("ropa", ""))
+    prioritize_pose = swim or short_dress
+    if (prioritize_pose and pose_name == "Acostada..." and pose_name not in CUSTOM_STATE["data"].get("pose", {})
             and {"on_back", "knees_up", "legs_apart"} <= tag_set(selected.get("pose", ""))):
         posture = split(selected["pose"])
         posture.insert(4, "lying flat on her back with both knees bent equally and spaced apart")
         selected["pose"] = ", ".join(posture)
-    scene_parts = scene_parts_in_order(selected, swim=swim)
+    scene_parts = scene_parts_in_order(selected, prioritize_pose=prioritize_pose)
     if guidance is not None and guidance <= 1:
         # Turbo: sin contraste extremo y la luz sin pesos (con dos LoRA juntas la imagen salía quemada). Si la opción
         # elegida es solo eso («Destellos de lente»), queda: sacarla dejaba la elección sin ningún efecto.
