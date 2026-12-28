@@ -919,9 +919,11 @@ OUTER_JACKET = re.compile(r"(^|_)(jacket|coat|hoodie)$")
 
 def otra_chaqueta(choices, original):
     """El traje pedido lleva otra chaqueta y el de siempre es un blazer: la LoRA le dibujaba el corte y los puños del suyo."""
-    if (choices or {}).get("ropa") != CUSTOM_OUTFIT or "blazer" not in str(original):
+    opcion = (choices or {}).get("ropa")
+    if (opcion != CUSTOM_OUTFIT and opcion not in ADDED_OUTFITS) or "blazer" not in str(original):
         return False
-    names = [to_tag(part) for part in split(str(choices.get(CUSTOM_KEY, "")))]
+    texto = choices.get(CUSTOM_KEY, "") if opcion == CUSTOM_OUTFIT else ADDED_OUTFITS[opcion]
+    names = [to_tag(part) for part in split(str(texto))]
     return any(OUTER_JACKET.search(name) for name in names) and not any("blazer" in name or "uniform" in name for name in names)
 
 
@@ -2020,7 +2022,7 @@ def condition_scene(positive, negative, choices, seed, original_outfit="", chara
     original = tag_set(original_outfit) - asked if replace_outfit else set()
     user_hair = {_hair_kind(tag) for tag in user} - {None}
     restyled = readorned = False
-    if choices.get("ropa") == CUSTOM_OUTFIT:
+    if choices.get("ropa") == CUSTOM_OUTFIT or choices.get("ropa") in ADDED_OUTFITS:
         # el traje que trae su peinado (Moona, pelo corto con el blazer) le gana al largo y al peinado de la ficha
         outfit_hair = tag_set(selected.get("ropa", ""))
         user_hair |= {_hair_kind(tag) for tag in outfit_hair} & {"largo", "peinado"}

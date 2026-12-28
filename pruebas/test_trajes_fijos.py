@@ -76,3 +76,33 @@ def test_hacen_caso_a_escena(datos):
         assert not (pedido & sin) - con - {"soles", "barefoot"}, escena
         assert not negativo & (e.tag_set_of(FALDA) | pedido & con), escena
         assert "white_skirt" in con and not con & {"red_blazer", "blue_bow", "brown_loafers"}, escena
+
+
+def test_traje_de_ficha_y_vestimenta_con_toda_escena(datos):
+    original = "red blazer, blue bow, black skirt, brown loafers"
+    ficha = "1girl, solo, adult, aqua hair, twintails, aqua eyes, " + original
+    prendas = "green jacket, white shirt, blue pants, short hair"
+    e.save_outfit("Paseo verde", prendas)
+    entrada = {"positivo": ficha, "ropa": original, "trajes": "Paseo verde: " + prendas}
+
+    def resolver(ropa):
+        return e.resolve_alternate({"ropa": ropa}, [entrada], random.Random(7))
+
+    fijo = resolver("Paseo verde")
+    alternativo = resolver(e.ALTERNATE_OUTFITS[0])
+    assert e.otra_chaqueta(fijo, original) and e.otra_chaqueta(alternativo, original)
+    assert resolver(e.ALTERNATE_RANDOM) == alternativo
+
+    def final(opciones):
+        p, n = e.condition_scene(ficha, "", opciones, 7, original, ficha, guidance=1, baked_outfit=True)
+        return e.tag_set_of(for_model(anima_orden.cumplir(p, ficha), "anima")), e.tag_set_of(n)
+
+    for categoria, (_, opciones) in e.SCENE_OPTIONS.items():
+        if categoria == "ropa":
+            continue
+        for valor in opciones:
+            escena = {categoria: valor}
+            p, n = final({**fijo, **escena})
+            assert (p, n) == final({**alternativo, **escena}), escena
+            assert {"green_jacket", "blue_pants", "short_hair"} <= p, escena
+            assert not {"red_blazer", "brown_loafers", "twintails"} & p, escena
